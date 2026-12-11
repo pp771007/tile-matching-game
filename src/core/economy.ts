@@ -25,6 +25,18 @@ export const ECONOMY = {
 const MS_PER_MINUTE = 60_000;
 const MINUTES_PER_HOUR = 60;
 
+/**
+ * Coins add up in fractions (1.1 per portion), and 5.1 − 2.1 comes out as 2.999…. Every whole-coin
+ * reading of a balance (what the counter shows, what the player can afford) allows this much, so
+ * the two always agree. Far below a coin, far above floating-point error at any balance reached.
+ */
+export const COIN_SLACK = 1e-6;
+
+/** Whole coins in a balance, the way the player sees it. */
+export const wholeCoins = (coins: number) => Math.floor(coins + COIN_SLACK);
+
+export const canAfford = (coins: number, price: number) => wholeCoins(coins) >= price;
+
 export interface TankGrowth {
     level: number;
     /** Portions eaten toward the next level. */

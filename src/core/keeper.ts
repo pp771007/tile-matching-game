@@ -2,7 +2,7 @@
 // the scene calls in when something happens on screen and saves `progress` afterwards.
 
 import { speciesPrice, speciesById } from './content';
-import { ECONOMY, addXp, coinsPerPortion, fishCapacity, idlePortions, shareIdleFeed } from './economy';
+import { ECONOMY, addXp, canAfford, coinsPerPortion, fishCapacity, idlePortions, shareIdleFeed } from './economy';
 import { type Progress, type TankState, inDrawer } from './progress';
 
 const MS_PER_MINUTE = 60_000;
@@ -131,7 +131,7 @@ export class Keeper {
         const species = speciesById(speciesId);
         if (!species) throw new Error(`unknown species ${speciesId}`);
         const price = speciesPrice(species);
-        if (this.progress.coins < price) return null;
+        if (!canAfford(this.progress.coins, price)) return null;
         this.progress.coins -= price;
         this.progress.owned[speciesId] = (this.progress.owned[speciesId] ?? 0) + 1;
         const tank = this.tank;

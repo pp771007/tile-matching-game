@@ -1,6 +1,7 @@
 // The HTML controls drawn over the canvas: buttons and the windows they open.
 
 import { SPECIES, type Species, speciesPrice } from './core/content';
+import { canAfford } from './core/economy';
 import { formatCoins, formatDuration } from './core/format';
 import type { AwayReport, Purchase } from './core/keeper';
 import type { Progress, Settings } from './core/progress';
@@ -196,7 +197,7 @@ export class Ui {
                 );
                 const buy = document.createElement('button');
                 buy.className = 'game-button small-button go';
-                buy.disabled = p.coins < price;
+                buy.disabled = !canAfford(p.coins, price);
                 buy.setAttribute('aria-label', `買${s.name}，${price} 金幣`);
                 buy.append(coinIcon(), ` ${formatCoins(price)}`);
                 buy.addEventListener('click', () => {

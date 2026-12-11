@@ -1,5 +1,7 @@
 // Numbers as players read them: 萬 and 億 instead of long digit strings.
 
+import { wholeCoins } from './economy';
+
 const WAN = 10_000;
 const YI = 100_000_000;
 
@@ -17,7 +19,7 @@ export function formatDuration(ms: number): string {
 
 /** 1,234 · 13.7萬 · 2.5億. Coins are shown whole; the fraction keeps counting behind the scenes. */
 export function formatCoins(value: number): string {
-    const n = Math.floor(value);
+    const n = wholeCoins(value);
     if (n < WAN) return n.toLocaleString('en-US');
     const [unit, name] = n < YI ? [WAN, '萬'] : [YI, '億'];
     const scaled = Math.floor((n / unit) * 10) / 10;

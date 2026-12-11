@@ -16,6 +16,10 @@ describe('formatCoins', () => {
         expect(formatCoins(1234.7)).toBe('1,234');
     });
 
+    it('does not lose a coin to floating-point error', () => {
+        expect(formatCoins(5.1 - 2.1)).toBe('3'); // 2.9999999999999996
+    });
+
     it('switches to 萬 and 億, never rounding up past what is owned', () => {
         expect(formatCoins(10_000)).toBe('1萬');
         expect(formatCoins(137_999)).toBe('13.7萬');
