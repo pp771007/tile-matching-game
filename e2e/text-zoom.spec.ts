@@ -74,6 +74,8 @@ async function seedAwaySave(page: Page, hoursAgo: number) {
 }
 
 test('settings stay reachable with enlarged system text', async ({ page }, testInfo) => {
+    // The page's own clock, so the undo bar's countdown can be held while it is measured.
+    await page.clock.install();
     await page.goto('./');
     await expect(page.locator('#loading')).toHaveCount(0);
     await zoomText(page);
@@ -97,7 +99,8 @@ test('settings stay reachable with enlarged system text', async ({ page }, testI
     await page.locator('#shopButton').click();
     await page.locator('.shop-item button:not([disabled])').first().click();
     await expect(page.locator('#undoBar')).toBeVisible();
-    await page.screenshot({ path: testInfo.outputPath('shop.png') });
+    // The bar hides itself after a few seconds; a slow runner would measure it gone.
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1));    await page.screenshot({ path: testInfo.outputPath('shop.png') });
     await expectReachable(page, '#shopPage', '#shopPage h2', '.shop-item:last-child button');
     expectInside(await box(page, '#undoButton'), await box(page, '#shopPage'));
 });
