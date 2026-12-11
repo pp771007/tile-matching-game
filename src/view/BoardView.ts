@@ -31,6 +31,18 @@ type State = 'idle' | 'dragging' | 'resolving' | 'autoMoving';
 
 type Sprite = Phaser.GameObjects.Image;
 
+// The tray matches the settings panel (src/style.css #settingsPage): navy ring, white rim, light aqua face.
+const TRAY_MARGIN = 6;
+const TRAY_RING = 4;
+const TRAY_RIM = 4;
+const TRAY_PADDING = 6;
+const TRAY_RADIUS = 20;
+const TRAY_RING_COLOR = 0x0b5f8a;
+const TRAY_RIM_COLOR = 0xffffff;
+const TRAY_FILL_COLOR = 0xc9f1fc;
+const CELL_LIGHT: [number, number] = [0xffffff, 0.6];
+const CELL_DARK: [number, number] = [0x8fd3ea, 0.45];
+
 export class BoardView {
     private readonly layer: Phaser.GameObjects.Container;
     private readonly checker: Phaser.GameObjects.Graphics;
@@ -74,13 +86,45 @@ export class BoardView {
         return sprite;
     }
 
-    layout(x: number, y: number, width: number, height: number) {
-        this.layer.setPosition(x, y);
-        this.cell = Math.min(width / COLS, height / ROWS);
+    /** Room the tray takes around the cells, in CSS px: gap to the region edge, then the rim. */
+    static readonly TRAY_INSET = TRAY_MARGIN + TRAY_RING + TRAY_RIM + TRAY_PADDING;
+
+    /**
+     * Fills the region with a tray and centres the cells in it, so a region that
+     * doesn't match the board's 6:5 shape shows tray, not empty page.
+     */
+    layout(x: number, y: number, width: number, height: number, px: number) {
+        const inset = BoardView.TRAY_INSET * px;
+        this.cell = Math.min((width - 2 * inset) / COLS, (height - 2 * inset) / ROWS);
+        const boardW = this.cell * COLS;
+        const boardH = this.cell * ROWS;
+        const left = (width - boardW) / 2;
+        const top = (height - boardH) / 2;
+        this.layer.setPosition(x + left, y + top);
+
         this.checker.clear();
+        // Tray, in the layer's coordinates (the layer sits at the first cell).
+        const margin = TRAY_MARGIN * px;
+        const trayX = -left + margin;
+        const trayY = -top + margin;
+        const trayW = width - 2 * margin;
+        const trayH = height - 2 * margin;
+        const ring = TRAY_RING * px;
+        const rim = TRAY_RIM * px;
+        const radius = TRAY_RADIUS * px;
+        this.checker.fillStyle(TRAY_RING_COLOR).fillRoundedRect(trayX, trayY, trayW, trayH, radius);
+        this.checker
+            .fillStyle(TRAY_RIM_COLOR)
+            .fillRoundedRect(trayX + ring, trayY + ring, trayW - 2 * ring, trayH - 2 * ring, radius - ring);
+        const inner = ring + rim;
+        this.checker
+            .fillStyle(TRAY_FILL_COLOR)
+            .fillRoundedRect(trayX + inner, trayY + inner, trayW - 2 * inner, trayH - 2 * inner, radius - inner);
+
         for (let r = 0; r < ROWS; r++) {
             for (let c = 0; c < COLS; c++) {
-                this.checker.fillStyle((r + c) % 2 === 0 ? 0xc8c8c8 : 0x969696, 0.3);
+                const [color, alpha] = (r + c) % 2 === 0 ? CELL_LIGHT : CELL_DARK;
+                this.checker.fillStyle(color, alpha);
                 this.checker.fillRect(c * this.cell, r * this.cell, this.cell, this.cell);
             }
         }

@@ -10,6 +10,7 @@ import {
     fishTextureKey,
     orbTextureKey,
 } from './config';
+import { COLS, ROWS } from './core/board';
 import { type SaveData, loadSave, writeSave } from './core/save';
 import { registerServiceWorker } from './pwa';
 import { bindUi, hideLoading, showGameControls, showLoadingProgress } from './ui';
@@ -17,6 +18,11 @@ import { Aquarium } from './view/Aquarium';
 import { BoardView } from './view/BoardView';
 import { Hud } from './view/Hud';
 import { TitleScreen } from './view/TitleScreen';
+
+/** Landscape: the tank is at least this share of the screen height wide. */
+const TANK_MIN_WIDTH_SHARE = 0.75;
+/** Portrait: the board takes at most this share of the screen height. */
+const BOARD_MAX_HEIGHT_SHARE = 0.5;
 
 /** Combo sounds climb 1→8, then walk back down 7→2, and repeat. */
 function comboSound(combo: number) {
@@ -151,18 +157,32 @@ export class GameScene extends Phaser.Scene {
         writeSave(localStorage, this.save);
     }
 
-    /** Landscape: tank left, board right. Portrait: tank on top, board below. */
+    /**
+     * Landscape: tank left, board right. Portrait: tank on top, board below.
+     * The board's region is sized from its own 6:5 shape and the tank takes the rest,
+     * so the board fills its side instead of leaving a gap; the limits keep the
+     * square tank picture from being squeezed too thin.
+     */
     private layout() {
         const { width, height } = this.scale;
         const px = 1 / this.scale.zoom;
-        const landscape = width > height;
-        const half = landscape ? { w: width / 2, h: height } : { w: width, h: height / 2 };
-        const boardX = landscape ? width / 2 : 0;
-        const boardY = landscape ? 0 : height / 2;
+        const tray = 2 * BoardView.TRAY_INSET * px;
+        let tank: { w: number; h: number };
+        let boardX = 0;
+        let boardY = 0;
+        if (width > height) {
+            const boardW = Math.min(((height - tray) * COLS) / ROWS + tray, width - height * TANK_MIN_WIDTH_SHARE);
+            tank = { w: width - boardW, h: height };
+            boardX = tank.w;
+        } else {
+            const boardH = Math.min(((width - tray) * ROWS) / COLS + tray, height * BOARD_MAX_HEIGHT_SHARE);
+            tank = { w: width, h: height - boardH };
+            boardY = tank.h;
+        }
 
-        this.aquarium.layout(0, 0, half.w, half.h, px);
-        this.board.layout(boardX, boardY, half.w, half.h);
-        this.hud.layout(width, px);
+        this.aquarium.layout(0, 0, tank.w, tank.h, px);
+        this.board.layout(boardX, boardY, width - boardX, height - boardY, px);
+        this.hud.layout(tank.w, px);
         this.title?.layout(width, height, px);
     }
 
