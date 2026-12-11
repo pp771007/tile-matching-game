@@ -29,8 +29,9 @@ window.addEventListener('resize', () => {
     const { width, height } = cssSize();
     if (game.scale.zoom !== 1 / ratio) game.scale.setZoom(1 / ratio);
     game.scale.resize(width * ratio, height * ratio);
-    // ScaleManager.resize only writes the CSS size when zoom != 1, so on a
-    // devicePixelRatio-1 screen the canvas would keep its old CSS size.
+    // setZoom writes the CSS size from the old game size, and resize only
+    // rewrites it when zoom != 1: dropping to ratio 1 would keep a stale size.
+    // Guarded by e2e/resize.spec.ts.
     game.canvas.style.width = `${width}px`;
     game.canvas.style.height = `${height}px`;
 });
