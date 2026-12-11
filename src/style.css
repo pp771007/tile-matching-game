@@ -41,16 +41,6 @@ body {
     border: 5px solid white;
 }
 
-#score {
-    width: 100%;
-    position: absolute;
-    top: 0px;
-    text-align: center;
-    color: white;
-    font-size: 24px;
-    pointer-events: none;
-}
-
 #settingsButton {
     position: absolute;
     top: 10px;
@@ -90,6 +80,10 @@ body {
     border-radius: 10px;
     box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
     margin: 20px;
+    /* Enlarged system text can make it taller than a phone: scroll inside instead of spilling off screen. */
+    box-sizing: border-box;
+    max-height: calc(100% - 40px);
+    overflow-y: auto;
 }
 
 #orbGroupsContainer {

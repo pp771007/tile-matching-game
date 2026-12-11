@@ -1,4 +1,4 @@
-// The HTML controls drawn over the canvas: score, settings dialog, auto-play button.
+// The HTML controls drawn over the canvas: settings dialog, auto-play button.
 
 import { ORB_SETS } from './config';
 import type { SaveData } from './core/save';
@@ -28,7 +28,6 @@ export function hideLoading() {
 }
 
 export function bindUi(save: SaveData, handlers: UiHandlers) {
-    const score = byId('score');
     const overlay = byId('settingsOverlay');
     const orbSets = byId('orbGroupsContainer');
     const speed = byId<HTMLInputElement>('autoPlaySpeed');
@@ -58,10 +57,4 @@ export function bindUi(save: SaveData, handlers: UiHandlers) {
         const on = autoPlay.classList.toggle('on');
         handlers.onAutoPlay(on);
     });
-
-    return {
-        setScore(value: number) {
-            score.textContent = `分數: ${value}`;
-        },
-    };
 }

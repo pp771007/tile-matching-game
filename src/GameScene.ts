@@ -15,7 +15,7 @@ import { registerServiceWorker } from './pwa';
 import { bindUi, hideLoading, showLoadingProgress } from './ui';
 import { Aquarium } from './view/Aquarium';
 import { BoardView } from './view/BoardView';
-import { ComboHud } from './view/ComboHud';
+import { Hud } from './view/Hud';
 
 /** Combo sounds climb 1→8, then walk back down 7→2, and repeat. */
 function comboSound(combo: number) {
@@ -28,7 +28,7 @@ export class GameScene extends Phaser.Scene {
     private save!: SaveData;
     private aquarium!: Aquarium;
     private board!: BoardView;
-    private hud!: ComboHud;
+    private hud!: Hud;
     private startOverlay: Phaser.GameObjects.Container | null = null;
 
     constructor() {
@@ -99,17 +99,18 @@ export class GameScene extends Phaser.Scene {
                 onScore: (orbs) => {
                     this.save.score += orbs;
                     this.persist();
-                    ui.setScore(this.save.score);
+                    this.hud.setScore(this.save.score);
                 },
                 onSwap: () => this.playSound(SWAP_SOUND_KEY),
             },
             this.save.orbSet,
         );
         this.board.autoPlaySpeed = this.save.autoPlaySpeed;
-        this.hud = new ComboHud(this);
+        this.hud = new Hud(this);
+        this.hud.setScore(this.save.score);
         this.startOverlay = this.createStartOverlay();
 
-        const ui = bindUi(this.save, {
+        bindUi(this.save, {
             onOrbSet: (set) => {
                 this.save.orbSet = set;
                 this.persist();
@@ -123,7 +124,6 @@ export class GameScene extends Phaser.Scene {
             },
             onAutoPlay: (on) => this.board.setAutoPlay(on),
         });
-        ui.setScore(this.save.score);
 
         this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
             if (this.startOverlay) {

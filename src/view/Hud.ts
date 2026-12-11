@@ -2,21 +2,34 @@ import Phaser from 'phaser';
 import { TIMING } from '../config';
 
 const FONT_SIZE = 24;
-const TOP = 30;
+const SCORE_TOP = 2;
+const COMBO_TOP = 30;
 const SPARKS = 50;
 
-export class ComboHud {
+/**
+ * Score and combo, drawn in the game canvas rather than as page text: page text
+ * grows with the phone's system font size while the canvas doesn't, and the two
+ * lines ended up on top of each other.
+ */
+export class Hud {
+    private readonly score: Phaser.GameObjects.Text;
     private readonly text: Phaser.GameObjects.Text;
     private px = 1;
 
     constructor(private readonly scene: Phaser.Scene) {
+        this.score = scene.add.text(0, 0, '', { fontFamily: 'Arial', color: '#ffffff' }).setOrigin(0.5, 0);
         this.text = scene.add.text(0, 0, 'COMBO: 0', { fontFamily: 'Arial', color: '#ffffff' }).setOrigin(0.5, 0);
+    }
+
+    setScore(value: number) {
+        this.score.setText(`分數: ${value}`);
     }
 
     layout(width: number, px: number) {
         this.px = px;
+        this.score.setPosition(width / 2, SCORE_TOP * px).setFontSize(FONT_SIZE * px);
         this.text
-            .setPosition(width / 2, TOP * px)
+            .setPosition(width / 2, COMBO_TOP * px)
             .setFontSize(FONT_SIZE * px)
             .setStroke('#000000', 4 * px)
             .setShadow(2 * px, 2 * px, 'rgba(0,0,0,0.5)', 0, true, true);
