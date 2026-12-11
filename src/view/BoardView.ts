@@ -44,8 +44,12 @@ const CELL_LIGHT: [number, number] = [0xffffff, 0.6];
 const CELL_DARK: [number, number] = [0x8fd3ea, 0.45];
 
 export class BoardView {
+    /** Behind the cells, outside the clipped layer. */
+    private readonly tray: Phaser.GameObjects.Graphics;
     private readonly layer: Phaser.GameObjects.Container;
     private readonly checker: Phaser.GameObjects.Graphics;
+    /** The cells' area; the layer is masked to it. */
+    private readonly clip: Phaser.GameObjects.Rectangle;
     private board: Board;
     private sprites: (Sprite | null)[][];
     private state: State = 'idle';
@@ -64,9 +68,16 @@ export class BoardView {
         private readonly hooks: BoardHooks,
         private orbSet: number,
     ) {
+        this.tray = scene.add.graphics();
         this.layer = scene.add.container(0, 0);
         this.checker = scene.add.graphics();
         this.layer.add(this.checker);
+        // New orbs start above the board and fall in: only what's inside the cells shows,
+        // so they slide out from under the tray's edge instead of being drawn over it.
+        // An external mask lines up with the camera, so the clip rectangle is placed in world coordinates.
+        this.clip = new Phaser.GameObjects.Rectangle(scene, 0, 0, 1, 1, 0xffffff).setOrigin(0, 0);
+        this.layer.enableFilters();
+        this.layer.filters!.external.addMask(this.clip);
         this.board = createInitialBoard(Math.random);
         this.sprites = this.board.map((row, r) => row.map((color, c) => this.createSprite(r, c, color!)));
     }
@@ -101,26 +112,27 @@ export class BoardView {
         const left = (width - boardW) / 2;
         const top = (height - boardH) / 2;
         this.layer.setPosition(x + left, y + top);
+        this.clip.setPosition(x + left, y + top).setSize(boardW, boardH);
 
-        this.checker.clear();
-        // Tray, in the layer's coordinates (the layer sits at the first cell).
         const margin = TRAY_MARGIN * px;
-        const trayX = -left + margin;
-        const trayY = -top + margin;
+        const trayX = x + margin;
+        const trayY = y + margin;
         const trayW = width - 2 * margin;
         const trayH = height - 2 * margin;
         const ring = TRAY_RING * px;
         const rim = TRAY_RIM * px;
         const radius = TRAY_RADIUS * px;
-        this.checker.fillStyle(TRAY_RING_COLOR).fillRoundedRect(trayX, trayY, trayW, trayH, radius);
-        this.checker
-            .fillStyle(TRAY_RIM_COLOR)
-            .fillRoundedRect(trayX + ring, trayY + ring, trayW - 2 * ring, trayH - 2 * ring, radius - ring);
         const inner = ring + rim;
-        this.checker
+        this.tray
+            .clear()
+            .fillStyle(TRAY_RING_COLOR)
+            .fillRoundedRect(trayX, trayY, trayW, trayH, radius)
+            .fillStyle(TRAY_RIM_COLOR)
+            .fillRoundedRect(trayX + ring, trayY + ring, trayW - 2 * ring, trayH - 2 * ring, radius - ring)
             .fillStyle(TRAY_FILL_COLOR)
             .fillRoundedRect(trayX + inner, trayY + inner, trayW - 2 * inner, trayH - 2 * inner, radius - inner);
 
+        this.checker.clear();
         for (let r = 0; r < ROWS; r++) {
             for (let c = 0; c < COLS; c++) {
                 const [color, alpha] = (r + c) % 2 === 0 ? CELL_LIGHT : CELL_DARK;

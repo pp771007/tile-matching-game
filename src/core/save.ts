@@ -14,6 +14,7 @@ export interface SaveData {
     score: number;
     autoPlaySpeed: number;
     orbSet: number;
+    magicDrop: boolean;
     musicOn: boolean;
     musicVolume: number;
     sfxOn: boolean;
@@ -25,6 +26,7 @@ export const DEFAULT_SAVE: SaveData = {
     score: 0,
     autoPlaySpeed: 3,
     orbSet: 0,
+    magicDrop: false,
     musicOn: true,
     musicVolume: 50,
     sfxOn: true,
@@ -53,6 +55,7 @@ function sanitize(raw: Record<string, unknown>): SaveData {
         score: intIn(raw.score, 0, Number.MAX_SAFE_INTEGER, DEFAULT_SAVE.score),
         autoPlaySpeed: intIn(raw.autoPlaySpeed, AUTO_PLAY_SPEED_MIN, AUTO_PLAY_SPEED_MAX, DEFAULT_SAVE.autoPlaySpeed),
         orbSet: intIn(raw.orbSet, 0, ORB_SET_COUNT - 1, DEFAULT_SAVE.orbSet),
+        magicDrop: bool(raw.magicDrop, DEFAULT_SAVE.magicDrop),
         musicOn: bool(raw.musicOn, DEFAULT_SAVE.musicOn),
         musicVolume: intIn(raw.musicVolume, 0, VOLUME_MAX, DEFAULT_SAVE.musicVolume),
         sfxOn: bool(raw.sfxOn, DEFAULT_SAVE.sfxOn),

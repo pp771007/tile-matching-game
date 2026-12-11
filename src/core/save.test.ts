@@ -26,12 +26,12 @@ describe('loadSave', () => {
 
     it('reads back what it wrote', () => {
         const store = memoryStore();
-        const save = { ...DEFAULT_SAVE, score: 99, autoPlaySpeed: 30, orbSet: 3, musicOn: false, musicVolume: 7, sfxVolume: 0 };
+        const save = { ...DEFAULT_SAVE, score: 99, autoPlaySpeed: 30, orbSet: 3, magicDrop: true, musicOn: false, musicVolume: 7, sfxVolume: 0 };
         writeSave(store, save);
         expect(loadSave(store)).toEqual(save);
     });
 
-    it('keeps progress from a save made before sound settings existed', () => {
+    it('keeps progress from a save made before sound and magic-drop settings existed', () => {
         const save = loadSave(memoryStore({ [SAVE_KEY]: '{"version":1,"score":500,"autoPlaySpeed":9,"orbSet":1}' }));
         expect(save).toEqual({ ...DEFAULT_SAVE, score: 500, autoPlaySpeed: 9, orbSet: 1 });
     });

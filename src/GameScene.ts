@@ -125,6 +125,7 @@ export class GameScene extends Phaser.Scene {
             this.save.orbSet,
         );
         this.board.autoPlaySpeed = this.save.autoPlaySpeed;
+        this.board.magicDrop = this.save.magicDrop;
         this.hud = new Hud(this);
         this.hud.setScore(this.save.score);
         this.hud.setVisible(false);
@@ -145,7 +146,11 @@ export class GameScene extends Phaser.Scene {
                     this.title?.setOrbSet(ORB_SETS[set]);
                 });
             },
-            onMagicDrop: (on) => (this.board.magicDrop = on),
+            onMagicDrop: (on) => {
+                this.save.magicDrop = on;
+                this.persist();
+                this.board.magicDrop = on;
+            },
             onAutoPlaySpeed: (speed) => {
                 this.save.autoPlaySpeed = speed;
                 this.persist();

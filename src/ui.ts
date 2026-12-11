@@ -64,9 +64,9 @@ export function bindUi(save: SaveData, handlers: UiHandlers) {
     showSpeed();
     speed.addEventListener('input', showSpeed);
     speed.addEventListener('change', () => handlers.onAutoPlaySpeed(parseInt(speed.value, 10)));
-    byId<HTMLInputElement>('enableMagicDrop').addEventListener('change', (e) =>
-        handlers.onMagicDrop((e.target as HTMLInputElement).checked),
-    );
+    const magicDrop = byId<HTMLInputElement>('enableMagicDrop');
+    magicDrop.checked = save.magicDrop;
+    magicDrop.addEventListener('change', () => handlers.onMagicDrop(magicDrop.checked));
 
     for (const channel of ['music', 'sfx'] as const) {
         const ids = SOUND_CONTROLS[channel];
