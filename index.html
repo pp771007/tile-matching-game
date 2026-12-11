@@ -13,24 +13,32 @@
     <meta name="theme-color" content="#1684aa">
 </head>
 
-<body>
+<body class="title">
     <div id="loading" role="progressbar" aria-label="載入中" aria-valuemin="0" aria-valuemax="100">
         <div id="loadingBar"></div>
     </div>
     <button id="settingsButton"></button>
     <div id="settingsOverlay" style="display: none;">
-        <div id="settingsPage">
-            <h2>選擇珠子種類</h2>
-            <div id="orbGroupsContainer"></div>
-            <hr>
-            <label>
-                <input type="checkbox" id="enableMagicDrop">
-                超級掉落
-            </label>
-            <div>
-                <label>自動轉珠速度: </label>
+        <div id="settingsPage" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+            <header class="panel-head">
+                <h2 id="settingsTitle">設定</h2>
+                <button id="closeSettings" class="close-button" aria-label="關閉"></button>
+            </header>
+            <section class="panel-section">
+                <h3>珠子種類</h3>
+                <div id="orbGroupsContainer"></div>
+            </section>
+            <section class="panel-section">
+                <div class="panel-row">
+                    <label for="enableMagicDrop">超級掉落</label>
+                    <input type="checkbox" id="enableMagicDrop" class="switch" role="switch">
+                </div>
+                <div class="panel-row">
+                    <label for="autoPlaySpeed">自動轉珠速度</label>
+                    <output id="autoPlaySpeedValue" for="autoPlaySpeed"></output>
+                </div>
                 <input type="range" id="autoPlaySpeed" min="1" max="30" value="3">
-            </div>
+            </section>
             <div id="appSection">
                 <button id="updateButton" hidden>更新到新版</button>
                 <button id="installButton" hidden>安裝成 App</button>

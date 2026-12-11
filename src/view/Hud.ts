@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { TIMING } from '../config';
+import { TIMING, UI_FONT } from '../config';
 
 const FONT_SIZE = 24;
 const SCORE_TOP = 2;
@@ -17,8 +17,13 @@ export class Hud {
     private px = 1;
 
     constructor(private readonly scene: Phaser.Scene) {
-        this.score = scene.add.text(0, 0, '', { fontFamily: 'Arial', color: '#ffffff' }).setOrigin(0.5, 0);
-        this.text = scene.add.text(0, 0, 'COMBO: 0', { fontFamily: 'Arial', color: '#ffffff' }).setOrigin(0.5, 0);
+        this.score = scene.add.text(0, 0, '', { fontFamily: UI_FONT, color: '#ffffff' }).setOrigin(0.5, 0);
+        this.text = scene.add.text(0, 0, 'COMBO: 0', { fontFamily: UI_FONT, color: '#ffffff' }).setOrigin(0.5, 0);
+    }
+
+    setVisible(visible: boolean) {
+        this.score.setVisible(visible);
+        this.text.setVisible(visible);
     }
 
     setScore(value: number) {

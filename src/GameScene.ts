@@ -12,10 +12,11 @@ import {
 } from './config';
 import { type SaveData, loadSave, writeSave } from './core/save';
 import { registerServiceWorker } from './pwa';
-import { bindUi, hideLoading, showLoadingProgress } from './ui';
+import { bindUi, hideLoading, showGameControls, showLoadingProgress } from './ui';
 import { Aquarium } from './view/Aquarium';
 import { BoardView } from './view/BoardView';
 import { Hud } from './view/Hud';
+import { TitleScreen } from './view/TitleScreen';
 
 /** Combo sounds climb 1→8, then walk back down 7→2, and repeat. */
 function comboSound(combo: number) {
@@ -29,7 +30,7 @@ export class GameScene extends Phaser.Scene {
     private aquarium!: Aquarium;
     private board!: BoardView;
     private hud!: Hud;
-    private startOverlay: Phaser.GameObjects.Container | null = null;
+    private title: TitleScreen | null = null;
 
     constructor() {
         super('game');
@@ -108,7 +109,8 @@ export class GameScene extends Phaser.Scene {
         this.board.autoPlaySpeed = this.save.autoPlaySpeed;
         this.hud = new Hud(this);
         this.hud.setScore(this.save.score);
-        this.startOverlay = this.createStartOverlay();
+        this.hud.setVisible(false);
+        this.title = new TitleScreen(this, ORB_SETS[this.save.orbSet]);
 
         bindUi(this.save, {
             onOrbSet: (set) => {
@@ -126,9 +128,12 @@ export class GameScene extends Phaser.Scene {
         });
 
         this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
-            if (this.startOverlay) {
-                this.startOverlay.destroy();
-                this.startOverlay = null;
+            if (this.title) {
+                this.title.dismiss(() => {
+                    this.hud.setVisible(true);
+                    showGameControls();
+                });
+                this.title = null;
                 return;
             }
             this.board.pointerDown(p.x, p.y);
@@ -146,12 +151,6 @@ export class GameScene extends Phaser.Scene {
         writeSave(localStorage, this.save);
     }
 
-    private createStartOverlay() {
-        const shade = this.add.rectangle(0, 0, 1, 1, 0x000000, 0.5).setOrigin(0, 0);
-        const label = this.add.text(0, 0, '點擊開始遊戲', { fontFamily: 'Arial', color: '#ffffff' }).setOrigin(0.5);
-        return this.add.container(0, 0, [shade, label]);
-    }
-
     /** Landscape: tank left, board right. Portrait: tank on top, board below. */
     private layout() {
         const { width, height } = this.scale;
@@ -164,16 +163,11 @@ export class GameScene extends Phaser.Scene {
         this.aquarium.layout(0, 0, half.w, half.h, px);
         this.board.layout(boardX, boardY, half.w, half.h);
         this.hud.layout(width, px);
-
-        if (this.startOverlay) {
-            const [shade, label] = this.startOverlay.list as [Phaser.GameObjects.Rectangle, Phaser.GameObjects.Text];
-            this.startOverlay.setPosition(boardX, boardY);
-            shade.setSize(half.w, half.h);
-            label.setPosition(half.w / 2, half.h / 2).setFontSize(36 * px);
-        }
+        this.title?.layout(width, height, px);
     }
 
-    update(_time: number, delta: number) {
+    update(time: number, delta: number) {
         this.aquarium.update(delta);
+        this.title?.update(time);
     }
 }

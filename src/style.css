@@ -1,8 +1,28 @@
+/* Subset of jf open huninn (tools/subset-font.mjs). The family name is also in src/config.ts UI_FONT. */
+@font-face {
+    font-family: 'GameRound';
+    src: url('/fonts/round.woff2') format('woff2');
+    font-display: block;
+}
+
 body {
     margin: 0;
     padding: 0;
     overflow: hidden;
     background-color: #f5f5dc;
+    font-family: 'GameRound', 'Microsoft JhengHei', 'PingFang TC', sans-serif;
+}
+
+button,
+input,
+output {
+    font-family: inherit;
+}
+
+/* The title screen is drawn in the canvas; the game's buttons wait until it's gone. */
+body.title #settingsButton,
+body.title #autoPlayButton {
+    display: none;
 }
 
 /* Covers the page until the first screen's art has arrived. */
@@ -67,7 +87,7 @@ body {
     left: 0;
     width: 100%;
     height: 100%;
-    background-color: rgba(0, 0, 0, 0.5);
+    background-color: rgba(4, 30, 52, 0.6);
     display: flex;
     justify-content: center;
     align-items: center;
@@ -75,28 +95,242 @@ body {
 }
 
 #settingsPage {
-    background-color: white;
-    padding: 20px;
-    border-radius: 10px;
-    box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
-    margin: 20px;
+    position: relative;
+    width: min(380px, 100% - 32px);
+    padding: 0 14px 14px;
+    border: 4px solid #ffffff;
+    border-radius: 24px;
+    background: linear-gradient(180deg, #e8fbff 0%, #b8ecfb 100%);
+    box-shadow:
+        0 0 0 4px #0b5f8a,
+        0 14px 30px rgba(0, 0, 0, 0.45);
+    color: #0b4f75;
     /* Enlarged system text can make it taller than a phone: scroll inside instead of spilling off screen. */
     box-sizing: border-box;
     max-height: calc(100% - 40px);
     overflow-y: auto;
 }
 
-#orbGroupsContainer {
+/* Stays on top while the panel scrolls, so closing is always one tap away. */
+.panel-head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
     display: flex;
-    flex-direction: row;
-    flex-wrap: wrap;
-    justify-content: space-between;
+    align-items: center;
+    justify-content: center;
+    margin: 0 -14px 12px;
+    padding: 10px 52px;
+    background: linear-gradient(180deg, #4fd0f5 0%, #1684aa 100%);
+    border-bottom: 4px solid #0b5f8a;
+    border-radius: 18px 18px 0 0;
 }
 
-#orbGroupsContainer button {
-    margin: 5px;
-    padding: 10px;
-    font-size: 16px;
+.panel-head h2 {
+    margin: 0;
+    font-size: 26px;
+    color: #ffffff;
+    letter-spacing: 4px;
+    -webkit-text-stroke: 6px #0b4f75;
+    paint-order: stroke fill;
+}
+
+.close-button {
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    width: 34px;
+    height: 34px;
+    transform: translateY(-50%);
+    border: 3px solid #ffffff;
+    border-radius: 50%;
+    background: linear-gradient(180deg, #ff8a65 0%, #e8513a 100%);
+    box-shadow: 0 3px 0 #9c2f1f;
+    cursor: pointer;
+}
+
+/* The X: two bars, so it doesn't depend on a glyph being in the font. */
+.close-button::before,
+.close-button::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 16px;
+    height: 4px;
+    border-radius: 2px;
+    background: #ffffff;
+    transform: translate(-50%, -50%) rotate(45deg);
+}
+
+.close-button::after {
+    transform: translate(-50%, -50%) rotate(-45deg);
+}
+
+.close-button:active {
+    transform: translateY(calc(-50% + 2px));
+    box-shadow: 0 1px 0 #9c2f1f;
+}
+
+.panel-section {
+    margin-bottom: 12px;
+    padding: 10px 12px;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.75);
+    box-shadow: inset 0 -3px 0 rgba(11, 95, 138, 0.12);
+}
+
+.panel-section h3 {
+    margin: 0 0 8px;
+    font-size: 18px;
+}
+
+.panel-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 40px;
+    font-size: 18px;
+}
+
+#orbGroupsContainer {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+
+/* One row of five, shrinking with the card. */
+.orb-set {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 2px;
+    padding: 6px;
+    border: 3px solid #cfe6ef;
+    border-radius: 14px;
+    background: #ffffff;
+    cursor: pointer;
+}
+
+.orb-set img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1;
+}
+
+.orb-set[aria-pressed='true'] {
+    border-color: #ffb703;
+    background: #fff6d6;
+    box-shadow: 0 0 0 3px rgba(255, 183, 3, 0.35);
+}
+
+/* Check badge on the chosen set: a green disc with a white tick drawn from two borders. */
+.orb-set[aria-pressed='true']::before {
+    content: '';
+    position: absolute;
+    top: -9px;
+    right: -9px;
+    width: 22px;
+    height: 22px;
+    border: 2px solid #ffffff;
+    border-radius: 50%;
+    background: #2fa84f;
+}
+
+.orb-set[aria-pressed='true']::after {
+    content: '';
+    position: absolute;
+    top: -4px;
+    right: 0;
+    width: 5px;
+    height: 10px;
+    border: solid #ffffff;
+    border-width: 0 3px 3px 0;
+    transform: rotate(45deg);
+}
+
+.switch {
+    appearance: none;
+    position: relative;
+    flex: none;
+    width: 58px;
+    height: 32px;
+    margin: 0;
+    border: 3px solid #ffffff;
+    border-radius: 16px;
+    background: #9fb7c4;
+    box-shadow: 0 0 0 2px #7d98a6;
+    cursor: pointer;
+    transition: background-color 0.15s;
+}
+
+.switch::before {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 2px 3px rgba(0, 0, 0, 0.3);
+    transition: transform 0.15s;
+}
+
+.switch:checked {
+    background: #2fa84f;
+    box-shadow: 0 0 0 2px #1f7a37;
+}
+
+.switch:checked::before {
+    transform: translateX(26px);
+}
+
+#autoPlaySpeedValue {
+    min-width: 40px;
+    padding: 2px 8px;
+    border-radius: 12px;
+    background: #ffb703;
+    color: #ffffff;
+    font-size: 18px;
+    text-align: center;
+    -webkit-text-stroke: 3px #b36b00;
+    paint-order: stroke fill;
+}
+
+/* --fill is the thumb's position, set by src/ui.ts. */
+#autoPlaySpeed {
+    appearance: none;
+    display: block;
+    width: 100%;
+    height: 14px;
+    margin: 10px 0 6px;
+    border: 2px solid #ffffff;
+    border-radius: 7px;
+    background: linear-gradient(90deg, #ffb703 var(--fill, 0%), #cfe6ef var(--fill, 0%));
+    box-shadow: 0 0 0 2px #7d98a6;
+}
+
+#autoPlaySpeed::-webkit-slider-thumb {
+    appearance: none;
+    width: 30px;
+    height: 30px;
+    border: 3px solid #ffffff;
+    border-radius: 50%;
+    background: linear-gradient(180deg, #ffd166 0%, #f08c00 100%);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35);
+    cursor: pointer;
+}
+
+#autoPlaySpeed::-moz-range-thumb {
+    width: 24px;
+    height: 24px;
+    border: 3px solid #ffffff;
+    border-radius: 50%;
+    background: linear-gradient(180deg, #ffd166 0%, #f08c00 100%);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35);
+    cursor: pointer;
 }
 
 #autoPlayButton {
@@ -141,33 +375,49 @@ body {
 }
 
 #appSection {
-    margin-top: 12px;
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
-    gap: 6px;
+    align-items: stretch;
+    gap: 8px;
 }
 
+/* Raised game buttons: a darker lip under the face that the press sinks into. */
 #appSection button {
-    padding: 8px 12px;
-    font-size: 16px;
+    padding: 10px 16px;
+    border: 3px solid #ffffff;
+    border-radius: 999px;
+    background: linear-gradient(180deg, #4fd0f5 0%, #1684aa 100%);
+    box-shadow: 0 4px 0 #0b5f8a;
+    color: #ffffff;
+    font-size: 18px;
+    -webkit-text-stroke: 4px #0b4f75;
+    paint-order: stroke fill;
+    cursor: pointer;
 }
 
-#updateButton {
-    background-color: #1684aa;
-    color: white;
-    border: none;
-    border-radius: 5px;
+#appSection button:active {
+    transform: translateY(3px);
+    box-shadow: 0 1px 0 #0b5f8a;
+}
+
+#appSection #updateButton {
+    background: linear-gradient(180deg, #7ed957 0%, #2fa84f 100%);
+    box-shadow: 0 4px 0 #1f7a37;
+    -webkit-text-stroke-color: #1f6b33;
+}
+
+#appSection #updateButton:active {
+    box-shadow: 0 1px 0 #1f7a37;
 }
 
 #installSteps,
 #installNote {
     margin: 0;
-    font-size: 14px;
+    font-size: 15px;
 }
 
 #installNote {
-    color: #666;
+    color: #4a6b7d;
 }
 
 #installNote.warn {
@@ -175,6 +425,7 @@ body {
 }
 
 #versionLabel {
-    font-size: 12px;
-    color: #888;
+    font-size: 13px;
+    color: #4a7d96;
+    text-align: center;
 }

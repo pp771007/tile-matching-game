@@ -1,9 +1,18 @@
 import Phaser from 'phaser';
 import { GameScene } from './GameScene';
+import { UI_FONT } from './config';
 import { bindAppSection } from './pwa';
 import './style.css';
 
 bindAppSection();
+
+// Canvas text is drawn with whatever font is ready at that moment and isn't redrawn
+// when ours arrives, so wait for it. A failed download falls back to system fonts.
+const faces = await document.fonts.load(`16px ${UI_FONT}`).catch((error: unknown) => {
+    console.warn('UI font failed to load', error);
+    return null;
+});
+if (faces?.length === 0) throw new Error(`no @font-face named ${UI_FONT}: check src/style.css`);
 
 /** Room for the canvas' 5px white border on each side. */
 const BORDER = 10;

@@ -7,6 +7,8 @@ export const ORB_SETS: readonly (readonly number[])[] = Array.from({ length: ORB
 );
 
 export const orbTextureKey = (image: number) => `orb-${image}`;
+/** The bundled round font; the same name is declared by @font-face in src/style.css. */
+export const UI_FONT = 'GameRound';
 export const COMBO_SOUND_COUNT = 8;
 export const comboSoundKey = (n: number) => `combo${n}`;
 export const SWAP_SOUND_KEY = 'change';

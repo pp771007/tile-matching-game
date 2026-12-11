@@ -18,6 +18,7 @@
 LINE 這類內建瀏覽器的系統字型放大，只放大網頁文字、不放大框，也不理會 `text-size-adjust`。
 
 - **改了網頁那層（`index.html`、`style.css`、`ui.ts`）就跑 `npx playwright test e2e/text-zoom.spec.ts`**，再看 `test-results/` 裡那兩張截圖。條件是畫面 360×620、字放大 1.8 倍：這裡過了，更寬更高的手機都會過。新增的視窗、面板要加進那條測試。
+- **字型只收了遊戲用到的字**（`public/fonts/round.woff2`，圓體）：新增的文字有新的字，跑 `node tools/subset-font.mjs` 重做，不做的話 `npm test` 會擋。
 - **一直顯示在遊戲畫面上的文字（分數、數量、計數）畫在 Phaser 裡，不放網頁那層**：網頁文字會被放大、畫布不會，兩邊會疊在一起（分數壓到 COMBO 就是這樣來的）。網頁那層只放按鈕和要捲動的視窗。
 
 ## 圖示：一個概念一張，不要混用

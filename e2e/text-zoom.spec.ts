@@ -43,6 +43,11 @@ test('settings stay reachable with enlarged system text', async ({ page }, testI
     await page.goto('./');
     await expect(page.locator('#loading')).toHaveCount(0);
     await zoomText(page);
+    await page.screenshot({ path: testInfo.outputPath('title.png') });
+
+    // The first tap leaves the title screen and brings out the game's buttons.
+    await page.locator('#game canvas').click();
+    await expect(page.locator('#settingsButton')).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath('main.png') });
 
     await page.locator('#settingsButton').click();
