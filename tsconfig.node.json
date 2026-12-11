@@ -1,0 +1,10 @@
+{
+  // Build and test configs run in Node; the game in src/ must not see Node's globals.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2022", "DOM"],
+    "types": ["node"]
+  },
+  "include": ["vite.config.ts", "playwright.config.ts", "e2e"],
+  "exclude": []
+}

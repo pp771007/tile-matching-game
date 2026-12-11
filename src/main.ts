@@ -1,6 +1,9 @@
 import Phaser from 'phaser';
 import { GameScene } from './GameScene';
+import { bindAppSection } from './pwa';
 import './style.css';
+
+bindAppSection();
 
 /** Room for the canvas' 5px white border on each side. */
 const BORDER = 10;

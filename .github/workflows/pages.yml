@@ -19,6 +19,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          # vite.config.ts reads the game's version from git history.
+          fetch-depth: 0
       - uses: actions/setup-node@v7
         with:
           node-version: 22

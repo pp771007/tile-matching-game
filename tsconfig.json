@@ -4,7 +4,7 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
-    "types": ["vite/client"],
+    "types": ["vite/client", "vite-plugin-pwa/vanillajs"],
     "strict": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
@@ -14,5 +14,8 @@
     "verbatimModuleSyntax": true,
     "noEmit": true
   },
-  "include": ["src", "e2e", "vite.config.ts", "playwright.config.ts"]
+  // vite.config.ts, playwright.config.ts and e2e/ run in Node: tsconfig.node.json.
+  "include": ["src"],
+  // The service worker runs with worker globals, not the page's DOM: checked by its own src/sw/tsconfig.json.
+  "exclude": ["src/sw"]
 }

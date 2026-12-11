@@ -1,0 +1,17 @@
+{
+  "id": "./",
+  "name": "轉珠水族箱",
+  "short_name": "轉珠水族箱",
+  "description": "邊玩邊養魚，越消越療癒。",
+  "lang": "zh-TW",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "background_color": "#f5f5dc",
+  "theme_color": "#1684aa",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

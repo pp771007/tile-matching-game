@@ -6,6 +6,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>轉珠水族箱</title>
     <link rel="icon" type="image/x-icon" href="/favicon.ico">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="轉珠水族箱">
+    <meta name="theme-color" content="#1684aa">
 </head>
 
 <body>
@@ -26,6 +31,14 @@
             <div>
                 <label>自動轉珠速度: </label>
                 <input type="range" id="autoPlaySpeed" min="1" max="30" value="3">
+            </div>
+            <div id="appSection">
+                <button id="updateButton" hidden>更新到新版</button>
+                <button id="installButton" hidden>安裝成 App</button>
+                <ol id="installSteps" hidden></ol>
+                <p id="installNote" hidden></p>
+                <button id="openBrowserButton" hidden>用瀏覽器開啟</button>
+                <div id="versionLabel"></div>
             </div>
         </div>
     </div>

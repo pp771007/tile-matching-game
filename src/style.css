@@ -127,3 +127,60 @@ body {
 #autoPlayButton.on {
     background-image: url('/images/ui/play.webp');
 }
+
+/* An id's display rule would otherwise beat the hidden attribute. */
+[hidden] {
+    display: none !important;
+}
+
+/* A new version is waiting: the update button is inside settings. */
+#settingsButton.has-update::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background-color: #e63946;
+    border: 2px solid white;
+}
+
+#appSection {
+    margin-top: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+}
+
+#appSection button {
+    padding: 8px 12px;
+    font-size: 16px;
+}
+
+#updateButton {
+    background-color: #1684aa;
+    color: white;
+    border: none;
+    border-radius: 5px;
+}
+
+#installSteps,
+#installNote {
+    margin: 0;
+    font-size: 14px;
+}
+
+#installNote {
+    color: #666;
+}
+
+#installNote.warn {
+    color: #c0392b;
+}
+
+#versionLabel {
+    font-size: 12px;
+    color: #888;
+}

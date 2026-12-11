@@ -11,6 +11,7 @@ import {
     orbTextureKey,
 } from './config';
 import { type SaveData, loadSave, writeSave } from './core/save';
+import { registerServiceWorker } from './pwa';
 import { bindUi, hideLoading, showLoadingProgress } from './ui';
 import { Aquarium } from './view/Aquarium';
 import { BoardView } from './view/BoardView';
@@ -61,6 +62,7 @@ export class GameScene extends Phaser.Scene {
         this.load.audio(SWAP_SOUND_KEY, 'sounds/change.mp3');
         for (let i = 1; i <= COMBO_SOUND_COUNT; i++) this.load.audio(comboSoundKey(i), `sounds/combo${i}.mp3`);
         ORB_SETS.forEach((_, set) => this.loadOrbSet(set));
+        this.load.once(Phaser.Loader.Events.COMPLETE, registerServiceWorker);
         this.load.start();
     }
 
