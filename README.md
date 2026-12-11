@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="images/珠/1.png" width="56" /> <img src="images/珠/2.png" width="56" /> <img src="images/珠/3.png" width="56" /> <img src="images/珠/4.png" width="56" /> <img src="images/珠/5.png" width="56" />
+<img src="public/images/珠/1.png" width="56" /> <img src="public/images/珠/2.png" width="56" /> <img src="public/images/珠/3.png" width="56" /> <img src="public/images/珠/4.png" width="56" /> <img src="public/images/珠/5.png" width="56" />
 
 # 🐠 轉珠水族箱 · Tile-Matching Aquarium
 
@@ -16,9 +16,9 @@
 
 <br/><br/>
 
-<img src="https://img.shields.io/badge/HTML5-E34F26?style=flat-square&logo=html5&logoColor=white" alt="HTML5" />
-<img src="https://img.shields.io/badge/CSS3-1572B6?style=flat-square&logo=css3&logoColor=white" alt="CSS3" />
-<img src="https://img.shields.io/badge/JavaScript-F7DF1E?style=flat-square&logo=javascript&logoColor=black" alt="JavaScript" />
+<img src="https://img.shields.io/badge/Phaser_4-8A2BE2?style=flat-square" alt="Phaser 4" />
+<img src="https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" />
+<img src="https://img.shields.io/badge/Vite-646CFF?style=flat-square&logo=vite&logoColor=white" alt="Vite" />
 <img src="https://img.shields.io/badge/無需安裝-Zero_Install-2a9d8f?style=flat-square" alt="Zero Install" />
 
 </div>
@@ -39,11 +39,11 @@
 
 <table>
   <tr>
-    <td align="center" width="20%"><img src="images/水族/小丑魚.png" width="90" /><br/><sub>小丑魚</sub></td>
-    <td align="center" width="20%"><img src="images/水族/神仙魚.png" width="90" /><br/><sub>神仙魚</sub></td>
-    <td align="center" width="20%"><img src="images/水族/海豚.png" width="90" /><br/><sub>海豚</sub></td>
-    <td align="center" width="20%"><img src="images/水族/河豚.png" width="90" /><br/><sub>河豚</sub></td>
-    <td align="center" width="20%"><img src="images/水族/鯊魚.png" width="90" /><br/><sub>鯊魚</sub></td>
+    <td align="center" width="20%"><img src="public/images/水族/小丑魚.png" width="90" /><br/><sub>小丑魚</sub></td>
+    <td align="center" width="20%"><img src="public/images/水族/神仙魚.png" width="90" /><br/><sub>神仙魚</sub></td>
+    <td align="center" width="20%"><img src="public/images/水族/海豚.png" width="90" /><br/><sub>海豚</sub></td>
+    <td align="center" width="20%"><img src="public/images/水族/河豚.png" width="90" /><br/><sub>河豚</sub></td>
+    <td align="center" width="20%"><img src="public/images/水族/鯊魚.png" width="90" /><br/><sub>鯊魚</sub></td>
   </tr>
 </table>
 
@@ -129,13 +129,28 @@
 
 <div align="center">
 
-純前端、零依賴、開箱即玩。
+純前端，開箱即玩。
 
-`HTML5` &nbsp;·&nbsp; `CSS3` &nbsp;·&nbsp; `JavaScript（原生，無框架）`
+`Phaser 4` &nbsp;·&nbsp; `TypeScript` &nbsp;·&nbsp; `Vite` &nbsp;·&nbsp; `Vitest`
 
-建議瀏覽器：最新版 Chrome / Firefox / Edge ｜ 建議解析度：1024×768 以上
+建議瀏覽器：最新版 Chrome / Firefox / Edge / Safari ｜ 手機、平板、電腦皆可
 
 </div>
+
+### 本機開發
+
+需要 Node.js 22 以上。
+
+```bash
+npm install
+npm run dev      # 開發伺服器，存檔自動重新整理
+npm test         # 盤面規則、自動轉珠、存檔的單元測試
+npm run build    # 產出 dist/
+```
+
+> 不能直接雙擊 `index.html` 開啟：瀏覽器會擋下用檔案路徑載入的圖片與音效，要經由上面的伺服器開。
+
+推上 `main` 後，GitHub Actions 會自動建置並發布到 GitHub Pages。
 
 <br/>
 
@@ -144,7 +159,7 @@
 <div align="center">
 
 > 遊戲完全在前端運作，無需安裝。<br/>
-> 直接開啟 <code>index.html</code>，或點擊下方按鈕線上遊玩 🎮
+> 點擊下方按鈕線上遊玩 🎮
 
 <br/>
 

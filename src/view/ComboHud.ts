@@ -1,0 +1,50 @@
+import Phaser from 'phaser';
+import { TIMING } from '../config';
+
+const FONT_SIZE = 24;
+const TOP = 30;
+const SPARKS = 50;
+
+export class ComboHud {
+    private readonly text: Phaser.GameObjects.Text;
+    private px = 1;
+
+    constructor(private readonly scene: Phaser.Scene) {
+        this.text = scene.add.text(0, 0, 'COMBO: 0', { fontFamily: 'Arial', color: '#ffffff' }).setOrigin(0.5, 0);
+    }
+
+    layout(width: number, px: number) {
+        this.px = px;
+        this.text
+            .setPosition(width / 2, TOP * px)
+            .setFontSize(FONT_SIZE * px)
+            .setStroke('#000000', 4 * px)
+            .setShadow(2 * px, 2 * px, 'rgba(0,0,0,0.5)', 0, true, true);
+    }
+
+    show(combo: number) {
+        this.text.setText(`COMBO: ${combo}`).setScale(1.5);
+        this.scene.tweens.add({ targets: this.text, scale: 1, duration: TIMING.comboPop, ease: 'Elastic.easeOut' });
+        this.fireworks();
+    }
+
+    private fireworks() {
+        const { x, y } = this.text;
+        for (let i = 0; i < SPARKS; i++) {
+            const color = Phaser.Display.Color.HSLToColor(Math.random(), 1, 0.5).color;
+            const spark = this.scene.add.circle(x, y, (2 + Math.random() * 3) * this.px, color);
+            const angle = Math.random() * Math.PI * 2;
+            const reach = (1 + Math.random() * 3) * 50 * this.px;
+            this.scene.tweens.add({
+                targets: spark,
+                x: x + Math.cos(angle) * reach,
+                y: y + Math.sin(angle) * reach,
+                alpha: 0,
+                scale: 0,
+                duration: 1000 + Math.random() * 500,
+                ease: 'Circ.easeOut',
+                onComplete: () => spark.destroy(),
+            });
+        }
+    }
+}
