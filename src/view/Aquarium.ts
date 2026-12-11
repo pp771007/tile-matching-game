@@ -499,13 +499,6 @@ export class Aquarium {
         bubble.shape.setPosition(bubble.originX, this.bottom);
     }
 
-    /** The tank levelled up: a burst of bubbles from the sand. */
-    celebrate() {
-        for (const bubble of this.bubbles) {
-            bubble.elapsed = Math.random() * bubble.size * 2000;
-        }
-    }
-
     private updateBubbles(deltaMs: number) {
         const rise = this.bottom - this.top;
         for (const bubble of this.bubbles) {

@@ -20,6 +20,8 @@ import { Ui, hideLoading, placeRail, showGameControls, showLoadingProgress } fro
 import { Aquarium } from './view/Aquarium';
 import { BoardView } from './view/BoardView';
 import { Hud } from './view/Hud';
+import { LevelUp } from './view/LevelUp';
+import { LEVEL_ART, type LevelArtKey, levelArtUrl } from './view/levelUpArt';
 import { COIN_ART, FISH_GLYPH_ART, FISH_GLYPH_KEY } from './view/hudArt';
 import { ORB_ART, ORB_TEXTURE_SIZE, orbTextureKey } from './view/orbArt';
 import { TitleScreen } from './view/TitleScreen';
@@ -48,6 +50,7 @@ export class GameScene extends Phaser.Scene {
     private aquarium!: Aquarium;
     private board!: BoardView;
     private hud!: Hud;
+    private levelUp!: LevelUp;
     private ui!: Ui;
     private title: TitleScreen | null = null;
     /** Null when the browser has no Web Audio and Phaser fell back to <audio>. */
@@ -80,6 +83,7 @@ export class GameScene extends Phaser.Scene {
         }
         this.load.svg(COIN_KEY, COIN_ART, { width: HUD_ART_SIZE, height: HUD_ART_SIZE });
         this.load.svg(FISH_GLYPH_KEY, FISH_GLYPH_ART);
+        for (const key of Object.keys(LEVEL_ART) as LevelArtKey[]) this.load.svg(key, levelArtUrl(key));
         this.load.image(AQUARIUM_BG_KEY, 'images/水族/箱.webp');
         this.load.on(Phaser.Loader.Events.PROGRESS, showLoadingProgress);
     }
@@ -128,6 +132,7 @@ export class GameScene extends Phaser.Scene {
         this.board.autoPlaySpeed = this.progress.settings.autoPlaySpeed;
         this.hud = new Hud(this);
         this.hud.setVisible(false);
+        this.levelUp = new LevelUp(this);
         this.title = new TitleScreen(this);
 
         // Starts right away; the browser keeps it silent until the first tap unlocks audio.
@@ -230,8 +235,15 @@ export class GameScene extends Phaser.Scene {
         this.hud.earn(result.coins, x, y);
         for (const id of result.joined) this.aquarium.addFish(id);
         if (result.levelsGained > 0) {
-            this.hud.levelUp(this.keeper.tank.level, fishCapacity(this.keeper.tank.level) - capacityBefore);
-            this.aquarium.celebrate();
+            this.hud.holdLevel(before, capacityBefore);
+            const level = this.keeper.tank.level;
+            this.levelUp.play(
+                level,
+                fishCapacity(level) - capacityBefore,
+                this.hud.levelTargets(),
+                () => this.hud.levelArrived(),
+                () => this.hud.fishArrived(),
+            );
         }
         this.showCoinsAndTank();
         this.saveSoon();
@@ -330,6 +342,7 @@ export class GameScene extends Phaser.Scene {
         this.aquarium.layout(0, 0, tank.w, tank.h, px);
         this.board.layout(boardX, boardY, width - boardX, height - boardY, px);
         this.hud.layout(tank.w, tank.h, px);
+        this.levelUp.layout(tank.w, tank.h, px);
         this.title?.layout(width, height, px);
         const edge = 8;
         placeRail((width - tank.w) / px + edge, (height - tank.h) / px + edge);

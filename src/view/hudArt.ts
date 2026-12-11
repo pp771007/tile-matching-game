@@ -14,10 +14,19 @@ const COIN_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" wi
 <ellipse cx="20" cy="18" rx="8" ry="4" transform="rotate(-35 20 18)" fill="#fff" opacity=".85"/>
 <circle cx="45" cy="46" r="2.2" fill="#fff" opacity=".8"/></svg>`;
 
-/** The fish glyph (the 魚 concept, as on the drawer's fish tab): white body, dark-blue outline. */
-const FISH_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="8 12 46 40" width="${ART_SIZE}" height="${(ART_SIZE * 40) / 46}">
-<path d="M12 32Q21 19 35 24.5L46.5 17.5Q49.5 16.5 48.8 19.8L46 32L48.8 44.2Q49.5 47.5 46.5 46.5L35 39.5Q21 45 12 32Z" fill="#fff" stroke="#0b4f75" stroke-width="3.5" stroke-linejoin="round" paint-order="stroke fill"/>
-<circle cx="21.5" cy="30" r="2.9" fill="#1e8fbf" stroke="#0b4f75" stroke-width="3" paint-order="stroke fill"/></svg>`;
+const GLYPH = 'fill="#fff" stroke="#0b4f75" stroke-width="3.5" stroke-linejoin="round" paint-order="stroke fill"';
+const FISH_VIEW = { x: 4, y: 4, w: 60, h: 50 };
+
+/**
+ * The fish glyph (the 魚 concept, as on the drawer's fish tab): a round white fish with a dorsal fin,
+ * a side fin and a big shining eye, outlined in dark blue; the tail is the one gold accent.
+ */
+const FISH_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${FISH_VIEW.x} ${FISH_VIEW.y} ${FISH_VIEW.w} ${FISH_VIEW.h}" width="${ART_SIZE}" height="${(ART_SIZE * FISH_VIEW.h) / FISH_VIEW.w}">
+<path d="M43 33C48 25 53 17 59 18C62 19 61 26 58.5 33C61 40 62 47 59 48C53 49 48 41 43 33Z" fill="#ffd166" stroke="#8a4b00" stroke-width="3" stroke-linejoin="round"/>
+<path ${GLYPH} d="M21 19C23 9 35 7 40 18Z"/>
+<path ${GLYPH} d="M8 33C8 22 18 15 29 15C40 15 47 23 47 33C47 43 40 51 29 51C18 51 8 44 8 33Z"/>
+<path ${GLYPH} d="M27 34C32 32 37 35 37 40C33 42 28 40 27 34Z"/>
+<circle cx="19.5" cy="28.5" r="5" fill="#0b4f75"/><circle cx="18" cy="27" r="1.9" fill="#fff"/></svg>`;
 
 /** Base64, the only data URL form Phaser's loader decodes. The SVGs here are plain ASCII, which btoa needs. */
 export const svgDataUrl = (svg: string) => `data:image/svg+xml;base64,${btoa(svg)}`;

@@ -19,7 +19,6 @@ const LEVEL_TRACK = 5;
 const FISH_ICON = 22;
 const COMBO_SIZE = 40;
 const POP_SIZE = 20;
-const LEVEL_POP_SIZE = 46;
 /** Below the pills, clear of them even at the pop's largest. */
 const COMBO_TOP = 96;
 const SPARKS = 50;
@@ -43,7 +42,10 @@ const POP_SCALE = 1.6;
 const COIN_MERGE_MS = 1000;
 const COIN_FLIGHT_MS = 600;
 const COIN_MAX_GROWTH = 1.8;
-const LEVEL_POP_HOLD = 1000;
+/** The ring's flash when the level-up medal lands in it. */
+const RING_FLASH_MS = 380;
+const RING_FLASH_GROWTH = 1.9;
+const RING_FLASH_COLOR = 0xfff3b0;
 
 interface Pill {
     g: Phaser.GameObjects.Graphics;
@@ -75,8 +77,7 @@ export class Hud {
     private readonly fishIcon: Phaser.GameObjects.Image;
     private readonly fishValue: Phaser.GameObjects.Text;
     private readonly combo: Phaser.GameObjects.Text;
-    private readonly levelPop: Phaser.GameObjects.Text;
-    private readonly fishPop: Phaser.GameObjects.Text;
+    private readonly ringFlash: Phaser.GameObjects.Arc;
     private width = 1;
     private height = 1;
     private px = 1;
@@ -85,6 +86,10 @@ export class Hud {
     private inFlight = 0;
     private burst: CoinBurst | null = null;
     private levelState = { level: 1, progress: 0 };
+    /** While the level-up medal is on its way the ring keeps the old level, full; while the plate is, the old room for fish. */
+    private heldLevel: number | null = null;
+    private heldCapacity: number | null = null;
+    private fishCount = { fish: 0, capacity: 0 };
     private comboFade: Phaser.Time.TimerEvent | null = null;
 
     constructor(private readonly scene: Phaser.Scene) {
@@ -108,8 +113,7 @@ export class Hud {
             this.levelValue,
         ]);
         this.combo = text().setOrigin(0.5).setAlpha(0);
-        this.levelPop = text().setOrigin(0.5).setAlpha(0);
-        this.fishPop = text().setOrigin(0.5).setAlpha(0);
+        this.ringFlash = scene.add.circle(0, 0, 1).setStrokeStyle(1, RING_FLASH_COLOR).setAlpha(0);
     }
 
     setVisible(visible: boolean) {
@@ -129,11 +133,6 @@ export class Hud {
         const fishH = (FISH_ICON * px * this.fishIcon.height) / this.fishIcon.width;
         this.fishIcon.setDisplaySize(FISH_ICON * px, fishH);
         this.styleGold(this.combo, COMBO_SIZE).setPosition(width / 2, COMBO_TOP * px);
-        this.styleGold(this.levelPop, LEVEL_POP_SIZE).setPosition(width / 2, height * 0.42);
-        this.fishPop
-            .setFontSize(POP_SIZE * 1.3 * px)
-            .setStroke(OUTLINE, 6 * px)
-            .setPosition(width / 2, height * 0.42 + LEVEL_POP_SIZE * px);
         this.drawLevel();
         this.drawCoins();
     }
@@ -275,7 +274,7 @@ export class Hud {
     /** `progress`: 0–1 toward the next level. */
     setTank(level: number, progress: number, fish: number, capacity: number) {
         this.levelState = { level, progress };
-        this.fishValue.setText(`${fish}/${capacity}`);
+        this.fishCount = { fish, capacity };
         this.drawLevel();
     }
 
@@ -295,11 +294,12 @@ export class Hud {
             .beginPath()
             .arc(cx, cy, r - track / 2 - PILL_RING * px * 0.5, 0, Math.PI * 2)
             .strokePath();
-        if (this.levelState.progress > 0) {
+        const progress = this.heldLevel === null ? this.levelState.progress : 1;
+        if (progress > 0) {
             this.level
                 .lineStyle(track, PROGRESS_COLOR)
                 .beginPath()
-                .arc(cx, cy, r - track / 2 - PILL_RING * px * 0.5, start, start + Math.PI * 2 * this.levelState.progress)
+                .arc(cx, cy, r - track / 2 - PILL_RING * px * 0.5, start, start + Math.PI * 2 * progress)
                 .strokePath();
         }
         const faceR = r - track - PILL_RING * px;
@@ -310,9 +310,10 @@ export class Hud {
             .fillCircle(cx, cy, faceR - PILL_RIM * px)
             .fillStyle(0xffffff, 0.25)
             .fillEllipse(cx, cy - faceR * 0.45, faceR * 1.1, faceR * 0.5);
-        this.levelValue.setText(`Lv${this.levelState.level}`).setPosition(cx, cy);
+        this.levelValue.setText(`Lv${this.heldLevel ?? this.levelState.level}`).setPosition(cx, cy);
         this.levelValue.setScale(Math.min(1, (faceR * 1.7) / this.levelValue.width));
 
+        this.fishValue.setText(`${this.fishCount.fish}/${this.heldCapacity ?? this.fishCount.capacity}`);
         const h = PILL_HEIGHT * 0.8 * px;
         const content = FISH_ICON * px + PILL_GAP * 0.6 * px + this.fishValue.width;
         const w = content + 2 * PILL_PADDING * 0.8 * px;
@@ -325,18 +326,46 @@ export class Hud {
         this.drawCoins();
     }
 
-    /** The tank grew: "Lv.6!" and "魚 ＋1" in the middle for about a second, without blocking anything. */
-    levelUp(level: number, extraFish: number) {
-        this.levelPop.setText(`Lv.${level}!`);
-        this.fishPop.setText(extraFish > 0 ? `魚 ＋${extraFish}` : '');
-        for (const pop of [this.levelPop, this.fishPop]) {
-            this.scene.tweens.killTweensOf(pop);
-            pop.setAlpha(1).setScale(POP_SCALE);
-            this.scene.tweens.add({ targets: pop, scale: 1, duration: TIMING.comboPop, ease: 'Elastic.easeOut' });
-            this.scene.tweens.add({ targets: pop, alpha: 0, delay: LEVEL_POP_HOLD, duration: COMBO_FADE });
-        }
-        this.fireworks(this.levelPop.x, this.levelPop.y);
-        this.scene.tweens.add({ targets: this.levelValue, scale: this.levelValue.scale * 1.4, yoyo: true, duration: 200 });
+    /** Where the level-up medal and plate land: centres and sizes, in tank coordinates. */
+    levelTargets() {
+        const size = LEVEL_SIZE * this.px;
+        const ring = { x: this.width - EDGE * this.px - size / 2, y: EDGE * this.px + size / 2, size };
+        const f = this.fishPill;
+        return { ring, fish: { x: f.x + f.w / 2, y: f.y + f.h / 2, size: f.h } };
+    }
+
+    /** The tank grew from `level` (holding `capacity` fish): both stay on show until the medal and plate land. */
+    holdLevel(level: number, capacity: number) {
+        this.heldLevel ??= level;
+        this.heldCapacity ??= capacity;
+        this.drawLevel();
+    }
+
+    /** The medal landed: the ring takes the new level with a flash. */
+    levelArrived() {
+        this.heldLevel = null;
+        this.drawLevel();
+        const ring = this.levelTargets().ring;
+        this.scene.tweens.killTweensOf([this.ringFlash, this.levelValue]);
+        this.ringFlash
+            .setPosition(ring.x, ring.y)
+            .setRadius(ring.size / 2)
+            .setStrokeStyle(5 * this.px, RING_FLASH_COLOR)
+            .setScale(1)
+            .setAlpha(1);
+        this.scene.tweens.add({ targets: this.ringFlash, scale: RING_FLASH_GROWTH, alpha: 0, duration: RING_FLASH_MS, ease: 'Quad.easeOut' });
+        const levelScale = this.levelValue.scale;
+        this.levelValue.setScale(levelScale * 1.5);
+        this.scene.tweens.add({ targets: this.levelValue, scale: levelScale, duration: 300, ease: 'Back.easeOut' });
+    }
+
+    /** The "fish +1" plate landed: the fish count shows the new room and bumps. */
+    fishArrived() {
+        this.heldCapacity = null;
+        this.drawLevel();
+        this.scene.tweens.killTweensOf(this.fishValue);
+        this.fishValue.setScale(1.4);
+        this.scene.tweens.add({ targets: this.fishValue, scale: 1, duration: 300, ease: 'Back.easeOut' });
     }
 
     // ---- combo ---------------------------------------------------------
