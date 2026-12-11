@@ -51,6 +51,19 @@
                 <button id="closeSettings" class="close-button" aria-label="關閉"></button>
             </header>
             <section class="panel-section">
+                <h3>聲音</h3>
+                <div class="panel-row">
+                    <label for="musicVolume">音樂</label>
+                    <input type="range" id="musicVolume" class="game-slider" min="0" max="100">
+                    <input type="checkbox" id="musicOn" class="switch" role="switch" aria-label="音樂開關">
+                </div>
+                <div class="panel-row">
+                    <label for="sfxVolume">音效</label>
+                    <input type="range" id="sfxVolume" class="game-slider" min="0" max="100">
+                    <input type="checkbox" id="sfxOn" class="switch" role="switch" aria-label="音效開關">
+                </div>
+            </section>
+            <section class="panel-section">
                 <h3>珠子種類</h3>
                 <div id="orbGroupsContainer"></div>
             </section>
@@ -63,7 +76,7 @@
                     <label for="autoPlaySpeed">自動轉珠速度</label>
                     <output id="autoPlaySpeedValue" for="autoPlaySpeed"></output>
                 </div>
-                <input type="range" id="autoPlaySpeed" min="1" max="30" value="3">
+                <input type="range" id="autoPlaySpeed" class="game-slider" min="1" max="30" value="3">
             </section>
             <div id="appSection">
                 <button id="updateButton" hidden>更新到新版</button>

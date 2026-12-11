@@ -1,13 +1,30 @@
-// The HTML controls drawn over the canvas: settings dialog, auto-play button.
+// The HTML controls drawn over the canvas: settings dialog, settings and auto-play buttons.
 
 import { ORB_SETS } from './config';
 import type { SaveData } from './core/save';
+
+export type SoundChannel = 'music' | 'sfx';
+
+/** Each channel's switch and slider in index.html, and where they're saved. */
+const SOUND_CONTROLS = {
+    music: { toggle: 'musicOn', slider: 'musicVolume' },
+    sfx: { toggle: 'sfxOn', slider: 'sfxVolume' },
+} as const satisfies Record<SoundChannel, { toggle: keyof SaveData; slider: keyof SaveData }>;
 
 export interface UiHandlers {
     onOrbSet(set: number): void;
     onMagicDrop(on: boolean): void;
     onAutoPlaySpeed(speed: number): void;
     onAutoPlay(on: boolean): void;
+    /** `settled`: the switch was flipped or the slider let go (save it); otherwise the slider is being dragged. */
+    onSound(channel: SoundChannel, on: boolean, volume: number, settled: boolean): void;
+}
+
+/** Paints a .game-slider's track up to its thumb. */
+function showFill(slider: HTMLInputElement) {
+    const min = Number(slider.min);
+    const share = (Number(slider.value) - min) / (Number(slider.max) - min);
+    slider.style.setProperty('--fill', `${share * 100}%`);
 }
 
 export function byId<T extends HTMLElement>(id: string): T {
@@ -40,9 +57,7 @@ export function bindUi(save: SaveData, handlers: UiHandlers) {
     const autoPlay = byId('autoPlayButton');
 
     const showSpeed = () => {
-        const min = Number(speed.min);
-        const share = (Number(speed.value) - min) / (Number(speed.max) - min);
-        speed.style.setProperty('--fill', `${share * 100}%`);
+        showFill(speed);
         speedValue.textContent = speed.value;
     };
     speed.value = String(save.autoPlaySpeed);
@@ -52,6 +67,26 @@ export function bindUi(save: SaveData, handlers: UiHandlers) {
     byId<HTMLInputElement>('enableMagicDrop').addEventListener('change', (e) =>
         handlers.onMagicDrop((e.target as HTMLInputElement).checked),
     );
+
+    for (const channel of ['music', 'sfx'] as const) {
+        const ids = SOUND_CONTROLS[channel];
+        const toggle = byId<HTMLInputElement>(ids.toggle);
+        const slider = byId<HTMLInputElement>(ids.slider);
+        toggle.checked = save[ids.toggle];
+        slider.value = String(save[ids.slider]);
+        slider.disabled = !toggle.checked;
+        showFill(slider);
+        const report = (settled: boolean) => handlers.onSound(channel, toggle.checked, Number(slider.value), settled);
+        slider.addEventListener('input', () => {
+            showFill(slider);
+            report(false);
+        });
+        slider.addEventListener('change', () => report(true));
+        toggle.addEventListener('change', () => {
+            slider.disabled = !toggle.checked;
+            report(true);
+        });
+    }
 
     // Each set shows its own orbs, so the choice is made by looking, not by a number.
     const setButtons = ORB_SETS.map((images, i) => {

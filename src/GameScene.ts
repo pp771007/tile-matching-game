@@ -11,7 +11,8 @@ import {
     orbTextureKey,
 } from './config';
 import { COLS, ROWS } from './core/board';
-import { type SaveData, loadSave, writeSave } from './core/save';
+import { type SaveData, VOLUME_MAX, loadSave, writeSave } from './core/save';
+import { Music } from './audio/Music';
 import { registerServiceWorker } from './pwa';
 import { bindUi, hideLoading, showGameControls, showLoadingProgress } from './ui';
 import { Aquarium } from './view/Aquarium';
@@ -37,6 +38,8 @@ export class GameScene extends Phaser.Scene {
     private board!: BoardView;
     private hud!: Hud;
     private title: TitleScreen | null = null;
+    /** Null when the browser has no Web Audio and Phaser fell back to <audio>. */
+    private music: Music | null = null;
 
     constructor() {
         super('game');
@@ -75,6 +78,15 @@ export class GameScene extends Phaser.Scene {
 
     private playSound(key: string) {
         if (this.cache.audio.exists(key)) this.sound.play(key);
+    }
+
+    /** Sound effects go through Phaser's master volume; the music has its own gain straight to the speakers. */
+    private applySound() {
+        this.sound.volume = this.save.sfxOn ? this.save.sfxVolume / VOLUME_MAX : 0;
+        if (!this.music) return;
+        this.music.setVolume(this.save.musicVolume / VOLUME_MAX);
+        if (this.save.musicOn) this.music.start();
+        else this.music.stop();
     }
 
     /** Runs `then` once every orb image of `set` is in, right away if it already is. */
@@ -118,6 +130,12 @@ export class GameScene extends Phaser.Scene {
         this.hud.setVisible(false);
         this.title = new TitleScreen(this, ORB_SETS[this.save.orbSet]);
 
+        // Starts right away; the browser keeps it silent until the first tap unlocks audio.
+        if (this.sound instanceof Phaser.Sound.WebAudioSoundManager) {
+            this.music = new Music(this.sound.context, this.sound.context.destination);
+        }
+        this.applySound();
+
         bindUi(this.save, {
             onOrbSet: (set) => {
                 this.save.orbSet = set;
@@ -134,6 +152,20 @@ export class GameScene extends Phaser.Scene {
                 this.board.autoPlaySpeed = speed;
             },
             onAutoPlay: (on) => this.board.setAutoPlay(on),
+            onSound: (channel, on, volume, settled) => {
+                if (channel === 'music') {
+                    this.save.musicOn = on;
+                    this.save.musicVolume = volume;
+                } else {
+                    this.save.sfxOn = on;
+                    this.save.sfxVolume = volume;
+                }
+                this.applySound();
+                if (!settled) return;
+                this.persist();
+                // Let the player hear the new effects level.
+                if (channel === 'sfx' && on) this.playSound(comboSound(1));
+            },
         });
 
         this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
