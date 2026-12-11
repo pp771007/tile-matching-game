@@ -1,0 +1,9 @@
+Copyright (c) 2026 Peter. All rights reserved.
+
+本專案的程式碼、圖片、音樂與其他素材，未經書面許可，不得複製、修改、散布或用於任何用途。
+
+No part of this project — source code, images, music or any other asset — may be copied, modified, distributed or used for any purpose without prior written permission.
+
+例外 / Exceptions:
+本專案使用的第三方元件依其各自的授權：public/fonts/ 的字型（jf open 粉圓的子集）依 SIL Open Font License 1.1，全文見 public/fonts/LICENSE.txt；npm 套件依各自的授權。
+Third-party components keep their own licenses: the font in public/fonts/ (a subset of jf open huninn) is under the SIL Open Font License 1.1, see public/fonts/LICENSE.txt; npm packages are under their own licenses.
