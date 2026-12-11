@@ -1,29 +1,40 @@
 import Phaser from 'phaser';
 import {
     AQUARIUM_BG_KEY,
+    COIN_KEY,
     COMBO_SOUND_COUNT,
-    FISH,
     FOOD_KEY,
-    ORB_SETS,
     SWAP_SOUND_KEY,
     comboSoundKey,
     fishTextureKey,
-    orbTextureKey,
 } from './config';
-import { COLS, ROWS } from './core/board';
-import { type SaveData, VOLUME_MAX, loadSave, writeSave } from './core/save';
+import { COLOR_COUNT, COLS, ROWS } from './core/board';
+import { SPECIES } from './core/content';
+import { feedFromClear, fishCapacity, xpToNextLevel } from './core/economy';
+import { type AwayReport, Keeper } from './core/keeper';
+import { type Progress, VOLUME_MAX, parseProgress, serializeProgress } from './core/progress';
 import { Music } from './audio/Music';
 import { registerServiceWorker } from './pwa';
-import { bindUi, hideLoading, showGameControls, showLoadingProgress } from './ui';
+import type { SaveStore } from './saveStore';
+import { Ui, hideLoading, placeRail, showGameControls, showLoadingProgress } from './ui';
 import { Aquarium } from './view/Aquarium';
 import { BoardView } from './view/BoardView';
 import { Hud } from './view/Hud';
+import { COIN_ART, FISH_GLYPH_ART, FISH_GLYPH_KEY } from './view/hudArt';
+import { ORB_ART, ORB_TEXTURE_SIZE, orbTextureKey } from './view/orbArt';
 import { TitleScreen } from './view/TitleScreen';
 
 /** Landscape: the tank is at least this share of the screen height wide. */
 const TANK_MIN_WIDTH_SHARE = 0.75;
 /** Portrait: the board takes at most this share of the screen height. */
 const BOARD_MAX_HEIGHT_SHARE = 0.5;
+/** Saves are gathered for this long so a burst of coins is one write. */
+const SAVE_DELAY_MS = 1000;
+/** Auto-play's idle feed falls in a pellet at a time, each worth this many portions (about every 40 s). */
+const IDLE_PELLET_PORTIONS = 1;
+/** A longer frame means the page was asleep; that time is paid as time away, not here. */
+const MAX_FRAME_MS = 1000;
+const HUD_ART_SIZE = 128;
 
 /** Combo sounds climb 1→8, then walk back down 7→2, and repeat. */
 function comboSound(combo: number) {
@@ -33,45 +44,56 @@ function comboSound(combo: number) {
 }
 
 export class GameScene extends Phaser.Scene {
-    private save!: SaveData;
+    private keeper: Keeper;
     private aquarium!: Aquarium;
     private board!: BoardView;
     private hud!: Hud;
+    private ui!: Ui;
     private title: TitleScreen | null = null;
     /** Null when the browser has no Web Audio and Phaser fell back to <audio>. */
     private music: Music | null = null;
+    private saveTimer: Phaser.Time.TimerEvent | null = null;
+    /** Until the feed picture arrives, the pellets in the save can't be shown, so they stay as saved. */
+    private pelletsShown = false;
+    /** Coins from time away, held back until the player presses 收下. */
+    private awayCoins = 0;
+    private autoPlay = false;
+    /** An imported save has been written and the page is reloading: nothing may overwrite it. */
+    private replaced = false;
 
-    constructor() {
+    constructor(
+        private readonly store: SaveStore,
+        progress: Progress,
+    ) {
         super('game');
+        this.keeper = new Keeper(progress);
     }
 
-    private loadOrbSet(set: number) {
-        for (const image of ORB_SETS[set]) {
-            const key = orbTextureKey(image);
-            if (!this.textures.exists(key)) this.load.image(key, `images/珠/${image}.webp`);
-        }
+    private get progress() {
+        return this.keeper.progress;
     }
 
-    /** Only what the first screen needs: about a tenth of the art. The rest follows in loadRest. */
+    /** Only what the first screen needs. The rest follows in loadRest. */
     preload() {
-        this.save = loadSave(localStorage);
-        this.loadOrbSet(this.save.orbSet);
+        for (let color = 0; color < COLOR_COUNT; color++) {
+            this.load.svg(orbTextureKey(color), ORB_ART[color], { width: ORB_TEXTURE_SIZE, height: ORB_TEXTURE_SIZE });
+        }
+        this.load.svg(COIN_KEY, COIN_ART, { width: HUD_ART_SIZE, height: HUD_ART_SIZE });
+        this.load.svg(FISH_GLYPH_KEY, FISH_GLYPH_ART);
         this.load.image(AQUARIUM_BG_KEY, 'images/水族/箱.webp');
         this.load.on(Phaser.Loader.Events.PROGRESS, showLoadingProgress);
     }
 
     private loadRest() {
         this.load.off(Phaser.Loader.Events.PROGRESS, showLoadingProgress);
-        const fishByKey = new Map(FISH.map((spec) => [fishTextureKey(spec.file), spec]));
         this.load.on(Phaser.Loader.Events.FILE_COMPLETE, (key: string) => {
-            const spec = fishByKey.get(key);
-            if (spec) this.aquarium.addFish(spec);
+            if (key === FOOD_KEY) this.showSavedPellets();
+            else this.aquarium.textureReady();
         });
-        for (const spec of FISH) this.load.image(fishTextureKey(spec.file), `images/水族/${spec.file}`);
+        for (const s of SPECIES) this.load.image(fishTextureKey(s.file), `images/水族/${s.file}`);
         this.load.image(FOOD_KEY, 'images/飼料/1.webp');
         this.load.audio(SWAP_SOUND_KEY, 'sounds/change.mp3');
         for (let i = 1; i <= COMBO_SOUND_COUNT; i++) this.load.audio(comboSoundKey(i), `sounds/combo${i}.mp3`);
-        ORB_SETS.forEach((_, set) => this.loadOrbSet(set));
         this.load.once(Phaser.Loader.Events.COMPLETE, registerServiceWorker);
         this.load.start();
     }
@@ -82,102 +104,45 @@ export class GameScene extends Phaser.Scene {
 
     /** Sound effects go through Phaser's master volume; the music has its own gain straight to the speakers. */
     private applySound() {
-        this.sound.volume = this.save.sfxOn ? this.save.sfxVolume / VOLUME_MAX : 0;
+        const s = this.progress.settings;
+        this.sound.volume = s.sfxOn ? s.sfxVolume / VOLUME_MAX : 0;
         if (!this.music) return;
-        this.music.setVolume(this.save.musicVolume / VOLUME_MAX);
-        if (this.save.musicOn) this.music.start();
+        this.music.setVolume(s.musicVolume / VOLUME_MAX);
+        if (s.musicOn) this.music.start();
         else this.music.stop();
-    }
-
-    /** Runs `then` once every orb image of `set` is in, right away if it already is. */
-    private whenOrbSetLoaded(set: number, then: () => void) {
-        const ready = () => ORB_SETS[set].every((image) => this.textures.exists(orbTextureKey(image)));
-        if (ready()) {
-            then();
-            return;
-        }
-        const check = () => {
-            if (!ready()) return;
-            this.load.off(Phaser.Loader.Events.FILE_COMPLETE, check);
-            then();
-        };
-        this.load.on(Phaser.Loader.Events.FILE_COMPLETE, check);
     }
 
     create() {
         hideLoading();
-        this.aquarium = new Aquarium(this);
-        this.board = new BoardView(
-            this,
-            {
-                onGroupCleared: (combo) => {
-                    this.hud.show(combo);
-                    this.aquarium.dropFood();
-                    this.playSound(comboSound(combo));
-                },
-                onScore: (orbs) => {
-                    this.save.score += orbs;
-                    this.persist();
-                    this.hud.setScore(this.save.score);
-                },
-                onSwap: () => this.playSound(SWAP_SOUND_KEY),
+        this.aquarium = new Aquarium(this, { onEat: (portions, x, y) => this.fishAte(portions, x, y) });
+        this.aquarium.setFish(this.keeper.tank.fish);
+        this.board = new BoardView(this, {
+            onGroupCleared: (combo, orbs, auto) => {
+                this.hud.show(combo);
+                this.playSound(comboSound(combo));
+                // Auto-play earns the fixed idle rate, not what it clears (docs/core-design.md「飼料與金幣」).
+                if (!auto) this.aquarium.dropFeed(feedFromClear(orbs, combo));
             },
-            this.save.orbSet,
-        );
-        this.board.autoPlaySpeed = this.save.autoPlaySpeed;
-        this.board.magicDrop = this.save.magicDrop;
+            onSwap: () => this.playSound(SWAP_SOUND_KEY),
+        });
+        this.board.autoPlaySpeed = this.progress.settings.autoPlaySpeed;
         this.hud = new Hud(this);
-        this.hud.setScore(this.save.score);
         this.hud.setVisible(false);
-        this.title = new TitleScreen(this, ORB_SETS[this.save.orbSet]);
+        this.title = new TitleScreen(this);
 
         // Starts right away; the browser keeps it silent until the first tap unlocks audio.
         if (this.sound instanceof Phaser.Sound.WebAudioSoundManager) {
             this.music = new Music(this.sound.context, this.sound.context.destination);
         }
         this.applySound();
-
-        bindUi(this.save, {
-            onOrbSet: (set) => {
-                this.save.orbSet = set;
-                this.persist();
-                this.whenOrbSetLoaded(set, () => {
-                    this.board.setOrbSet(set);
-                    this.title?.setOrbSet(ORB_SETS[set]);
-                });
-            },
-            onMagicDrop: (on) => {
-                this.save.magicDrop = on;
-                this.persist();
-                this.board.magicDrop = on;
-            },
-            onAutoPlaySpeed: (speed) => {
-                this.save.autoPlaySpeed = speed;
-                this.persist();
-                this.board.autoPlaySpeed = speed;
-            },
-            onAutoPlay: (on) => this.board.setAutoPlay(on),
-            onSound: (channel, on, volume, settled) => {
-                if (channel === 'music') {
-                    this.save.musicOn = on;
-                    this.save.musicVolume = volume;
-                } else {
-                    this.save.sfxOn = on;
-                    this.save.sfxVolume = volume;
-                }
-                this.applySound();
-                if (!settled) return;
-                this.persist();
-                // Let the player hear the new effects level.
-                if (channel === 'sfx' && on) this.playSound(comboSound(1));
-            },
-        });
+        this.bindUi();
 
         this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
             if (this.title) {
                 this.title.dismiss(() => {
                     this.hud.setVisible(true);
                     showGameControls();
+                    this.comeBack();
                 });
                 this.title = null;
                 return;
@@ -188,14 +153,156 @@ export class GameScene extends Phaser.Scene {
         this.input.on('pointerup', () => this.board.pointerUp());
         this.input.on('pointerupoutside', () => this.board.pointerUp());
 
+        // Leaving: write down when, so the time away can be paid. Coming back: pay it.
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'hidden') this.saveNow();
+            else if (!this.title) this.comeBack();
+        });
+        window.addEventListener('pagehide', () => this.saveNow());
+
         this.scale.on(Phaser.Scale.Events.RESIZE, () => this.layout());
         this.layout();
+        this.showCoinsAndTank();
         this.loadRest();
     }
 
-    private persist() {
-        writeSave(localStorage, this.save);
+    private bindUi() {
+        this.ui = new Ui(() => this.progress, {
+            onAutoPlaySpeed: (speed) => {
+                this.progress.settings.autoPlaySpeed = speed;
+                this.board.autoPlaySpeed = speed;
+                this.saveSoon();
+            },
+            onAutoPlay: (on) => {
+                this.autoPlay = on;
+                this.board.setAutoPlay(on);
+            },
+            onSound: (channel, on, volume, settled) => {
+                const s = this.progress.settings;
+                if (channel === 'music') {
+                    s.musicOn = on;
+                    s.musicVolume = volume;
+                } else {
+                    s.sfxOn = on;
+                    s.sfxVolume = volume;
+                }
+                this.applySound();
+                if (!settled) return;
+                this.saveSoon();
+                // Let the player hear the new effects level.
+                if (channel === 'sfx' && on) this.playSound(comboSound(1));
+            },
+            onBuy: (id) => {
+                const purchase = this.keeper.buy(id);
+                if (!purchase) return null;
+                if (purchase.placedIn !== null) this.aquarium.addFish(id);
+                this.showCoinsAndTank();
+                this.saveSoon();
+                return purchase;
+            },
+            onUndo: (purchase) => {
+                this.keeper.undo(purchase);
+                if (purchase.placedIn !== null) this.aquarium.removeFish(purchase.speciesId);
+                this.showCoinsAndTank();
+                this.saveSoon();
+            },
+            onExport: () => this.serialize(),
+            onImport: async (text) => {
+                const now = Date.now();
+                if (!parseProgress(text, now)) return false;
+                await this.store.keepBackup(this.serialize(), now);
+                this.replaced = true;
+                await this.store.save(text);
+                // Start over from the imported save, the same way a fresh visit does.
+                location.reload();
+                return true;
+            },
+            restorable: async () => (await this.store.backups(Date.now()))[0]?.text ?? null,
+        });
     }
+
+    // ---- money ---------------------------------------------------------
+
+    private fishAte(portions: number, x: number, y: number) {
+        const before = this.keeper.tank.level;
+        const capacityBefore = fishCapacity(before);
+        const result = this.keeper.eat(portions);
+        this.hud.earn(result.coins, x, y);
+        for (const id of result.joined) this.aquarium.addFish(id);
+        if (result.levelsGained > 0) {
+            this.hud.levelUp(this.keeper.tank.level, fishCapacity(this.keeper.tank.level) - capacityBefore);
+            this.aquarium.celebrate();
+        }
+        this.showCoinsAndTank();
+        this.saveSoon();
+    }
+
+    /** Pays the time since the game last ran, then shows the report until the player collects. */
+    private comeBack() {
+        this.syncPellets();
+        const report = this.keeper.settleAway(Date.now());
+        if (!report) return;
+        // The tank shows what the settlement left: eaten feed is gone, drawer fish may have joined.
+        if (this.pelletsShown) {
+            this.aquarium.clearPellets();
+            this.aquarium.restorePellets(this.keeper.tank.pellets);
+        }
+        this.aquarium.setFish(this.keeper.tank.fish);
+        this.showCoinsAndTank();
+        this.saveSoon();
+        if (report.coins >= 1) this.reportAway(report);
+    }
+
+    private reportAway(report: AwayReport) {
+        this.awayCoins += report.coins;
+        this.hud.hold(report.coins);
+        this.ui.showAway({ ...report, coins: this.awayCoins }, () => {
+            this.hud.collect(this.awayCoins);
+            this.awayCoins = 0;
+        });
+    }
+
+    private showCoinsAndTank() {
+        this.hud.setCoins(this.progress.coins);
+        const t = this.keeper.tank;
+        this.hud.setTank(t.level, t.xp / xpToNextLevel(t.level), t.fish.length, fishCapacity(t.level));
+        this.ui.refreshShop();
+    }
+
+    private showSavedPellets() {
+        this.aquarium.restorePellets(this.keeper.tank.pellets);
+        this.pelletsShown = true;
+    }
+
+    // ---- saving --------------------------------------------------------
+
+    /** The feed lying in the tank on screen, plus idle feed not yet dropped, goes into the save. */
+    private syncPellets() {
+        if (!this.pelletsShown) return;
+        const waiting = this.keeper.takeIdle();
+        this.keeper.tank.pellets = [...this.aquarium.pelletPortions(), ...(waiting > 0 ? [waiting] : [])];
+        if (waiting > 0) this.aquarium.restorePellets([waiting]);
+    }
+
+    private serialize() {
+        this.syncPellets();
+        this.keeper.markSeen(Date.now());
+        return serializeProgress(this.progress);
+    }
+
+    private saveSoon() {
+        if (this.saveTimer) return;
+        this.saveTimer = this.time.delayedCall(SAVE_DELAY_MS, () => this.saveNow());
+    }
+
+    private saveNow() {
+        this.saveTimer?.remove();
+        this.saveTimer = null;
+        if (this.replaced) return;
+        void this.store.save(this.serialize());
+    }
+
+    // ---- layout and frames ---------------------------------------------
 
     /**
      * Landscape: tank left, board right. Portrait: tank on top, board below.
@@ -222,12 +329,20 @@ export class GameScene extends Phaser.Scene {
 
         this.aquarium.layout(0, 0, tank.w, tank.h, px);
         this.board.layout(boardX, boardY, width - boardX, height - boardY, px);
-        this.hud.layout(tank.w, px);
+        this.hud.layout(tank.w, tank.h, px);
         this.title?.layout(width, height, px);
+        const edge = 8;
+        placeRail((width - tank.w) / px + edge, (height - tank.h) / px + edge);
     }
 
     update(time: number, delta: number) {
         this.aquarium.update(delta);
         this.title?.update(time);
+        if (this.autoPlay && delta < MAX_FRAME_MS) {
+            this.keeper.accrueIdle(delta);
+            if (this.keeper.idleWaiting >= IDLE_PELLET_PORTIONS && this.aquarium.dropFeed(this.keeper.idleWaiting)) {
+                this.keeper.takeIdle();
+            }
+        }
     }
 }

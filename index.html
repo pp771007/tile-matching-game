@@ -44,11 +44,10 @@
         </svg>
         <span>設定</span>
     </button>
-    <div id="settingsOverlay" style="display: none;">
-        <div id="settingsPage" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <dialog id="settingsPage" class="panel" aria-labelledby="settingsTitle">
             <header class="panel-head">
                 <h2 id="settingsTitle">設定</h2>
-                <button id="closeSettings" class="close-button" aria-label="關閉"></button>
+                <button class="close-button" aria-label="關閉" data-close></button>
             </header>
             <section class="panel-section">
                 <h3>聲音</h3>
@@ -64,30 +63,74 @@
                 </div>
             </section>
             <section class="panel-section">
-                <h3>珠子種類</h3>
-                <div id="orbGroupsContainer"></div>
-            </section>
-            <section class="panel-section">
-                <div class="panel-row">
-                    <label for="enableMagicDrop">超級掉落</label>
-                    <input type="checkbox" id="enableMagicDrop" class="switch" role="switch">
-                </div>
                 <div class="panel-row">
                     <label for="autoPlaySpeed">自動轉珠速度</label>
                     <output id="autoPlaySpeedValue" for="autoPlaySpeed"></output>
                 </div>
                 <input type="range" id="autoPlaySpeed" class="game-slider" min="1" max="30" value="3">
             </section>
+            <section class="panel-section">
+                <h3>存檔</h3>
+                <div class="button-row">
+                    <button id="exportButton" class="game-button small-button">匯出</button>
+                    <button id="importButton" class="game-button small-button">匯入</button>
+                </div>
+                <input type="file" id="importFile" accept=".json,application/json" hidden>
+                <p id="saveNote" class="shop-owned" hidden></p>
+                <button id="restoreButton" class="game-button small-button" hidden>換回匯入前的存檔</button>
+            </section>
             <div id="appSection">
-                <button id="updateButton" hidden>更新到新版</button>
-                <button id="installButton" hidden>安裝成 App</button>
+                <button id="updateButton" class="game-button go" hidden>更新到新版</button>
+                <button id="installButton" class="game-button" hidden>安裝成 App</button>
                 <ol id="installSteps" hidden></ol>
                 <p id="installNote" hidden></p>
-                <button id="openBrowserButton" hidden>用瀏覽器開啟</button>
+                <button id="openBrowserButton" class="game-button" hidden>用瀏覽器開啟</button>
                 <div id="versionLabel"></div>
             </div>
+    </dialog>
+    <dialog id="shopPage" class="panel" aria-labelledby="shopTitle">
+        <header class="panel-head">
+            <h2 id="shopTitle">商店</h2>
+            <button class="close-button" aria-label="關閉" data-close></button>
+        </header>
+        <div id="shopList"></div>
+        <div id="undoBar" class="undo-bar" hidden>
+            <img id="undoImage" alt="">
+            <span id="undoText"></span>
+            <button id="undoButton" class="game-button small-button">復原</button>
         </div>
-    </div>
+    </dialog>
+    <dialog id="awayPage" class="panel" aria-labelledby="awayTitle">
+        <header class="panel-head">
+            <h2 id="awayTitle">歡迎回來</h2>
+        </header>
+        <div class="away-stats">
+            <div id="awayTime"></div>
+            <div id="awayFeed"></div>
+            <div id="awayCoins" class="away-coins"></div>
+        </div>
+        <div class="button-row">
+            <button id="collectButton" class="game-button go">收下</button>
+        </div>
+    </dialog>
+    <div id="rail" class="play-only">
+    <button id="shopButton" class="hud-button" aria-label="商店">
+        <svg viewBox="0 0 64 64" aria-hidden="true">
+            <circle cx="32" cy="32" r="30" class="hud-ring" />
+            <circle cx="32" cy="32" r="27" class="hud-rim" />
+            <circle cx="32" cy="32" r="23.5" class="hud-face" />
+            <ellipse cx="32" cy="19" rx="14" ry="6.5" class="hud-gloss" />
+            <!-- A shop front: striped gold awning over a white shop with a door. -->
+            <g transform="translate(32 32) scale(0.92) translate(-32 -31.5)">
+                <path class="hud-glyph" d="M20 26H44V44.5Q44 47 41.5 47H22.5Q20 47 20 44.5Z" />
+                <path class="hud-hole" d="M28 47V38.5Q28 35 31.5 35H32.5Q36 35 36 38.5V47Z" />
+                <path class="hud-awning" d="M21.5 16H42.5L48 24A4 4 0 0 1 40 24A4 4 0 0 1 32 24A4 4 0 0 1 24 24A4 4 0 0 1 16 24Z" />
+                <path class="hud-awning-stripe" d="M26.75 16H32V24A4 4 0 0 1 24 24ZM37.25 16H42.5L48 24A4 4 0 0 1 40 24Z" />
+                <path class="hud-awning-edge" d="M21.5 16H42.5L48 24A4 4 0 0 1 40 24A4 4 0 0 1 32 24A4 4 0 0 1 24 24A4 4 0 0 1 16 24Z" />
+            </g>
+        </svg>
+        <span>商店</span>
+    </button>
     <button id="autoPlayButton" class="hud-button" aria-label="自動轉珠" aria-pressed="false">
         <svg viewBox="0 0 64 64" aria-hidden="true">
             <circle cx="32" cy="32" r="30" class="hud-ring" />
@@ -104,6 +147,7 @@
         </svg>
         <span>自動</span>
     </button>
+    </div>
     <div id="game"></div>
     <script type="module" src="/src/main.ts"></script>
 </body>

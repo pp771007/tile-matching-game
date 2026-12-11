@@ -11,13 +11,12 @@ import {
     refill,
 } from '../core/board';
 import { solve } from '../core/solver';
-import { ORB_SETS, TIMING, orbTextureKey } from '../config';
+import { TIMING } from '../config';
+import { orbTextureKey } from './orbArt';
 
 export interface BoardHooks {
-    /** One combo group starts disappearing. */
-    onGroupCleared(combo: number): void;
-    /** Orbs matched in one wave of clears. */
-    onScore(orbs: number): void;
+    /** One combo group of `orbs` orbs starts disappearing; `auto` when auto-play made the move. */
+    onGroupCleared(combo: number, orbs: number, auto: boolean): void;
     onSwap(): void;
 }
 
@@ -31,7 +30,7 @@ type State = 'idle' | 'dragging' | 'resolving' | 'autoMoving';
 
 type Sprite = Phaser.GameObjects.Image;
 
-// The tray matches the settings panel (src/style.css #settingsPage): navy ring, white rim, light aqua face.
+// The tray matches the windows (src/style.css .panel): navy ring, white rim, light aqua face.
 const TRAY_MARGIN = 6;
 const TRAY_RING = 4;
 const TRAY_RIM = 4;
@@ -55,18 +54,17 @@ export class BoardView {
     private state: State = 'idle';
     private cell = 1;
     private combo = 0;
-    private pendingReset = false;
+    /** The move being resolved was made by auto-play. */
+    private movedByAutoPlay = false;
 
     private drag: { sprite: Sprite; at: Pos; offsetX: number; offsetY: number } | null = null;
 
     autoPlay = false;
     autoPlaySpeed = 3;
-    magicDrop = false;
 
     constructor(
         private readonly scene: Phaser.Scene,
         private readonly hooks: BoardHooks,
-        private orbSet: number,
     ) {
         this.tray = scene.add.graphics();
         this.layer = scene.add.container(0, 0);
@@ -91,7 +89,7 @@ export class BoardView {
     }
 
     private createSprite(row: number, col: number, color: number): Sprite {
-        const sprite = this.scene.add.image(this.center(col), this.center(row), orbTextureKey(ORB_SETS[this.orbSet][color]));
+        const sprite = this.scene.add.image(this.center(col), this.center(row), orbTextureKey(color));
         sprite.setDisplaySize(this.cell, this.cell);
         this.layer.add(sprite);
         return sprite;
@@ -182,6 +180,7 @@ export class BoardView {
         this.drag = null;
         this.state = 'resolving';
         this.combo = 0;
+        this.movedByAutoPlay = false;
         this.scene.tweens.add({
             targets: drag.sprite,
             x: this.center(drag.at.col),
@@ -228,7 +227,6 @@ export class BoardView {
             return;
         }
         this.state = 'resolving';
-        this.hooks.onScore(groups.reduce((n, g) => n + g.length, 0));
 
         const groupSprites = groups.map((g) => g.map((p) => this.sprites[p.row][p.col]!));
         clearGroups(this.board, groups);
@@ -242,7 +240,7 @@ export class BoardView {
 
     private vanish(sprites: Sprite[]) {
         this.combo++;
-        this.hooks.onGroupCleared(this.combo);
+        this.hooks.onGroupCleared(this.combo, sprites.length, this.movedByAutoPlay);
         for (const sprite of sprites) {
             this.scene.tweens.chain({
                 targets: sprite,
@@ -267,7 +265,8 @@ export class BoardView {
     }
 
     private fill() {
-        const spawns = refill(this.board, Math.random, this.magicDrop);
+        // Super drop comes back as the rainbow orb in step 2 (docs/core-design.md「設定」).
+        const spawns = refill(this.board, Math.random, false);
         for (const s of spawns) {
             const sprite = this.createSprite(s.row, s.col, s.color);
             sprite.y -= this.cell * 2;
@@ -284,10 +283,6 @@ export class BoardView {
 
     private settle() {
         this.state = 'idle';
-        if (this.pendingReset) {
-            this.pendingReset = false;
-            this.rebuild();
-        }
         if (this.autoPlay) this.scene.time.delayedCall(0, () => this.autoMove());
     }
 
@@ -302,6 +297,7 @@ export class BoardView {
         if (this.state !== 'idle' || !this.autoPlay) return;
         this.state = 'autoMoving';
         this.combo = 0;
+        this.movedByAutoPlay = true;
         const path = solve(this.board);
         const interval = 1000 / this.autoPlaySpeed;
         let i = 0;
@@ -315,18 +311,5 @@ export class BoardView {
             }
         };
         step();
-    }
-
-    /** Switches orb art; waits for the board to settle first. */
-    setOrbSet(orbSet: number) {
-        this.orbSet = orbSet;
-        if (this.state === 'idle') this.rebuild();
-        else this.pendingReset = true;
-    }
-
-    private rebuild() {
-        for (const row of this.sprites) for (const sprite of row) sprite?.destroy();
-        this.board = createInitialBoard(Math.random);
-        this.sprites = this.board.map((row, r) => row.map((color, c) => this.createSprite(r, c, color!)));
     }
 }

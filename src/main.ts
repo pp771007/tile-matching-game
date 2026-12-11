@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import { GameScene } from './GameScene';
 import { UI_FONT } from './config';
+import { newGame, parseProgress } from './core/progress';
+import { SaveStore } from './saveStore';
 import { bindAppSection } from './pwa';
 import './style.css';
 
@@ -13,6 +15,12 @@ const faces = await document.fonts.load(`16px ${UI_FONT}`).catch((error: unknown
     return null;
 });
 if (faces?.length === 0) throw new Error(`no @font-face named ${UI_FONT}: check src/style.css`);
+
+// The save is read before the game starts, so every part of it sees the real progress from its first frame.
+const store = await SaveStore.open();
+const saved = await store.load();
+const now = Date.now();
+const progress = (saved !== null && parseProgress(saved, now)) || newGame(now);
 
 /** Room for the canvas' 5px white border on each side. */
 const BORDER = 10;
@@ -33,7 +41,7 @@ const game = new Phaser.Game({
     width: initial.width * dpr,
     height: initial.height * dpr,
     scale: { mode: Phaser.Scale.NONE, zoom: 1 / dpr },
-    scene: [GameScene],
+    scene: [new GameScene(store, progress)],
 });
 
 window.addEventListener('resize', () => {

@@ -39,6 +39,40 @@ function expectInside(inner: { x: number; y: number; width: number; height: numb
     expect(inner.y + inner.height).toBeLessThanOrEqual(outer.y + outer.height + 1);
 }
 
+const SCREEN = { x: 0, y: 0, width: 360, height: 620 };
+
+/** The window fits the screen, never scrolls sideways, and its first and last rows can be reached. */
+async function expectReachable(page: Page, dialog: string, first: string, last: string) {
+    const outer = await box(page, dialog);
+    expectInside(outer, SCREEN);
+    expect(await page.locator(dialog).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    expectInside(await box(page, first), outer);
+    await page.locator(dialog).evaluate((el) => (el.scrollTop = el.scrollHeight));
+    expectInside(await box(page, last), outer);
+}
+
+/** Starts from a save whose last visit was `hoursAgo` ago, so the game opens with the "welcome back" window. */
+async function seedAwaySave(page: Page, hoursAgo: number) {
+    // Written from a page of the same site without the game, so nothing saves over it.
+    await page.goto('./favicon.ico');
+    await page.evaluate(async (ms) => {
+        const db = await new Promise<IDBDatabase>((resolve, reject) => {
+            const request = indexedDB.open('tile-matching-aquarium', 1);
+            request.onupgradeneeded = () => request.result.createObjectStore('save');
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+        });
+        const now = Date.now();
+        const tank = { theme: 'reef', level: 1, xp: 0, fish: ['clownfish'], pellets: [] };
+        const progress = { version: 1, coins: 0, tanks: [tank], currentTank: 0, owned: { clownfish: 1 }, lastSeen: now - ms };
+        await new Promise((resolve) => {
+            const put = db.transaction('save', 'readwrite').objectStore('save').put(JSON.stringify(progress), 'progress');
+            put.onsuccess = resolve;
+        });
+        db.close();
+    }, hoursAgo * 3_600_000);
+}
+
 test('settings stay reachable with enlarged system text', async ({ page }, testInfo) => {
     await page.goto('./');
     await expect(page.locator('#loading')).toHaveCount(0);
@@ -56,14 +90,25 @@ test('settings stay reachable with enlarged system text', async ({ page }, testI
         for (const id of ['updateButton', 'installButton']) document.getElementById(id)!.hidden = false;
     });
     await page.screenshot({ path: testInfo.outputPath('settings.png') });
+    await expectReachable(page, '#settingsPage', '#settingsPage h2', '#versionLabel');
+    await page.locator('#settingsPage [data-close]').click();
 
-    const screen = { x: 0, y: 0, width: 360, height: 620 };
-    const dialog = await box(page, '#settingsPage');
-    expectInside(dialog, screen);
-    expect(await page.locator('#settingsPage').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    // The shop, with a purchase made so the undo bar is showing too.
+    await page.locator('#shopButton').click();
+    await page.locator('.shop-item button:not([disabled])').first().click();
+    await expect(page.locator('#undoBar')).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath('shop.png') });
+    await expectReachable(page, '#shopPage', '#shopPage h2', '.shop-item:last-child button');
+    expectInside(await box(page, '#undoButton'), await box(page, '#shopPage'));
+});
 
-    // The first row at the top, and the last row once the dialog itself is scrolled down.
-    expectInside(await box(page, '#settingsPage h2'), dialog);
-    await page.locator('#settingsPage').evaluate((el) => (el.scrollTop = el.scrollHeight));
-    expectInside(await box(page, '#versionLabel'), dialog);
+test('the welcome-back window fits with enlarged system text', async ({ page }, testInfo) => {
+    await seedAwaySave(page, 3);
+    await page.goto('./');
+    await expect(page.locator('#loading')).toHaveCount(0);
+    await zoomText(page);
+    await page.locator('#game canvas').click();
+    await expect(page.locator('#awayPage')).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath('away.png') });
+    await expectReachable(page, '#awayPage', '#awayPage h2', '#collectButton');
 });

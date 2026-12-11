@@ -1,128 +1,359 @@
 import Phaser from 'phaser';
-import { TIMING, UI_FONT } from '../config';
+import { COIN_KEY, TIMING, UI_FONT } from '../config';
+import { formatCoins } from '../core/format';
+import { FISH_GLYPH_KEY } from './hudArt';
 
 // Sizes in CSS px.
-const BADGE_TOP = 8;
-const BADGE_HEIGHT = 40;
-const BADGE_PADDING = 16;
-const BADGE_GAP = 8;
-const BADGE_MIN_WIDTH = 150;
-const BADGE_RING = 3;
-const BADGE_RIM = 3;
-const LABEL_SIZE = 16;
-const VALUE_SIZE = 26;
+const EDGE = 8;
+const PILL_HEIGHT = 40;
+const PILL_PADDING = 14;
+const PILL_GAP = 8;
+const PILL_MIN_WIDTH = 120;
+const PILL_RING = 3;
+const PILL_RIM = 3;
+const COIN_ICON = 30;
+const VALUE_SIZE = 24;
+const SMALL_VALUE_SIZE = 18;
+const LEVEL_SIZE = 52;
+const LEVEL_TRACK = 5;
+const FISH_ICON = 22;
 const COMBO_SIZE = 40;
-/** Below the badge, clear of it even at the pop's largest. */
-const COMBO_TOP = 90;
+const POP_SIZE = 20;
+const LEVEL_POP_SIZE = 46;
+/** Below the pills, clear of them even at the pop's largest. */
+const COMBO_TOP = 96;
 const SPARKS = 50;
 
-// The badge matches the settings panel and the board tray: navy ring, white rim, aqua face.
+// The pills match the settings panel and the board tray: navy ring, white rim, aqua face.
 const RING_COLOR = 0x0b5f8a;
 const RIM_COLOR = 0xffffff;
 const FACE_COLOR = 0x1f9fd0;
+const TRACK_COLOR = 0x0b4f75;
+const PROGRESS_COLOR = 0x8be35f;
 const OUTLINE = '#0b4f75';
-const LABEL_COLOR = '#e8fbff';
-const COMBO_FILL = ['#fff7b0', '#ffc93c', '#ff8c1a'];
-const COMBO_OUTLINE = '#7a2e00';
+const GOLD_FILL = ['#fff7b0', '#ffc93c', '#ff8c1a'];
+const GOLD_OUTLINE = '#7a2e00';
+const POP_OUTLINE = '#8a4b00';
 
 /** How long the combo stays after the last group, then how long it takes to fade. */
 const COMBO_HOLD = 900;
 const COMBO_FADE = 400;
-const COMBO_POP_SCALE = 1.6;
+const POP_SCALE = 1.6;
+/** Coins earned within this long join one bigger coin (docs/core-design.md「介面」). */
+const COIN_MERGE_MS = 1000;
+const COIN_FLIGHT_MS = 600;
+const COIN_MAX_GROWTH = 1.8;
+const LEVEL_POP_HOLD = 1000;
+
+interface Pill {
+    g: Phaser.GameObjects.Graphics;
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+}
+
+interface CoinBurst {
+    coin: Phaser.GameObjects.Image;
+    label: Phaser.GameObjects.Text;
+    amount: number;
+}
 
 /**
- * Score and combo, drawn in the game canvas rather than as page text: page text
- * grows with the phone's system font size while the canvas doesn't, and the two
- * ended up on top of each other.
+ * Coins, the tank's level and fish count, combo and level-up pops, drawn in the game canvas
+ * rather than as page text: page text grows with the phone's system font size while the
+ * canvas doesn't, and the two end up on top of each other (CLAUDE.md「介面」).
  */
 export class Hud {
-    private readonly badge: Phaser.GameObjects.Graphics;
-    private readonly label: Phaser.GameObjects.Text;
-    private readonly value: Phaser.GameObjects.Text;
+    private readonly root: Phaser.GameObjects.Container;
+    private readonly coinPill: Pill;
+    private readonly coinIcon: Phaser.GameObjects.Image;
+    private readonly coinValue: Phaser.GameObjects.Text;
+    private readonly level: Phaser.GameObjects.Graphics;
+    private readonly levelValue: Phaser.GameObjects.Text;
+    private readonly fishPill: Pill;
+    private readonly fishIcon: Phaser.GameObjects.Image;
+    private readonly fishValue: Phaser.GameObjects.Text;
     private readonly combo: Phaser.GameObjects.Text;
-    private centerX = 0;
+    private readonly levelPop: Phaser.GameObjects.Text;
+    private readonly fishPop: Phaser.GameObjects.Text;
+    private width = 1;
+    private height = 1;
     private px = 1;
+    private coins = 0;
+    /** Coins already counted but still flying: the counter shows them when they land. */
+    private inFlight = 0;
+    private burst: CoinBurst | null = null;
+    private levelState = { level: 1, progress: 0 };
     private comboFade: Phaser.Time.TimerEvent | null = null;
 
     constructor(private readonly scene: Phaser.Scene) {
-        this.badge = scene.add.graphics();
-        this.label = scene.add.text(0, 0, '分數', { fontFamily: UI_FONT, color: LABEL_COLOR }).setOrigin(0, 0.5);
-        this.value = scene.add.text(0, 0, '0', { fontFamily: UI_FONT, color: '#ffffff' }).setOrigin(0, 0.5);
-        this.combo = scene.add.text(0, 0, '', { fontFamily: UI_FONT, color: '#ffffff' }).setOrigin(0.5).setAlpha(0);
+        const text = (color = '#ffffff') => scene.add.text(0, 0, '', { fontFamily: UI_FONT, color });
+        this.coinPill = { g: scene.add.graphics(), x: 0, y: 0, w: 0, h: 0 };
+        this.coinIcon = scene.add.image(0, 0, COIN_KEY);
+        this.coinValue = text().setOrigin(0, 0.5);
+        this.fishPill = { g: scene.add.graphics(), x: 0, y: 0, w: 0, h: 0 };
+        this.fishIcon = scene.add.image(0, 0, FISH_GLYPH_KEY);
+        this.fishValue = text().setOrigin(0, 0.5);
+        this.level = scene.add.graphics();
+        this.levelValue = text().setOrigin(0.5);
+        this.root = scene.add.container(0, 0, [
+            this.coinPill.g,
+            this.coinIcon,
+            this.coinValue,
+            this.fishPill.g,
+            this.fishIcon,
+            this.fishValue,
+            this.level,
+            this.levelValue,
+        ]);
+        this.combo = text().setOrigin(0.5).setAlpha(0);
+        this.levelPop = text().setOrigin(0.5).setAlpha(0);
+        this.fishPop = text().setOrigin(0.5).setAlpha(0);
     }
 
     setVisible(visible: boolean) {
-        this.badge.setVisible(visible);
-        this.label.setVisible(visible);
-        this.value.setVisible(visible);
+        this.root.setVisible(visible);
         this.combo.setVisible(visible);
     }
 
-    setScore(score: number) {
-        this.value.setText(String(score));
-        this.drawBadge();
+    /** `width`, `height`: the tank's, which the HUD sits over. */
+    layout(width: number, height: number, px: number) {
+        this.width = width;
+        this.height = height;
+        this.px = px;
+        this.coinValue.setFontSize(VALUE_SIZE * px).setStroke(OUTLINE, 5 * px);
+        this.fishValue.setFontSize(SMALL_VALUE_SIZE * px).setStroke(OUTLINE, 4 * px);
+        this.levelValue.setFontSize(SMALL_VALUE_SIZE * px).setStroke(OUTLINE, 4 * px);
+        this.coinIcon.setDisplaySize(COIN_ICON * px, COIN_ICON * px);
+        const fishH = (FISH_ICON * px * this.fishIcon.height) / this.fishIcon.width;
+        this.fishIcon.setDisplaySize(FISH_ICON * px, fishH);
+        this.styleGold(this.combo, COMBO_SIZE).setPosition(width / 2, COMBO_TOP * px);
+        this.styleGold(this.levelPop, LEVEL_POP_SIZE).setPosition(width / 2, height * 0.42);
+        this.fishPop
+            .setFontSize(POP_SIZE * 1.3 * px)
+            .setStroke(OUTLINE, 6 * px)
+            .setPosition(width / 2, height * 0.42 + LEVEL_POP_SIZE * px);
+        this.drawLevel();
+        this.drawCoins();
     }
 
-    /** `width` is the tank's: the HUD sits centred over it. */
-    layout(width: number, px: number) {
-        this.px = px;
-        this.centerX = width / 2;
-        this.label.setFontSize(LABEL_SIZE * px).setStroke(OUTLINE, 3 * px);
-        this.value.setFontSize(VALUE_SIZE * px).setStroke(OUTLINE, 5 * px);
-        this.combo
-            .setPosition(this.centerX, COMBO_TOP * px)
-            .setFontSize(COMBO_SIZE * px)
-            .setStroke(COMBO_OUTLINE, 8 * px)
+    private styleGold(text: Phaser.GameObjects.Text, size: number) {
+        const px = this.px;
+        text.setFontSize(size * px)
+            .setStroke(GOLD_OUTLINE, (size / 5) * px)
             .setShadow(0, 3 * px, 'rgba(0, 0, 0, 0.4)', 2 * px, true, true);
         // The gradient lives in the text's own canvas, so it follows the font size.
-        const fill = this.combo.context.createLinearGradient(0, 0, 0, this.combo.height);
-        COMBO_FILL.forEach((color, i) => fill.addColorStop(i / (COMBO_FILL.length - 1), color));
-        this.combo.setFill(fill);
-        this.drawBadge();
+        const fill = text.context.createLinearGradient(0, 0, 0, text.height);
+        GOLD_FILL.forEach((color, i) => fill.addColorStop(i / (GOLD_FILL.length - 1), color));
+        return text.setFill(fill);
     }
 
-    /** A pill that grows with the number, centred over the tank. */
-    private drawBadge() {
+    private drawPill(pill: Pill, x: number, y: number, w: number, h: number) {
         const px = this.px;
-        const h = BADGE_HEIGHT * px;
-        const content = this.label.width + BADGE_GAP * px + this.value.width;
-        const w = Math.max(BADGE_MIN_WIDTH * px, content + 2 * BADGE_PADDING * px);
-        const x = this.centerX - w / 2;
-        const y = BADGE_TOP * px;
-        const ring = BADGE_RING * px;
-        const inner = ring + BADGE_RIM * px;
-
-        this.badge.clear();
-        this.badge.fillStyle(RING_COLOR).fillRoundedRect(x, y, w, h, h / 2);
-        this.badge.fillStyle(RIM_COLOR).fillRoundedRect(x + ring, y + ring, w - 2 * ring, h - 2 * ring, h / 2 - ring);
+        const ring = PILL_RING * px;
+        const inner = ring + PILL_RIM * px;
         const faceH = h - 2 * inner;
-        this.badge.fillStyle(FACE_COLOR).fillRoundedRect(x + inner, y + inner, w - 2 * inner, faceH, faceH / 2);
-        // Gloss on the upper half of the face.
         const glossInset = inner + faceH * 0.4;
-        this.badge
+        Object.assign(pill, { x, y, w, h });
+        pill.g
+            .clear()
+            .fillStyle(RING_COLOR)
+            .fillRoundedRect(x, y, w, h, h / 2)
+            .fillStyle(RIM_COLOR)
+            .fillRoundedRect(x + ring, y + ring, w - 2 * ring, h - 2 * ring, h / 2 - ring)
+            .fillStyle(FACE_COLOR)
+            .fillRoundedRect(x + inner, y + inner, w - 2 * inner, faceH, faceH / 2)
             .fillStyle(0xffffff, 0.25)
             .fillRoundedRect(x + glossInset, y + inner + faceH * 0.1, w - 2 * glossInset, faceH * 0.35, (faceH * 0.35) / 2);
-
-        const left = this.centerX - content / 2;
-        const middle = y + h / 2;
-        this.label.setPosition(left, middle);
-        this.value.setPosition(left + this.label.width + BADGE_GAP * px, middle);
     }
+
+    // ---- coins ---------------------------------------------------------
+
+    setCoins(coins: number) {
+        this.coins = coins;
+        this.drawCoins();
+    }
+
+    private drawCoins() {
+        const px = this.px;
+        this.coinValue.setText(formatCoins(Math.max(0, this.coins - this.inFlight)));
+        const h = PILL_HEIGHT * px;
+        const content = COIN_ICON * px + PILL_GAP * px + this.coinValue.width;
+        const w = Math.max(PILL_MIN_WIDTH * px, content + 2 * PILL_PADDING * px);
+        // Centred over the tank, unless that runs into the fish count on narrow screens.
+        const x = Math.min(this.width / 2 - w / 2, this.fishPill.x - PILL_GAP * px - w);
+        const y = EDGE * px;
+        this.drawPill(this.coinPill, x, y, w, h);
+        const left = x + w / 2 - content / 2;
+        this.coinIcon.setPosition(left + (COIN_ICON * px) / 2, y + h / 2);
+        this.coinValue.setPosition(left + COIN_ICON * px + PILL_GAP * px, y + h / 2);
+    }
+
+    /**
+     * A fish spat out `amount` coins at (x, y) in tank coordinates. They pop up with "+N" and fly
+     * to the counter; coins within COIN_MERGE_MS join one bigger coin.
+     */
+    earn(amount: number, x: number, y: number) {
+        this.inFlight += amount;
+        this.drawCoins();
+        if (this.burst) {
+            const b = this.burst;
+            b.amount += amount;
+            b.label.setText(`+${formatCoins(b.amount)}`);
+            const grow = Math.min(COIN_MAX_GROWTH, 1 + Math.log10(b.amount) * 0.3);
+            this.scene.tweens.add({ targets: b.coin, scale: b.coin.getData('scale') * grow * 1.2, yoyo: true, duration: 90 });
+            return;
+        }
+        const px = this.px;
+        const coin = this.scene.add.image(x, y, COIN_KEY).setDisplaySize(COIN_ICON * 0.8 * px, COIN_ICON * 0.8 * px);
+        coin.setData('scale', coin.scale);
+        const label = this.scene.add
+            .text(x, y - COIN_ICON * px * 0.7, `+${formatCoins(amount)}`, { fontFamily: UI_FONT, color: '#fff3b0' })
+            .setOrigin(0.5)
+            .setFontSize(POP_SIZE * px)
+            .setStroke(POP_OUTLINE, 5 * px);
+        const burst: CoinBurst = { coin, label, amount };
+        this.burst = burst;
+        this.scene.tweens.add({ targets: [coin, label], y: `-=${14 * px}`, duration: 300, ease: 'Back.easeOut' });
+        this.scene.time.delayedCall(COIN_MERGE_MS, () => {
+            this.burst = null;
+            this.scene.tweens.add({ targets: label, alpha: 0, y: `-=${10 * px}`, duration: 300, onComplete: () => label.destroy() });
+            this.scene.tweens.add({
+                targets: coin,
+                x: this.coinIcon.x,
+                y: this.coinIcon.y,
+                scale: this.coinIcon.scale,
+                duration: COIN_FLIGHT_MS,
+                ease: 'Cubic.easeIn',
+                onComplete: () => {
+                    coin.destroy();
+                    this.land(burst.amount);
+                },
+            });
+        });
+    }
+
+    private land(amount: number) {
+        this.inFlight = Math.max(0, this.inFlight - amount);
+        this.drawCoins();
+        this.scene.tweens.killTweensOf(this.coinValue);
+        this.coinValue.setScale(1.25);
+        this.scene.tweens.add({ targets: this.coinValue, scale: 1, duration: 250, ease: 'Back.easeOut' });
+    }
+
+    /** Coins already in the total that the counter shouldn't show until `collect`. */
+    hold(amount: number) {
+        this.inFlight += amount;
+        this.drawCoins();
+    }
+
+    /** Held coins handed over (the return screen's 收下): one shower from the middle of the tank. */
+    collect(amount: number) {
+        const count = Math.min(12, Math.max(3, Math.round(Math.log10(amount + 1) * 4)));
+        for (let i = 0; i < count; i++) {
+            const coin = this.scene.add
+                .image(this.width / 2, this.height * 0.5, COIN_KEY)
+                .setDisplaySize(COIN_ICON * this.px, COIN_ICON * this.px);
+            const spread = (Math.random() - 0.5) * this.width * 0.5;
+            this.scene.tweens.chain({
+                targets: coin,
+                tweens: [
+                    { x: coin.x + spread, y: coin.y - Math.random() * this.height * 0.2, duration: 300, ease: 'Quad.easeOut' },
+                    { x: this.coinIcon.x, y: this.coinIcon.y, duration: COIN_FLIGHT_MS, delay: i * 60, ease: 'Cubic.easeIn' },
+                ],
+                onComplete: () => {
+                    coin.destroy();
+                    if (i === count - 1) this.land(amount);
+                },
+            });
+        }
+    }
+
+    // ---- the tank's level and fish -------------------------------------
+
+    /** `progress`: 0–1 toward the next level. */
+    setTank(level: number, progress: number, fish: number, capacity: number) {
+        this.levelState = { level, progress };
+        this.fishValue.setText(`${fish}/${capacity}`);
+        this.drawLevel();
+    }
+
+    private drawLevel() {
+        const px = this.px;
+        const size = LEVEL_SIZE * px;
+        const r = size / 2;
+        const cx = this.width - EDGE * px - r;
+        const cy = EDGE * px + r;
+        const track = LEVEL_TRACK * px;
+        const start = -Math.PI / 2;
+        this.level
+            .clear()
+            .fillStyle(RING_COLOR)
+            .fillCircle(cx, cy, r)
+            .lineStyle(track, TRACK_COLOR)
+            .beginPath()
+            .arc(cx, cy, r - track / 2 - PILL_RING * px * 0.5, 0, Math.PI * 2)
+            .strokePath();
+        if (this.levelState.progress > 0) {
+            this.level
+                .lineStyle(track, PROGRESS_COLOR)
+                .beginPath()
+                .arc(cx, cy, r - track / 2 - PILL_RING * px * 0.5, start, start + Math.PI * 2 * this.levelState.progress)
+                .strokePath();
+        }
+        const faceR = r - track - PILL_RING * px;
+        this.level
+            .fillStyle(RIM_COLOR)
+            .fillCircle(cx, cy, faceR)
+            .fillStyle(FACE_COLOR)
+            .fillCircle(cx, cy, faceR - PILL_RIM * px)
+            .fillStyle(0xffffff, 0.25)
+            .fillEllipse(cx, cy - faceR * 0.45, faceR * 1.1, faceR * 0.5);
+        this.levelValue.setText(`Lv${this.levelState.level}`).setPosition(cx, cy);
+        this.levelValue.setScale(Math.min(1, (faceR * 1.7) / this.levelValue.width));
+
+        const h = PILL_HEIGHT * 0.8 * px;
+        const content = FISH_ICON * px + PILL_GAP * 0.6 * px + this.fishValue.width;
+        const w = content + 2 * PILL_PADDING * 0.8 * px;
+        const x = cx - r - PILL_GAP * 0.5 * px - w;
+        const y = cy - h / 2;
+        this.drawPill(this.fishPill, x, y, w, h);
+        this.fishIcon.setPosition(x + PILL_PADDING * 0.8 * px + (FISH_ICON * px) / 2, cy);
+        this.fishValue.setPosition(x + PILL_PADDING * 0.8 * px + FISH_ICON * px + PILL_GAP * 0.6 * px, cy);
+        // The fish count's width moves the coin counter's room.
+        this.drawCoins();
+    }
+
+    /** The tank grew: "Lv.6!" and "魚 ＋1" in the middle for about a second, without blocking anything. */
+    levelUp(level: number, extraFish: number) {
+        this.levelPop.setText(`Lv.${level}!`);
+        this.fishPop.setText(extraFish > 0 ? `魚 ＋${extraFish}` : '');
+        for (const pop of [this.levelPop, this.fishPop]) {
+            this.scene.tweens.killTweensOf(pop);
+            pop.setAlpha(1).setScale(POP_SCALE);
+            this.scene.tweens.add({ targets: pop, scale: 1, duration: TIMING.comboPop, ease: 'Elastic.easeOut' });
+            this.scene.tweens.add({ targets: pop, alpha: 0, delay: LEVEL_POP_HOLD, duration: COMBO_FADE });
+        }
+        this.fireworks(this.levelPop.x, this.levelPop.y);
+        this.scene.tweens.add({ targets: this.levelValue, scale: this.levelValue.scale * 1.4, yoyo: true, duration: 200 });
+    }
+
+    // ---- combo ---------------------------------------------------------
 
     /** Pops up on each combo group and fades once the chain has stopped. */
     show(combo: number) {
         this.comboFade?.remove();
         this.scene.tweens.killTweensOf(this.combo);
-        this.combo.setText(`${combo} COMBO`).setAlpha(1).setScale(COMBO_POP_SCALE);
+        this.combo.setText(`${combo} COMBO`).setAlpha(1).setScale(POP_SCALE);
         this.scene.tweens.add({ targets: this.combo, scale: 1, duration: TIMING.comboPop, ease: 'Elastic.easeOut' });
         this.comboFade = this.scene.time.delayedCall(COMBO_HOLD, () =>
             this.scene.tweens.add({ targets: this.combo, alpha: 0, duration: COMBO_FADE }),
         );
-        this.fireworks();
+        this.fireworks(this.combo.x, this.combo.y);
     }
 
-    private fireworks() {
-        const { x, y } = this.combo;
+    private fireworks(x: number, y: number) {
         for (let i = 0; i < SPARKS; i++) {
             const color = Phaser.Display.Color.HSLToColor(Math.random(), 1, 0.5).color;
             const spark = this.scene.add.circle(x, y, (2 + Math.random() * 3) * this.px, color);
