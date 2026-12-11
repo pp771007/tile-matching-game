@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { AQUARIUM_BG_KEY, type Band, FISH, FOOD_KEY, type FishSpec, fishTextureKey } from '../config';
+import { AQUARIUM_BG_KEY, type Band, FOOD_KEY, type FishSpec, fishTextureKey } from '../config';
 
 const BUBBLE_COUNT = 30;
 /** Fish only notice food within this share of the tank width. */
@@ -35,7 +35,9 @@ interface Food {
 export class Aquarium {
     private readonly layer: Phaser.GameObjects.Container;
     private readonly background: Phaser.GameObjects.Image;
-    private readonly fish: Fish[];
+    /** Between the background and the bubbles, so fish that arrive late still swim behind bubbles. */
+    private readonly fishLayer: Phaser.GameObjects.Container;
+    private readonly fish: Fish[] = [];
     private readonly bubbles: Bubble[];
     private food: Food[] = [];
     private width = 1;
@@ -46,13 +48,8 @@ export class Aquarium {
     constructor(private readonly scene: Phaser.Scene) {
         this.layer = scene.add.container(0, 0);
         this.background = scene.add.image(0, 0, AQUARIUM_BG_KEY).setOrigin(0, 0);
-        this.layer.add(this.background);
-
-        this.fish = FISH.map((spec) => {
-            const sprite = scene.add.image(0, 0, fishTextureKey(spec.file)).setFlipX(Math.random() < 0.5);
-            this.layer.add(sprite);
-            return { sprite, spec, baseScale: 1, speedY: 0, eating: false };
-        });
+        this.fishLayer = scene.add.container(0, 0);
+        this.layer.add([this.background, this.fishLayer]);
 
         this.bubbles = Array.from({ length: BUBBLE_COUNT }, () => {
             const size = 2 + Math.random() * 3;
@@ -105,14 +102,7 @@ export class Aquarium {
         this.px = px;
         this.background.setDisplaySize(width, height);
 
-        for (const fish of this.fish) {
-            const texture = fish.sprite.frame;
-            fish.baseScale = ((width * 0.1) / texture.width) * fish.spec.size;
-            fish.sprite.setScale(fish.baseScale);
-            const [minY, maxY] = this.band(fish.spec.band);
-            fish.sprite.setPosition(this.randomX(), minY + Math.random() * (maxY - minY));
-            fish.speedY = fish.spec.band === 'floor' ? 0 : (Math.random() - 0.5) * this.swimSpeed(fish) * 0.02;
-        }
+        for (const fish of this.fish) this.place(fish);
 
         for (const bubble of this.bubbles) {
             bubble.shape.setRadius(bubble.size * px);
@@ -126,6 +116,24 @@ export class Aquarium {
         }
     }
 
+    /** Puts a fish in once its art has loaded. */
+    addFish(spec: FishSpec) {
+        const sprite = this.scene.add.image(0, 0, fishTextureKey(spec.file)).setFlipX(Math.random() < 0.5);
+        this.fishLayer.add(sprite);
+        const fish = { sprite, spec, baseScale: 1, speedY: 0, eating: false };
+        this.fish.push(fish);
+        this.place(fish);
+    }
+
+    /** Sizes a fish to the tank and drops it somewhere in its band. */
+    private place(fish: Fish) {
+        fish.baseScale = ((this.width * 0.1) / fish.sprite.frame.width) * fish.spec.size;
+        if (!fish.eating) fish.sprite.setScale(fish.baseScale);
+        const [minY, maxY] = this.band(fish.spec.band);
+        fish.sprite.setPosition(this.randomX(), minY + Math.random() * (maxY - minY));
+        fish.speedY = fish.spec.band === 'floor' ? 0 : (Math.random() - 0.5) * this.swimSpeed(fish) * 0.02;
+    }
+
     private foodSize() {
         return Math.min(this.width, this.height) * 0.04;
     }
@@ -137,6 +145,7 @@ export class Aquarium {
     }
 
     dropFood() {
+        if (!this.scene.textures.exists(FOOD_KEY)) return; // still downloading
         const size = this.foodSize();
         const sprite = this.scene.add.image(this.randomX(), this.top, FOOD_KEY).setDisplaySize(size, size);
         this.layer.add(sprite);

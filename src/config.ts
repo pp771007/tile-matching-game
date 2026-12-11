@@ -1,7 +1,7 @@
 import { COLOR_COUNT } from './core/board';
 import { ORB_SET_COUNT } from './core/save';
 
-/** Orb image numbers (public/images/珠/N.png), one row per selectable set. */
+/** Orb image numbers (public/images/珠/N.webp), one row per selectable set. */
 export const ORB_SETS: readonly (readonly number[])[] = Array.from({ length: ORB_SET_COUNT }, (_, set) =>
     Array.from({ length: COLOR_COUNT }, (_, color) => set * COLOR_COUNT + color + 1),
 );
@@ -26,23 +26,23 @@ export interface FishSpec {
 }
 
 export const FISH: readonly FishSpec[] = [
-    { file: '寄居蟹.png', band: 'floor', speed: 0.5, size: 0.8 },
-    { file: '小丑魚.png', band: 'middle', speed: 1.5, size: 0.9 },
-    { file: '水母.png', band: 'top', speed: 0.8, size: 1.1 },
-    { file: '沙丁魚.png', band: 'anywhere', speed: 2, size: 0.85 },
-    { file: '河豚.png', band: 'middle', speed: 1, size: 1 },
-    { file: '河豚2.png', band: 'middle', speed: 1.2, size: 1.05 },
-    { file: '海星.png', band: 'floor', speed: 0.3, size: 0.9 },
-    { file: '海豚.png', band: 'top', speed: 1.9, size: 1.2 },
-    { file: '海馬.png', band: 'middle', speed: 0.7, size: 0.85 },
-    { file: '燈籠魚.png', band: 'lower', speed: 1, size: 1 },
-    { file: '獅子魚.png', band: 'middle', speed: 1.3, size: 1 },
-    { file: '神仙魚.png', band: 'middle', speed: 1.8, size: 0.95 },
-    { file: '神仙魚2.png', band: 'middle', speed: 1.6, size: 0.95 },
-    { file: '蝴蝶魚.png', band: 'top', speed: 1.4, size: 1 },
-    { file: '螃蟹.png', band: 'floor', speed: 0.6, size: 0.9 },
-    { file: '鯊魚.png', band: 'middle', speed: 1.9, size: 1.1 },
-    { file: '鯨魚.png', band: 'middle', speed: 1.7, size: 1.2 },
+    { file: '寄居蟹.webp', band: 'floor', speed: 0.5, size: 0.8 },
+    { file: '小丑魚.webp', band: 'middle', speed: 1.5, size: 0.9 },
+    { file: '水母.webp', band: 'top', speed: 0.8, size: 1.1 },
+    { file: '沙丁魚.webp', band: 'anywhere', speed: 2, size: 0.85 },
+    { file: '河豚.webp', band: 'middle', speed: 1, size: 1 },
+    { file: '河豚2.webp', band: 'middle', speed: 1.2, size: 1.05 },
+    { file: '海星.webp', band: 'floor', speed: 0.3, size: 0.9 },
+    { file: '海豚.webp', band: 'top', speed: 1.9, size: 1.2 },
+    { file: '海馬.webp', band: 'middle', speed: 0.7, size: 0.85 },
+    { file: '燈籠魚.webp', band: 'lower', speed: 1, size: 1 },
+    { file: '獅子魚.webp', band: 'middle', speed: 1.3, size: 1 },
+    { file: '神仙魚.webp', band: 'middle', speed: 1.8, size: 0.95 },
+    { file: '神仙魚2.webp', band: 'middle', speed: 1.6, size: 0.95 },
+    { file: '蝴蝶魚.webp', band: 'top', speed: 1.4, size: 1 },
+    { file: '螃蟹.webp', band: 'floor', speed: 0.6, size: 0.9 },
+    { file: '鯊魚.webp', band: 'middle', speed: 1.9, size: 1.1 },
+    { file: '鯨魚.webp', band: 'middle', speed: 1.7, size: 1.2 },
 ];
 
 export const fishTextureKey = (file: string) => `fish-${file}`;

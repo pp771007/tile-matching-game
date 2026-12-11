@@ -16,6 +16,17 @@ function byId<T extends HTMLElement>(id: string): T {
     return el as T;
 }
 
+/** 0..1 of the first screen's art. */
+export function showLoadingProgress(fraction: number) {
+    const percent = Math.round(5 + fraction * 95);
+    byId('loadingBar').style.backgroundSize = `${percent}% 100%`;
+    byId('loading').setAttribute('aria-valuenow', String(percent));
+}
+
+export function hideLoading() {
+    byId('loading').remove();
+}
+
 export function bindUi(save: SaveData, handlers: UiHandlers) {
     const score = byId('score');
     const overlay = byId('settingsOverlay');

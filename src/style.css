@@ -5,6 +5,36 @@ body {
     background-color: #f5f5dc;
 }
 
+/* Covers the page until the first screen's art has arrived. */
+#loading {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background-color: #f5f5dc;
+}
+
+#loading::before {
+    content: '';
+    position: absolute;
+    width: min(60vw, 320px);
+    height: 12px;
+    border-radius: 6px;
+    background-color: rgba(29, 155, 240, 0.2);
+}
+
+#loadingBar {
+    position: relative;
+    width: min(60vw, 320px);
+    height: 12px;
+    border-radius: 6px;
+    background: linear-gradient(90deg, #1d9bf0, #2a9d8f) no-repeat;
+    background-size: 5% 100%;
+    transition: background-size 0.2s ease-out;
+}
+
 #game canvas {
     display: block;
     margin: auto;
@@ -27,7 +57,7 @@ body {
     left: 10px;
     width: 40px;
     height: 40px;
-    background-image: url('/images/ui/setting.png');
+    background-image: url('/images/ui/setting.webp');
     background-color: #f000;
     background-size: cover;
     background-repeat: no-repeat;
@@ -81,7 +111,7 @@ body {
     left: 10px;
     width: 40px;
     height: 40px;
-    background-image: url('/images/ui/auto.png');
+    background-image: url('/images/ui/auto.webp');
     background-color: #f000;
     background-size: cover;
     background-repeat: no-repeat;
@@ -95,5 +125,5 @@ body {
     /* 確保內容不會溢出 */
 }
 #autoPlayButton.on {
-    background-image: url('/images/ui/play.png');
+    background-image: url('/images/ui/play.webp');
 }
