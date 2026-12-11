@@ -1,0 +1,99 @@
+import { describe, expect, it } from 'vitest';
+import { speciesById, speciesPrice } from './content';
+import { ECONOMY, fishCapacity, xpToNextLevel } from './economy';
+import { AWAY_REPORT_MIN_MS, Keeper } from './keeper';
+import { newGame } from './progress';
+
+const NOW = 1_700_000_000_000;
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+
+const keeper = () => new Keeper(newGame(NOW));
+
+describe('eating', () => {
+    it('earns coins and experience in the tank on screen', () => {
+        const k = keeper();
+        const result = k.eat(5);
+        expect(result.coins).toBe(5);
+        expect(k.progress.coins).toBe(60 + 5);
+        expect(k.tank.xp).toBe(5);
+    });
+
+    it('lets drawer fish swim in once the tank has grown', () => {
+        const k = keeper();
+        k.tank.fish = Array.from({ length: fishCapacity(1) }, () => 'clownfish');
+        k.progress.owned = { clownfish: fishCapacity(1), shark: 1 }; // the shark was bought while the tank was full
+        const result = k.eat(xpToNextLevel(1));
+        expect(result.levelsGained).toBe(1);
+        expect(result.joined).toEqual(['shark']);
+        expect(k.tank.fish).toContain('shark');
+    });
+});
+
+describe('idle feed while open', () => {
+    it('gathers the idle rate for the tank on screen', () => {
+        const k = keeper();
+        k.accrueIdle(MINUTE);
+        expect(k.takeIdle()).toBeCloseTo(ECONOMY.idlePerMinute);
+        expect(k.idleWaiting).toBe(0);
+    });
+
+    it('keeps the other tanks’ share as feed to eat later', () => {
+        const k = keeper();
+        k.progress.tanks.push({ theme: 'reef', level: 1, xp: 0, fish: ['shark'], pellets: [] });
+        k.accrueIdle(MINUTE);
+        expect(k.takeIdle()).toBeCloseTo(ECONOMY.idlePerMinute / 2);
+        expect(k.progress.tanks[1].pellets).toEqual([ECONOMY.idlePerMinute / 2]);
+    });
+});
+
+describe('coming back', () => {
+    it('pays the capped idle feed plus leftover pellets', () => {
+        const k = keeper();
+        k.tank.pellets = [4, 6];
+        const report = k.settleAway(NOW + 100 * HOUR)!;
+        const idle = ECONOMY.offlineCapHours * 60 * ECONOMY.idlePerMinute;
+        expect(report.portions).toBeCloseTo(idle + 10);
+        expect(k.progress.coins).toBeCloseTo(60 + report.coins);
+        expect(k.tank.pellets).toEqual([]);
+        expect(k.progress.lastSeen).toBe(NOW + 100 * HOUR);
+    });
+
+    it('settles nothing for a short absence or a clock turned back', () => {
+        const k = keeper();
+        k.tank.pellets = [4];
+        expect(k.settleAway(NOW + AWAY_REPORT_MIN_MS / 2)).toBeNull();
+        expect(k.tank.pellets).toEqual([4]);
+        expect(keeper().settleAway(NOW - HOUR)).toBeNull();
+    });
+});
+
+describe('buying', () => {
+    const sharkPrice = speciesPrice(speciesById('shark')!);
+
+    it('refuses what the player cannot afford', () => {
+        const k = keeper();
+        expect(k.buy('shark')).toBeNull();
+        expect(k.progress.coins).toBe(60);
+    });
+
+    it('puts the fish in the tank, and undo takes it all back', () => {
+        const k = keeper();
+        k.progress.coins = sharkPrice;
+        const purchase = k.buy('shark')!;
+        expect(purchase.placedIn).toBe(0);
+        expect(k.tank.fish).toContain('shark');
+        k.undo(purchase);
+        expect(k.progress.coins).toBe(sharkPrice);
+        expect(k.progress.owned.shark).toBe(0);
+        expect(k.tank.fish).not.toContain('shark');
+    });
+
+    it('sends the fish to the drawer when the tank is full', () => {
+        const k = keeper();
+        k.tank.fish = Array.from({ length: fishCapacity(1) }, () => 'clownfish');
+        k.progress.coins = sharkPrice;
+        expect(k.buy('shark')!.placedIn).toBeNull();
+        expect(k.progress.owned.shark).toBe(1);
+    });
+});
