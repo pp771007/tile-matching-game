@@ -122,7 +122,10 @@ export class GameScene extends Phaser.Scene {
             onOrbSet: (set) => {
                 this.save.orbSet = set;
                 this.persist();
-                this.whenOrbSetLoaded(set, () => this.board.setOrbSet(set));
+                this.whenOrbSetLoaded(set, () => {
+                    this.board.setOrbSet(set);
+                    this.title?.setOrbSet(ORB_SETS[set]);
+                });
             },
             onMagicDrop: (on) => (this.board.magicDrop = on),
             onAutoPlaySpeed: (speed) => {

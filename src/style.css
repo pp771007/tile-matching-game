@@ -19,8 +19,7 @@ output {
     font-family: inherit;
 }
 
-/* The title screen is drawn in the canvas; the game's buttons wait until it's gone. */
-body.title #settingsButton,
+/* The title screen is drawn in the canvas; auto-play waits until the game has started. Settings stay reachable. */
 body.title #autoPlayButton {
     display: none;
 }
@@ -61,24 +60,131 @@ body.title #autoPlayButton {
     border: 5px solid white;
 }
 
-#settingsButton {
+.svg-defs {
     position: absolute;
-    top: 10px;
-    left: 10px;
-    width: 40px;
-    height: 40px;
-    background-image: url('/images/ui/setting.webp');
-    background-color: #f000;
-    background-size: cover;
-    background-repeat: no-repeat;
-    border: none;
-    cursor: pointer;
-    border-radius: 5px;
-    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+    width: 0;
+    height: 0;
+}
+
+/* Round game buttons over the tank (index.html draws them): same navy ring, white rim and aqua face as the panels. */
+.hud-button {
+    position: absolute;
+    left: 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 56px;
     padding: 0;
-    /* 移除內邊距 */
-    overflow: hidden;
-    /* 確保內容不會溢出 */
+    border: none;
+    background: none;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.hud-button svg {
+    width: 50px;
+    height: 50px;
+    filter: drop-shadow(0 3px 0 rgba(4, 30, 52, 0.35));
+    transition: transform 0.1s;
+}
+
+.hud-button:active svg {
+    transform: translateY(2px) scale(0.95);
+}
+
+.hud-button span {
+    margin-top: -4px;
+    font-size: 13px;
+    color: #ffffff;
+    -webkit-text-stroke: 4px #0b4f75;
+    paint-order: stroke fill;
+}
+
+.hud-ring {
+    fill: #0b5f8a;
+}
+
+.hud-rim {
+    fill: #ffffff;
+}
+
+.hud-face {
+    fill: url(#hudFace);
+}
+
+.hud-gloss {
+    fill: #ffffff;
+    opacity: 0.3;
+}
+
+.hud-glyph {
+    fill: #ffffff;
+    stroke: #0b4f75;
+    stroke-width: 3.5;
+    stroke-linejoin: round;
+    paint-order: stroke fill;
+}
+
+.hud-hole {
+    fill: #1e8fbf;
+    stroke: #0b4f75;
+    stroke-width: 3.5;
+}
+
+#settingsButton {
+    top: 8px;
+}
+
+#autoPlayButton {
+    top: 76px;
+}
+
+/* The arrows: a navy outline under a white stroke, arrowheads in between. */
+.hud-arc-outline,
+.hud-arc {
+    fill: none;
+    stroke-linecap: round;
+}
+
+.hud-arc-outline {
+    stroke: #0b4f75;
+    stroke-width: 9.5;
+}
+
+.hud-arc {
+    stroke: #ffffff;
+    stroke-width: 4.5;
+}
+
+.hud-arrowhead {
+    fill: #ffffff;
+    stroke: #0b4f75;
+    stroke-width: 3;
+    stroke-linejoin: round;
+    paint-order: stroke fill;
+}
+
+.hud-play {
+    fill: #ffd166;
+    stroke: #8a4b00;
+    stroke-width: 2.5;
+    stroke-linejoin: round;
+}
+
+/* Running: the face turns green and the arrows go round. */
+#autoPlayButton.on .hud-face {
+    fill: url(#hudFaceOn);
+}
+
+#autoPlayButton.on .hud-loop {
+    transform-origin: 32px 32px;
+    animation: hud-spin 2.4s linear infinite;
+}
+
+@keyframes hud-spin {
+    to {
+        transform: rotate(360deg);
+    }
 }
 
 #settingsOverlay {
@@ -333,29 +439,6 @@ body.title #autoPlayButton {
     cursor: pointer;
 }
 
-#autoPlayButton {
-    position: absolute;
-    top: 60px;
-    left: 10px;
-    width: 40px;
-    height: 40px;
-    background-image: url('/images/ui/auto.webp');
-    background-color: #f000;
-    background-size: cover;
-    background-repeat: no-repeat;
-    border: none;
-    cursor: pointer;
-    border-radius: 5px;
-    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
-    padding: 0;
-    /* 移除內邊距 */
-    overflow: hidden;
-    /* 確保內容不會溢出 */
-}
-#autoPlayButton.on {
-    background-image: url('/images/ui/play.webp');
-}
-
 /* An id's display rule would otherwise beat the hidden attribute. */
 [hidden] {
     display: none !important;
@@ -365,10 +448,10 @@ body.title #autoPlayButton {
 #settingsButton.has-update::after {
     content: '';
     position: absolute;
-    top: 2px;
+    top: 0;
     right: 2px;
-    width: 10px;
-    height: 10px;
+    width: 12px;
+    height: 12px;
     border-radius: 50%;
     background-color: #e63946;
     border: 2px solid white;

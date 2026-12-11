@@ -27,7 +27,7 @@ export function hideLoading() {
     byId('loading').remove();
 }
 
-/** The title screen is gone: show the buttons over the game. */
+/** The title screen is gone: bring out the controls that only make sense in play (auto-play). */
 export function showGameControls() {
     document.body.classList.remove('title');
 }
@@ -90,6 +90,7 @@ export function bindUi(save: SaveData, handlers: UiHandlers) {
 
     autoPlay.addEventListener('click', () => {
         const on = autoPlay.classList.toggle('on');
+        autoPlay.setAttribute('aria-pressed', String(on));
         handlers.onAutoPlay(on);
     });
 }

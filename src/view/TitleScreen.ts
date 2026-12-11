@@ -140,6 +140,11 @@ export class TitleScreen {
         this.update(this.scene.time.now);
     }
 
+    /** Settings can be opened on the title screen: its orb row follows the chosen set. */
+    setOrbSet(orbImages: readonly number[]) {
+        this.orbs.forEach((orb, i) => orb.setTexture(orbTextureKey(orbImages[i])).setDisplaySize(this.orbSize, this.orbSize));
+    }
+
     /** Gentle idle motion: the title floats, the orbs bob one after another, the button breathes. */
     update(time: number) {
         const phase = (time / BOB_MS) * Math.PI * 2;
