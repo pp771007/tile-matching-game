@@ -1,5 +1,5 @@
 // Gentle background music, made live on the Web Audio graph instead of played
-// from a file: soft breathing pads over the IV–V–iii–vi progression, a bass note, and a
+// from a file: rolled harp chords over the IV–V–iii–vi progression, a bass note, and a
 // sparse music-box melody on the pentatonic scale, all through a long reverb.
 // Nothing to download, works offline, and it never repeats exactly.
 
@@ -26,14 +26,15 @@ const CHORDS: readonly { root: number; tones: readonly number[] }[] = [
 /** C major pentatonic, C5 to C6. */
 const MELODY_SCALE = [72, 74, 76, 79, 81, 84];
 
-// Pads and bass are pure sines an octave above where the chords are written: a detuned pair beats
-// (a slow wobble) and a low sine held for seconds is heard as an electric hum.
-const PAD_GAIN = 0.05;
-const PAD_ATTACK = 2.5;
-const PAD_RELEASE = 3;
-/** A pad swells in, then sinks to this share by the next chord, so the chords breathe instead of droning. */
-const PAD_SETTLE = 0.45;
+// Nothing is held: every note is plucked and dies away. A chord held for seconds (and a low sine
+// held under it) is heard as a constant hum, however soft; chords an octave above where they are
+// written keep the mix clear of the low end.
 const VOICING_UP = 12;
+/** Each chord is rolled upward at these beats of its bar, one note after another. */
+const ROLL_BEATS = [0, 4];
+const ROLL_GAP = 0.12;
+const HARP_GAIN = 0.11;
+const HARP_DECAY = 2.4;
 const BASS_GAIN = 0.08;
 const BASS_BEATS = 2;
 const BELL_GAIN = 0.07;
@@ -121,7 +122,7 @@ export class Music {
             const t = this.nextStep;
             const inChord = this.step % stepsPerChord;
             const chord = CHORDS[Math.floor(this.step / stepsPerChord) % CHORDS.length];
-            if (inChord === 0) this.pad(chord.tones, t, BEAT * BEATS_PER_CHORD);
+            if (ROLL_BEATS.some((beat) => inChord === beat * STEPS_PER_BEAT)) this.roll(chord.tones, t);
             if (inChord % (STEPS_PER_BEAT * 4) === 0) this.bass(chord.root, t);
             this.maybeMelody(chord.tones, inChord, t);
             this.step++;
@@ -135,19 +136,20 @@ export class Music {
         this.setVolume(this.volume);
     }
 
-    private pad(tones: readonly number[], t: number, length: number) {
-        for (const note of tones) {
+    /** A harp-like roll up the chord: each note plucked a moment after the last, all fading away. */
+    private roll(tones: readonly number[], t: number) {
+        tones.forEach((note, i) => {
+            const start = t + i * ROLL_GAP;
             const osc = this.ctx.createOscillator();
             osc.frequency.value = frequency(note + VOICING_UP);
             const gain = this.ctx.createGain();
-            gain.gain.setValueAtTime(0, t);
-            gain.gain.linearRampToValueAtTime(PAD_GAIN, t + PAD_ATTACK);
-            gain.gain.exponentialRampToValueAtTime(PAD_GAIN * PAD_SETTLE, t + length);
-            gain.gain.exponentialRampToValueAtTime(SILENT, t + length + PAD_RELEASE);
+            gain.gain.setValueAtTime(0, start);
+            gain.gain.linearRampToValueAtTime(HARP_GAIN, start + 0.01);
+            gain.gain.exponentialRampToValueAtTime(SILENT, start + HARP_DECAY);
             osc.connect(gain).connect(this.bus);
-            osc.start(t);
-            osc.stop(t + length + PAD_RELEASE + 0.1);
-        }
+            osc.start(start);
+            osc.stop(start + HARP_DECAY + 0.1);
+        });
     }
 
     private bass(root: number, t: number) {
