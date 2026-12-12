@@ -45,6 +45,13 @@ const SCREEN = { x: 0, y: 0, width: 360, height: 620 };
 /** A day-time start for the page's clock (core/unlocks.ts: night brings a fish of its own). */
 const NOON = new Date(2026, 0, 1, 12);
 
+// Every page starts at noon and its clock runs on from there. At night the night-only fish arrives
+// mid-test and its window covers the buttons; the CI machines keep UTC, so their night falls in the
+// middle of a Taiwan day.
+test.beforeEach(async ({ page }) => {
+    await page.clock.install({ time: NOON });
+});
+
 /** The window fits the screen, never scrolls sideways, and its first and last rows can be reached. */
 async function expectReachable(page: Page, dialog: string, first: string, last: string) {
     const outer = await box(page, dialog);
@@ -81,9 +88,6 @@ async function seedSave(page: Page, hoursAgo: number, over: object = {}) {
 }
 
 test('settings stay reachable with enlarged system text', async ({ page }, testInfo) => {
-    // The page's own clock, so the undo bar's countdown can be held while it is measured. It starts at
-    // noon: at night the night-only fish arrives mid-test and fills the tank, which changes what the shop shows.
-    await page.clock.install({ time: NOON });
     await page.goto('./');
     await expect(page.locator('#loading')).toHaveCount(0);
     await zoomText(page);

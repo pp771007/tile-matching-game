@@ -4,6 +4,13 @@
 
 程式在 `src/`：`core/` 是不碰畫面的規則（盤面、自動轉珠、存檔，有單元測試），`view/` 是 Phaser 畫的東西，`ui.ts` 是蓋在畫布上的網頁控制項（設定視窗、按鈕）。圖片音效在 `public/`，圖片一律 WebP。指令見 README 的「本機開發」；推上 `main` 由 GitHub Actions 建置發布。
 
+## 測試交給 CI
+
+單元測試（`npm test`）和瀏覽器測試（`npm run test:e2e`）在推上 `main` 後由 GitHub Actions 跑，過了才發布；本機改完不跑。本機只跑型別檢查（`npx tsc --noEmit`）和看畫面用的 `node tools/screens.mjs`。
+
+- 為什麼：使用者定的。本機每次都跑一輪，花的時間比它抓到的問題多。
+- CI 紅了：`gh run view <id> --log-failed` 看哪一條；畫面類的失敗下載 `test-results`（`gh run download <id> -n test-results`），看那條測試失敗當下的截圖再判斷是程式錯還是測試自己的問題。
+
 ## 修 bug 照正規做法，不要自己拼補丁
 
 動手修之前先問：**「成熟的引擎、框架遇到這種問題是怎麼處理的？」**先查 Phaser 4 自己有沒有提供做法，照那個做法的結構來修，不要只在看得到症狀的那一處補一刀。
@@ -17,7 +24,7 @@
 
 LINE 這類內建瀏覽器的系統字型放大，只放大網頁文字、不放大框，也不理會 `text-size-adjust`。
 
-- **改了網頁那層（`index.html`、`style.css`、`ui.ts`）就跑 `npx playwright test e2e/text-zoom.spec.ts`**，再看 `test-results/` 裡那兩張截圖。條件是畫面 360×620、字放大 1.8 倍：這裡過了，更寬更高的手機都會過。新增的視窗、面板要加進那條測試。
+- **大字測試是 `e2e/text-zoom.spec.ts`**：畫面 360×620、字放大 1.8 倍，這裡過了，更寬更高的手機都會過。新增的視窗、面板要加進這條測試。
 - **字型只收了遊戲用到的字**（`public/fonts/round.woff2`，圓體）：新增的文字有新的字，跑 `node tools/subset-font.mjs` 重做，不做的話 `npm test` 會擋。
 - **一直顯示在遊戲畫面上的文字（分數、數量、計數）畫在 Phaser 裡，不放網頁那層**：網頁文字會被放大、畫布不會，兩邊會疊在一起（分數壓到 COMBO 就是這樣來的）。網頁那層只放按鈕和要捲動的視窗。
 
