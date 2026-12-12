@@ -1,4 +1,5 @@
-// Draws every app icon from public/icon.svg, the one source: run `node tools/make-icons.mjs` after changing it.
+// Draws every app icon from tools/icon.svg: run `node tools/make-icons.mjs` after changing it or the art it uses.
+//   icon.svg               the browser tab, with its pictures inlined (an SVG favicon may not load files)
 //   icon-192/512.png       installed app ("any"): rounded corners, transparent outside them
 //   icon-maskable-512.png  Android cuts its own shape: edge to edge, art shrunk into the safe circle
 //   apple-touch-icon.png   iOS rounds the corners itself: a full square, no transparency
@@ -8,7 +9,11 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const PUBLIC = fileURLToPath(new URL('../public/', import.meta.url));
-const svg = readFileSync(`${PUBLIC}icon.svg`, 'utf8');
+const svg = readFileSync(fileURLToPath(new URL('icon.svg', import.meta.url)), 'utf8').replace(
+    /href="([^"]+\.webp)"/g,
+    (_, file) => `href="data:image/webp;base64,${readFileSync(PUBLIC + file).toString('base64')}"`,
+);
+writeFileSync(`${PUBLIC}icon.svg`, svg);
 /** Corner radius of the "any" icons, as a share of the side (the usual app-icon rounding). */
 const CORNER_SHARE = 0.22;
 /** The maskable safe zone is the middle circle of 80% of the side (web.dev/maskable-icon). */
