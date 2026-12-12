@@ -4,7 +4,7 @@
 // Each shot is taken at phone size and again with the system text enlarged (the text-zoom test's phone);
 // the landscape phone and the desktop get the main screen.
 import { chromium } from '@playwright/test';
-import { mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const URL_ = process.argv[2] ?? 'http://localhost:5199/';
@@ -15,9 +15,12 @@ const SMALL_PHONE = { width: 360, height: 620 };
 const TEXT_ZOOM = 1.8;
 const LANDSCAPE = { width: 760, height: 390 };
 const DESKTOP = { width: 1280, height: 800 };
-/** How long the game's pictures take to arrive while the loading screen is shot; the splash's own icon is not held. */
+/** How long the game's pictures take to arrive while the loading screen is shot. */
 const SLOW_ART_MS = 5000;
-/** Into the slow load: the splash is up, its icon and font have arrived. */
+/** The splash's own pictures, preloaded by index.html and so not held: the loading screen is shot as players see it. */
+const SPLASH_ART = [...readFileSync(new URL('../index.html', import.meta.url), 'utf-8')
+    .matchAll(/<link rel="preload" as="image" href="([^"]+)">/g)].map((m) => m[1]);
+/** Into the slow load: the splash is up, its own pictures and font have arrived. */
 const LOADING_SHOT_MS = 1500;
 const SETTLE_MS = 700;
 const HOUR_MS = 3_600_000;
@@ -77,7 +80,8 @@ async function open(viewport, { progress, zoom = false, slowArt = false } = {}) 
     if (progress) await seed(page, progress);
     if (slowArt) {
         await page.route('**/images/**', async (route) => {
-            await new Promise((r) => setTimeout(r, SLOW_ART_MS));
+            const url = decodeURIComponent(route.request().url());
+            if (!SPLASH_ART.some((href) => url.endsWith(href))) await new Promise((r) => setTimeout(r, SLOW_ART_MS));
             await route.continue();
         });
     }
