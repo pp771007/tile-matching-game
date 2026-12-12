@@ -380,7 +380,7 @@ export class GameScene extends Phaser.Scene {
         this.board.layout(boardX, boardY, width - boardX, height - boardY, px);
         this.hud.layout(tank.w, tank.h, px);
         this.levelUp.layout(tank.w, tank.h, px);
-        this.title?.layout(width, height, px);
+        this.title?.layout(width, height, tank.w, tank.h, px);
         const edge = 8;
         placeRail((width - tank.w) / px + edge, (height - tank.h) / px + edge);
     }

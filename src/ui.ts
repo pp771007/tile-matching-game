@@ -53,7 +53,7 @@ export function byId<T extends HTMLElement>(id: string): T {
 /** 0..1 of the first screen's art. */
 export function showLoadingProgress(fraction: number) {
     const percent = Math.round(5 + fraction * 95);
-    byId('loadingBar').style.backgroundSize = `${percent}% 100%`;
+    byId('loadingBar').style.width = `${percent}%`;
     byId('loading').setAttribute('aria-valuenow', String(percent));
 }
 
@@ -182,7 +182,7 @@ export class Ui {
         const speedValue = byId('autoPlaySpeedValue');
         const showSpeed = () => {
             showFill(speed);
-            speedValue.textContent = speed.value;
+            speedValue.textContent = `${speed.value} 步/秒`;
         };
         speed.value = String(settings.autoPlaySpeed);
         showSpeed();

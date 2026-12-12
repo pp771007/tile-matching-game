@@ -13,6 +13,9 @@ const BUTTON_H = 150;
 const BUTTON_LIP = 14;
 const BUTTON_BORDER = 10;
 const FADE_MS = 300;
+/** Where the title sits, as a share of the tank's height: high enough that everything under it floats in
+    the water rather than over the sand, where it would cover the decorations and the crabs. */
+const TITLE_Y_SHARE = 0.26;
 const BOB_MS = 1800;
 
 const TITLE_FILL = ['#fff7b0', '#ffc93c', '#ff8c1a'];
@@ -95,17 +98,22 @@ export class TitleScreen {
         ]);
     }
 
-    layout(width: number, height: number, px: number) {
-        const cssW = width / px;
-        const cssH = height / px;
+    /**
+     * The shade covers the whole screen; the title, orbs and button sit inside the tank (`tankW` × `tankH`,
+     * from the top left), so in landscape they don't straddle the seam between the tank and the board.
+     */
+    layout(width: number, height: number, tankW: number, tankH: number, px: number) {
+        const cssW = tankW / px;
+        const cssH = tankH / px;
+        const centerX = tankW / 2;
         const titleSize = Math.min(110, cssW * 0.15, cssH * 0.13) * px;
-        this.orbSize = Math.min(72, cssW * 0.13, cssH * 0.09) * px;
+        this.orbSize = Math.min(72, cssW * 0.13, cssH * 0.11) * px;
         const buttonW = Math.min(320, cssW * 0.62, cssH * 0.45) * px;
         this.buttonScale = buttonW / BUTTON_W;
         const buttonH = BUTTON_H * this.buttonScale;
         const gap = Math.min(36, cssH * 0.05) * px;
 
-        this.titleY = height * 0.34;
+        this.titleY = tankH * TITLE_Y_SHARE;
         this.orbsY = this.titleY + titleSize * 1.05 + this.orbSize / 2;
         const buttonY = this.orbsY + this.orbSize / 2 + gap + buttonH / 2;
 
@@ -115,11 +123,11 @@ export class TitleScreen {
             .setFontSize(titleSize)
             .setStroke(TITLE_OUTER_STROKE, titleSize * 0.3)
             .setShadow(0, titleSize * 0.08, 'rgba(0, 0, 0, 0.45)', titleSize * 0.06, true, true)
-            .setX(width / 2);
+            .setX(centerX);
         this.titleFront
             .setFontSize(titleSize)
             .setStroke(TITLE_INNER_STROKE, titleSize * 0.18)
-            .setX(width / 2);
+            .setX(centerX);
         // The gradient lives in the text's own canvas, so it is rebuilt whenever the text is resized.
         const fill = this.titleFront.context.createLinearGradient(0, 0, 0, this.titleFront.height);
         TITLE_FILL.forEach((color, i) => fill.addColorStop(i / (TITLE_FILL.length - 1), color));
@@ -127,13 +135,13 @@ export class TitleScreen {
 
         const spacing = this.orbSize * 1.15;
         this.orbs.forEach((orb, i) => {
-            orb.setDisplaySize(this.orbSize, this.orbSize).setX(width / 2 + (i - (this.orbs.length - 1) / 2) * spacing);
+            orb.setDisplaySize(this.orbSize, this.orbSize).setX(centerX + (i - (this.orbs.length - 1) / 2) * spacing);
         });
 
-        this.button.setPosition(width / 2, buttonY).setScale(this.buttonScale);
+        this.button.setPosition(centerX, buttonY).setScale(this.buttonScale);
         // Centred on the face, which sits above the lip.
         this.label
-            .setPosition(width / 2, buttonY - (BUTTON_LIP / 2) * this.buttonScale)
+            .setPosition(centerX, buttonY - (BUTTON_LIP / 2) * this.buttonScale)
             .setFontSize(buttonH * 0.4)
             .setStroke(BUTTON_TEXT_STROKE, buttonH * 0.05);
         this.update(this.scene.time.now);

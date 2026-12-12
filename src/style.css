@@ -19,39 +19,66 @@ output {
     font-family: inherit;
 }
 
-/* The title screen is drawn in the canvas; play controls wait until the game has started. Settings stay reachable. */
+/* The title screen is drawn in the canvas; play controls wait until the game has started. Settings stay reachable.
+   !important for the same reason as [hidden]: an id rule like #rail { display: flex } outranks this class rule. */
 body.title .play-only {
-    display: none;
+    display: none !important;
 }
 
-/* Covers the page until the first screen's art has arrived. */
+/* Covers the page until the first screen's art has arrived: the app icon, its name and a progress capsule
+   on the icon's own sea gradient, so the title screen that follows is blue into blue. */
 #loading {
     position: fixed;
     inset: 0;
     z-index: 2000;
     display: flex;
+    flex-direction: column;
     justify-content: center;
     align-items: center;
-    background-color: #f5f5dc;
+    gap: 18px;
+    background: linear-gradient(180deg, #1c8fc0 0%, #073d5c 100%);
 }
 
-#loading::before {
-    content: '';
-    position: absolute;
-    width: min(60vw, 320px);
-    height: 12px;
-    border-radius: 6px;
-    background-color: rgba(29, 155, 240, 0.2);
+/* Rounded like the installed app's icon (tools/make-icons.mjs CORNER_SHARE). */
+#loadingIcon {
+    width: min(38vw, 160px);
+    aspect-ratio: 1;
+    border-radius: 22%;
+    box-shadow: 0 12px 26px rgba(0, 0, 0, 0.4);
+    animation: loading-bob 1.8s ease-in-out infinite alternate;
+}
+
+@keyframes loading-bob {
+    to {
+        transform: translateY(-8px);
+    }
+}
+
+#loadingName {
+    color: #ffffff;
+    font-size: 30px;
+    letter-spacing: 4px;
+    -webkit-text-stroke: 7px #0b4f75;
+    paint-order: stroke fill;
+}
+
+/* A number plate's frame (docs/visual-style.md) holding a green fill that grows. */
+#loadingTrack {
+    width: min(62vw, 280px);
+    height: 16px;
+    padding: 3px;
+    border: 3px solid #ffffff;
+    border-radius: 999px;
+    background: rgba(4, 30, 52, 0.55);
+    box-shadow: 0 0 0 3px #0b5f8a;
 }
 
 #loadingBar {
-    position: relative;
-    width: min(60vw, 320px);
-    height: 12px;
-    border-radius: 6px;
-    background: linear-gradient(90deg, #1d9bf0, #2a9d8f) no-repeat;
-    background-size: 5% 100%;
-    transition: background-size 0.2s ease-out;
+    width: 5%;
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(180deg, #8be35f 0%, #2fa84f 100%);
+    transition: width 0.2s ease-out;
 }
 
 #game canvas {
@@ -263,6 +290,11 @@ body.title .play-only {
 
 .panel-body::-webkit-scrollbar-track {
     background: transparent;
+}
+
+/* Enlarged text: lines break into even halves (歡迎／回來) instead of leaving one character behind. */
+.panel {
+    text-wrap: balance;
 }
 
 .panel::backdrop {
@@ -614,7 +646,10 @@ body.title .play-only {
     transform: translateX(26px);
 }
 
+/* Number and unit stay on one line; enlarged text wraps the label beside it instead. */
 #autoPlaySpeedValue {
+    flex: none;
+    white-space: nowrap;
     min-width: 40px;
     padding: 2px 8px;
     border-radius: 12px;

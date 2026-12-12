@@ -1,0 +1,153 @@
+// Walks the whole game and shoots every screen and state into .scratch/screens/, for a look at the
+// game as a whole rather than at the one piece just changed (CLAUDE.md「視覺品質」).
+//   node tools/screens.mjs [url]     url defaults to the dev server, http://localhost:5199/
+// Each shot is taken at phone size and again with the system text enlarged (the text-zoom test's phone);
+// the landscape phone and the desktop get the main screen.
+import { chromium } from '@playwright/test';
+import { mkdirSync, rmSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const URL_ = process.argv[2] ?? 'http://localhost:5199/';
+const OUT = fileURLToPath(new URL('../.scratch/screens/', import.meta.url));
+const PHONE = { width: 390, height: 760 };
+/** The text-zoom test's phone (e2e/text-zoom.spec.ts): the harshest case we design for. */
+const SMALL_PHONE = { width: 360, height: 620 };
+const TEXT_ZOOM = 1.8;
+const LANDSCAPE = { width: 760, height: 390 };
+const DESKTOP = { width: 1280, height: 800 };
+/** How long the game's pictures take to arrive while the loading screen is shot; the splash's own icon is not held. */
+const SLOW_ART_MS = 5000;
+/** Into the slow load: the splash is up, its icon and font have arrived. */
+const LOADING_SHOT_MS = 1500;
+const SETTLE_MS = 700;
+const HOUR_MS = 3_600_000;
+/** Lv.1 needs 200 portions (docs/core-design.md); this tank is a few bites short and has feed waiting. */
+const NEAR_LEVEL_UP = { level: 1, xp: 196, pellets: [6, 6] };
+
+rmSync(OUT, { recursive: true, force: true });
+mkdirSync(OUT, { recursive: true });
+
+const fish = ['clownfish', 'clownfish', 'hermit_crab', 'sardine'];
+const decor = [{ id: 'seaweed', x: 0.22 }, { id: 'rock', x: 0.62 }];
+const midGame = (over = {}) => ({
+    version: 1,
+    coins: 300,
+    tanks: [{ theme: 'reef', level: 3, xp: 40, fish, pellets: [], decor, ...over.tank }],
+    currentTank: 0,
+    owned: { clownfish: 2, hermit_crab: 1, sardine: 1 },
+    ownedDecor: { seaweed: 1, rock: 1 },
+    lastSeen: Date.now() - (over.awayMs ?? 0),
+});
+
+async function seed(page, progress) {
+    await page.goto(new URL('favicon.ico', URL_).href);
+    await page.evaluate(async (json) => {
+        const db = await new Promise((resolve, reject) => {
+            const r = indexedDB.open('tile-matching-aquarium', 1);
+            r.onupgradeneeded = () => r.result.createObjectStore('save');
+            r.onsuccess = () => resolve(r.result);
+            r.onerror = () => reject(r.error);
+        });
+        await new Promise((resolve) => {
+            const put = db.transaction('save', 'readwrite').objectStore('save').put(json, 'progress');
+            put.onsuccess = resolve;
+        });
+        db.close();
+    }, JSON.stringify(progress));
+}
+
+/** Same trick as the text-zoom test: every px font size and the root size grow, boxes don't. */
+async function zoomText(page) {
+    await page.evaluate((zoom) => {
+        for (const sheet of document.styleSheets) {
+            for (const rule of sheet.cssRules) {
+                const size = rule instanceof CSSStyleRule ? rule.style.fontSize : '';
+                if (size.endsWith('px')) rule.style.fontSize = `${parseFloat(size) * zoom}px`;
+            }
+        }
+        document.documentElement.style.fontSize = `${16 * zoom}px`;
+    }, TEXT_ZOOM);
+}
+
+const browser = await chromium.launch();
+
+async function open(viewport, { progress, zoom = false, slowArt = false } = {}) {
+    const page = await browser.newPage({ viewport, deviceScaleFactor: 2 });
+    if (progress) await seed(page, progress);
+    if (slowArt) {
+        await page.route('**/images/**', async (route) => {
+            await new Promise((r) => setTimeout(r, SLOW_ART_MS));
+            await route.continue();
+        });
+    }
+    await page.goto(URL_, { waitUntil: slowArt ? 'domcontentloaded' : 'load' });
+    if (!slowArt) await page.waitForSelector('#loading', { state: 'detached' });
+    if (zoom) await zoomText(page);
+    return page;
+}
+
+const shot = async (page, name) => {
+    await page.waitForTimeout(SETTLE_MS);
+    await page.screenshot({ path: `${OUT}${name}.png` });
+};
+const startPlaying = async (page) => {
+    await page.locator('#game canvas').click();
+    await page.waitForTimeout(SETTLE_MS);
+};
+
+for (const [suffix, viewport, zoom] of [['', PHONE, false], ['-zoom', SMALL_PHONE, true]]) {
+    let page = await open(viewport, { slowArt: true });
+    await page.waitForTimeout(LOADING_SHOT_MS);
+    await page.screenshot({ path: `${OUT}01-loading${suffix}.png` });
+    await page.close();
+
+    page = await open(viewport, { zoom });
+    await shot(page, `02-title-new-game${suffix}`);
+    await startPlaying(page);
+    await shot(page, `03-main-new-game${suffix}`);
+    await page.close();
+
+    page = await open(viewport, { progress: midGame(), zoom });
+    await startPlaying(page);
+    await shot(page, `04-main-mid-game${suffix}`);
+    await page.locator('#settingsButton').click();
+    await shot(page, `05-settings${suffix}`);
+    await page.locator('#settingsPage [data-close]').click();
+    await page.locator('#shopButton').click();
+    await shot(page, `06-shop-fish${suffix}`);
+    await page.locator('.shop-item button:not([disabled])').first().click();
+    await shot(page, `07-shop-bought${suffix}`);
+    await page.locator('.shop-item button:not([disabled])').first().click();
+    await page.locator('.shop-item button:not([disabled])').first().click();
+    await shot(page, `08-shop-tank-full${suffix}`);
+    await page.locator('[data-shop-kind="decor"]').click();
+    await shot(page, `09-shop-decor${suffix}`);
+    await page.locator('#shopPage [data-close]').click();
+    await page.waitForTimeout(2000);
+    await shot(page, `10-after-shopping${suffix}`);
+    await page.close();
+
+    page = await open(viewport, { progress: midGame({ awayMs: 3 * HOUR_MS }), zoom });
+    await startPlaying(page);
+    await shot(page, `11-welcome-back${suffix}`);
+    await page.close();
+
+    page = await open(viewport, { progress: midGame({ tank: NEAR_LEVEL_UP }), zoom });
+    await startPlaying(page);
+    for (let i = 0; i < 8; i++) {
+        await page.waitForTimeout(500);
+        await page.screenshot({ path: `${OUT}12-level-up${suffix}-${i}.png` });
+    }
+    await page.close();
+}
+
+for (const [name, viewport] of [['13-landscape', LANDSCAPE], ['14-desktop', DESKTOP]]) {
+    const page = await open(viewport, { progress: midGame() });
+    await shot(page, `${name}-title`);
+    await startPlaying(page);
+    await shot(page, name);
+    await page.close();
+}
+
+await browser.close();
+console.log(`screens written to ${OUT}`);
