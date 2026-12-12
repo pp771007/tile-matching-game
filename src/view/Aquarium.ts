@@ -85,6 +85,11 @@ const PELLET_MAX_GROWTH = 2;
 const PELLET_FALL_SHARE = 0.1;
 /** Decorations stand this far below the sand line (share of the tank height), so they sit in the sand, not on it. */
 const DECOR_SINK_SHARE = 0.025;
+/** A tapped creature darts off at this many times its cruise speed. */
+const POKE_DART = 2.5;
+/** A tapped decoration rocks this far either way, twice, over this long. */
+const WIGGLE_DEG = 6;
+const WIGGLE_MS = 360;
 /** A bought decoration sinks from the surface, then settles with a little squash. */
 const DECOR_DROP_MS = 650;
 const DECOR_SETTLE_MS = 160;
@@ -493,6 +498,37 @@ export class Aquarium {
     /** Share of the tank width at a scene x. */
     shareX(x: number) {
         return (x - this.layer.x) / this.width;
+    }
+
+    // ---- taps (docs/core-design.md「解鎖條件」: tapping counts, and shows) ----
+
+    /** A tapped creature startles: a quick squash and a dart away from the finger. */
+    poke(fish: TankFish, x: number) {
+        const c = fish as Creature;
+        c.lunge = 1;
+        const away = c.x >= x - this.layer.x ? 1 : -1;
+        c.vx += away * this.cruise(c) * POKE_DART;
+        c.vy -= this.cruise(c) * POKE_DART * 0.5;
+        c.target = null;
+        c.rest = 0;
+    }
+
+    /** A tapped decoration rocks on the sand. */
+    wiggle(placed: PlacedDecor) {
+        const img = this.decor.find((o) => o.placed === placed)?.img;
+        if (!img || this.scene.tweens.isTweening(img)) return;
+        this.scene.tweens.add({ targets: img, angle: { from: -WIGGLE_DEG, to: WIGGLE_DEG }, yoyo: true, repeat: 1, duration: WIGGLE_MS / 4, ease: 'Sine.easeInOut', onComplete: () => img.setAngle(0) });
+    }
+
+    /** Where a fish that is not drawn yet will start, in scene coordinates: the middle of the water. */
+    get middle() {
+        const [top, bottom] = this.band('anywhere');
+        return { x: this.layer.x + this.width / 2, y: this.layer.y + (top + bottom) / 2 };
+    }
+
+    /** Where a placed decoration stands, in scene coordinates: its centre, half its height up from the sand. */
+    standing(placed: PlacedDecor, width: number, aspect: number) {
+        return { x: this.layer.x + placed.x * this.width, y: this.layer.y + this.bottom - (width * aspect) / 2 };
     }
 
     /** A creature in parts, centred on its canvas; each limb turns on its joint. */

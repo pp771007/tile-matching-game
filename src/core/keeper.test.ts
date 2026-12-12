@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ORB } from './board';
 import { decorationById, decorationPrice, speciesById, speciesPrice } from './content';
 import { ECONOMY, fishCapacity, xpToNextLevel } from './economy';
 import { AWAY_REPORT_MIN_MS, Keeper, SAND_LEFT, SAND_RIGHT, freeSandSpot } from './keeper';
@@ -191,6 +192,46 @@ describe('more tanks', () => {
         expect(k.idleWaiting).toBe(0);
         k.switchTank(0, []);
         expect(k.tank.pellets).toEqual([3, waiting]);
+    });
+});
+
+describe('unlocks', () => {
+    const NOON = new Date(2026, 0, 1, 12);
+    const EVENING = new Date(2026, 0, 1, 20);
+
+    it('a feat by hand brings the creature: the first one swims in free, once, and it joins the shop', () => {
+        const k = keeper();
+        k.progress.coins = speciesPrice(speciesById('lionfish')!);
+        expect(k.buy('fish', 'lionfish')).toBeNull();
+        k.recordClear(7, 3, ORB.red);
+        expect(k.claimUnlocks(NOON)).toEqual([]);
+        k.recordClear(8, 3, ORB.red);
+        expect(k.claimUnlocks(NOON)).toEqual([{ kind: 'fish', id: 'lionfish', placedIn: 0 }]);
+        expect(k.tank.fish).toContain('lionfish');
+        expect(k.progress.unseen).toEqual(['fish:lionfish']);
+        expect(k.claimUnlocks(NOON)).toEqual([]);
+        expect(k.buy('fish', 'lionfish')).not.toBeNull();
+        k.seeUnlocks();
+        expect(k.progress.unseen).toEqual([]);
+    });
+
+    it('the night fish comes only at night; a tapped chest gives a decoration on the sand', () => {
+        const k = keeper();
+        expect(k.claimUnlocks(NOON)).toEqual([]);
+        expect(k.claimUnlocks(EVENING).map((g) => g.id)).toEqual(['lanternfish']);
+        for (let i = 0; i < 10; i++) k.recordTap('decor', 'treasure_chest');
+        const [gift] = k.claimUnlocks(NOON);
+        expect(gift).toMatchObject({ kind: 'decor', id: 'pearl_clam' });
+        expect(k.tank.decor.map((d) => d.id)).toContain('pearl_clam');
+    });
+
+    it('something already owned stays in the shop and is not given again', () => {
+        const k = keeper();
+        k.progress.owned.dolphin = 1;
+        k.tank.level = 6;
+        expect(k.claimUnlocks(NOON)).toEqual([]);
+        expect(k.progress.owned.dolphin).toBe(1);
+        expect(k.progress.unlocked).toContain('fish:dolphin');
     });
 });
 

@@ -12,9 +12,9 @@ import {
     fishTextureKey,
 } from './config';
 import { COLOR_COUNT, COLS, ROWS } from './core/board';
-import { DECORATIONS, SPECIES, TANK_LOOKS, TANK_THEMES, rigParts, tankLayers } from './core/content';
+import { DECORATIONS, SPECIES, TANK_LOOKS, TANK_THEMES, decorationById, rigParts, speciesById, tankLayers } from './core/content';
 import { feedFromClear, fishCapacity, xpToNextLevel } from './core/economy';
-import { type AwayReport, Keeper, type Purchase } from './core/keeper';
+import { type AwayReport, type Gift, Keeper, type Purchase } from './core/keeper';
 import { type Progress, VOLUME_MAX, parseProgress, serializeProgress } from './core/progress';
 import { Music } from './audio/Music';
 import { registerServiceWorker } from './pwa';
@@ -27,6 +27,7 @@ import { BoardView } from './view/BoardView';
 import { Hud } from './view/Hud';
 import { LevelUp } from './view/LevelUp';
 import { TankSwitcher } from './view/TankSwitcher';
+import { UNLOCK_GAP_MS, UnlockBanner } from './view/UnlockBanner';
 import { LEVEL_ART, type LevelArtKey, levelArtUrl } from './view/levelUpArt';
 import { COIN_ART, FISH_GLYPH_ART, FISH_GLYPH_KEY } from './view/hudArt';
 import { ORB_ART, ORB_TEXTURE_SIZE, orbTextureKey } from './view/orbArt';
@@ -36,6 +37,8 @@ import { TitleScreen } from './view/TitleScreen';
 const TANK_MIN_WIDTH_SHARE = 0.75;
 /** Portrait: the board takes at most this share of the screen height. */
 const BOARD_MAX_HEIGHT_SHARE = 0.5;
+/** How often to look for unlocks that need no action, such as night falling. */
+const UNLOCK_CHECK_MS = 60_000;
 /** Saves are gathered for this long so a burst of coins is one write. */
 const SAVE_DELAY_MS = 1000;
 /** Idle feed falls in a pellet at a time, each worth this many portions (about every 40 s). */
@@ -60,6 +63,10 @@ export class GameScene extends Phaser.Scene {
     private arriving: Purchase[] = [];
     /** Fish that joined from the drawer while a panel covered the tank. */
     private joining: string[] = [];
+    /** Unlocked while the tank was covered or before play began: celebrated once it is in view. */
+    private gifts: Gift[] = [];
+    private unlockBanner!: UnlockBanner;
+    private tankSize = { w: 1, h: 1 };
     /** The level and fish capacity before level-ups that happened behind a panel; one show covers them all. */
     private unseenLevelUp: { level: number; capacity: number } | null = null;
     private board!: BoardView;
@@ -155,17 +162,21 @@ export class GameScene extends Phaser.Scene {
         this.aquarium.setFish(this.keeper.tank.fish);
         this.aquarium.setDecor(this.keeper.tank.decor);
         this.board = new BoardView(this, {
-            onGroupCleared: (combo, orbs, auto) => {
+            onGroupCleared: (combo, orbs, color, auto) => {
                 this.hud.show(combo);
                 this.playSound(comboSound(combo));
                 // Auto-play earns the fixed idle rate, not what it clears (docs/core-design.md「飼料與金幣」).
-                if (!auto) this.aquarium.dropFeed(feedFromClear(orbs, combo));
+                if (auto) return;
+                this.aquarium.dropFeed(feedFromClear(orbs, combo));
+                this.keeper.recordClear(combo, orbs, color);
+                this.checkUnlocks();
             },
             onSwap: () => this.playSound(SWAP_SOUND_KEY),
         });
         this.board.autoPlaySpeed = this.progress.settings.autoPlaySpeed;
         this.arranger = new Arranger(this, this.keeper, this.aquarium, {
             changed: () => {
+                this.checkUnlocks();
                 this.showCoinsAndTank();
                 this.saveSoon();
             },
@@ -182,6 +193,8 @@ export class GameScene extends Phaser.Scene {
         });
         this.switcher.setVisible(false);
         this.levelUp = new LevelUp(this);
+        this.unlockBanner = new UnlockBanner(this);
+        this.time.addEvent({ delay: UNLOCK_CHECK_MS, loop: true, callback: () => this.checkUnlocks() });
         this.title = new TitleScreen(this);
 
         // Starts right away; the browser keeps it silent until the first tap unlocks audio.
@@ -197,14 +210,16 @@ export class GameScene extends Phaser.Scene {
                     this.hud.setVisible(true);
                     this.switcher.setVisible(true);
                     showGameControls();
-                    this.comeBack();
                     this.playing = true;
+                    this.comeBack();
+                    this.showGifts(0);
                 });
                 this.title = null;
                 return;
             }
             if (this.switcher.pointerDown(p.x, p.y)) return;
             if (this.arranger.pointerDown(p.x, p.y)) return;
+            if (this.tapTank(p.x, p.y)) return;
             this.board.pointerDown(p.x, p.y);
         });
         this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
@@ -258,6 +273,7 @@ export class GameScene extends Phaser.Scene {
                 const purchase = this.keeper.buy(kind, id);
                 if (!purchase) return null;
                 this.arriving.push(purchase);
+                this.checkUnlocks();
                 this.showCoinsAndTank();
                 this.saveSoon();
                 return purchase;
@@ -270,6 +286,11 @@ export class GameScene extends Phaser.Scene {
                 this.saveSoon();
             },
             onArrange: () => this.setArranging(true),
+            onShopOpened: () => {
+                this.keeper.seeUnlocks();
+                this.ui.setShopNew(false);
+                this.saveSoon();
+            },
             onBuyTank: (theme) => {
                 if (this.keeper.buyTank(theme, this.feedOnScreen()) === null) return false;
                 this.enterTank();
@@ -335,6 +356,7 @@ export class GameScene extends Phaser.Scene {
             this.hud.holdLevel(before, capacityBefore);
             this.unseenLevelUp = { level: before, capacity: capacityBefore };
         }
+        if (result.levelsGained > 0) this.checkUnlocks();
         if (!this.ui.tankCovered) this.showWhatWasCovered();
         this.showCoinsAndTank();
         this.saveSoon();
@@ -352,6 +374,7 @@ export class GameScene extends Phaser.Scene {
         arrivals.forEach((arrive, i) => this.time.delayedCall(i * ARRIVE_GAP_MS, arrive));
         this.arriving = [];
         this.joining = [];
+        this.showGifts(arrivals.length * ARRIVE_GAP_MS);
         const unseen = this.unseenLevelUp;
         if (!unseen) return;
         this.unseenLevelUp = null;
@@ -363,6 +386,63 @@ export class GameScene extends Phaser.Scene {
             () => this.hud.levelArrived(),
             () => this.hud.fishArrived(),
         );
+    }
+
+    // ---- unlocks (docs/core-design.md「解鎖條件」) ------------------------
+
+    /** Hands out what has come true; the celebration waits until the tank is in view. */
+    private checkUnlocks() {
+        const gifts = this.keeper.claimUnlocks(new Date());
+        if (gifts.length === 0) return;
+        this.gifts.push(...gifts);
+        this.ui.setShopNew(true);
+        this.showCoinsAndTank();
+        this.saveSoon();
+        if (this.playing && !this.ui.tankCovered) this.showGifts(0);
+    }
+
+    private showGifts(after: number) {
+        if (!this.playing) return;
+        const gifts = this.gifts;
+        this.gifts = [];
+        gifts.forEach((gift, i) => this.time.delayedCall(after + i * UNLOCK_GAP_MS, () => this.celebrate(gift)));
+    }
+
+    /** The new thing pops up, then settles where it now lives: a fish swims off, a decoration stands on the sand. */
+    private celebrate(gift: Gift) {
+        if (gift.kind === 'fish') {
+            const species = speciesById(gift.id)!;
+            const at = this.aquarium.middle;
+            const here = gift.placedIn === this.progress.currentTank;
+            this.unlockBanner.play(fishTextureKey(species.file), '新朋友！', species.name, at, this.aquarium.widthFor('fish', species.size), () => {
+                if (here) this.aquarium.addFishAt(gift.id, at.x, at.y);
+            });
+            return;
+        }
+        const decoration = decorationById(gift.id)!;
+        const key = decorTextureKey(gift.id);
+        const width = this.aquarium.widthFor('decor', decoration.size);
+        const frame = this.textures.getFrame(key);
+        const at = this.aquarium.standing(gift.placed, width, frame ? frame.height / frame.width : 1);
+        this.unlockBanner.play(key, '新裝飾！', decoration.name, at, width, () => this.aquarium.setDecor(this.keeper.tank.decor));
+    }
+
+    /** A tap on a creature or decoration in the tank: it reacts, and the tap counts toward unlocks. */
+    private tapTank(x: number, y: number): boolean {
+        if (x > this.tankSize.w || y > this.tankSize.h) return false;
+        const fish = this.aquarium.fishAt(x, y);
+        if (fish) {
+            this.aquarium.poke(fish, x);
+            this.keeper.recordTap('fish', fish.species.id);
+        } else {
+            const placed = this.aquarium.decorAt(x, y);
+            if (!placed) return false;
+            this.aquarium.wiggle(placed);
+            this.keeper.recordTap('decor', placed.id);
+        }
+        this.checkUnlocks();
+        this.saveSoon();
+        return true;
     }
 
     /** Pays the time since the game last ran, then shows the report until the player collects. */
@@ -378,6 +458,7 @@ export class GameScene extends Phaser.Scene {
         this.aquarium.setFish(this.keeper.tank.fish);
         this.showCoinsAndTank();
         this.saveSoon();
+        this.checkUnlocks();
         if (report.coins >= 1) this.reportAway(report);
     }
 
@@ -395,6 +476,7 @@ export class GameScene extends Phaser.Scene {
         const t = this.keeper.tank;
         this.hud.setTank(t.level, t.xp / xpToNextLevel(t.level), t.fish.length, fishCapacity(t.level));
         this.switcher.set(this.progress.tanks.length, this.progress.currentTank, this.keeper.nextTankPrice !== null);
+        this.ui.setShopNew(this.progress.unseen.length > 0);
         this.ui.refreshShop();
     }
 
@@ -457,6 +539,8 @@ export class GameScene extends Phaser.Scene {
         this.arranger.layout({ x: 0, y: 0, w: tank.w, h: tank.h }, { x: boardX, y: boardY, w: width - boardX, h: height - boardY }, px);
         this.hud.layout(tank.w, tank.h, px);
         this.levelUp.layout(tank.w, tank.h, px);
+        this.unlockBanner.layout(tank.w, tank.h, px);
+        this.tankSize = tank;
         this.switcher.layout(tank.w, tank.h, px);
         this.title?.layout(width, height, tank.w, tank.h, px);
         const edge = 8;

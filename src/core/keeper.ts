@@ -1,9 +1,11 @@
 // Applies the money and growth rules to a player's progress. No drawing and no storage:
 // the scene calls in when something happens on screen and saves `progress` afterwards.
 
-import { type TankTheme, decorationById, decorationPrice, speciesPrice, speciesById } from './content';
+import { type ShopKind, type TankTheme, decorationById, decorationPrice, speciesPrice, speciesById } from './content';
 import { ECONOMY, addXp, canAfford, coinsPerPortion, fishCapacity, idlePortions, nextTankPrice, shareIdleFeed } from './economy';
-import { type PlacedDecor, type Progress, type TankState, decorInDrawer, inDrawer } from './progress';
+import type { Color } from './board';
+import { type PlacedDecor, type Progress, type TankState, decorInDrawer, inDrawer, itemKey } from './progress';
+import { dueUnlocks, inShop } from './unlocks';
 
 const MS_PER_MINUTE = 60_000;
 /** Shorter absences than this end without a "while you were away" report. */
@@ -22,7 +24,12 @@ export interface AwayReport {
     coins: number;
 }
 
-export type ShopKind = 'fish' | 'decor';
+export type { ShopKind } from './content';
+
+/** The first of something that just unlocked, given free and put where a purchase would go. */
+export type Gift =
+    | { kind: 'fish'; id: string; placedIn: number | null }
+    | { kind: 'decor'; id: string; placed: PlacedDecor };
 
 export type Purchase =
     | {
@@ -162,6 +169,54 @@ export class Keeper {
         this.progress.lastSeen = now;
     }
 
+    // ---- unlocks (docs/core-design.md「解鎖條件」) ------------------------
+
+    /** A group the player cleared by hand; auto-play's moves are not recorded. */
+    recordClear(combo: number, orbs: number, color: Color) {
+        const f = this.progress.feats;
+        f.bestCombo = Math.max(f.bestCombo, combo);
+        f.bestGroup = Math.max(f.bestGroup, orbs);
+        f.cleared[color] += orbs;
+    }
+
+    recordTap(kind: ShopKind, id: string) {
+        const key = itemKey(kind, id);
+        this.progress.feats.taps[key] = (this.progress.feats.taps[key] ?? 0) + 1;
+    }
+
+    /**
+     * Gives the first of each thing whose condition has come true, into the tank on screen like a
+     * purchase. Something the player already owns just stays in the shop, with nothing to give.
+     */
+    claimUnlocks(now: Date): Gift[] {
+        const p = this.progress;
+        const gifts: Gift[] = [];
+        for (const { kind, id } of dueUnlocks(p, now)) {
+            const key = itemKey(kind, id);
+            p.unlocked.push(key);
+            const owned = kind === 'fish' ? p.owned : p.ownedDecor;
+            if ((owned[id] ?? 0) > 0) continue;
+            owned[id] = 1;
+            p.unseen.push(key);
+            if (kind === 'fish') {
+                const fits = this.hasRoom(this.tank);
+                if (fits) this.tank.fish.push(id);
+                else p.waiting.push(id);
+                gifts.push({ kind, id, placedIn: fits ? p.currentTank : null });
+            } else {
+                const placed = { id, x: freeSandSpot(this.tank.decor.map((d) => d.x)), flip: false };
+                insertBySize(this.tank.decor, placed);
+                gifts.push({ kind, id, placed });
+            }
+        }
+        return gifts;
+    }
+
+    /** The shop was opened: what unlocked has been seen. */
+    seeUnlocks() {
+        this.progress.unseen = [];
+    }
+
     // ---- tanks (docs/core-design.md「缸」) -------------------------------
 
     /**
@@ -200,6 +255,7 @@ export class Keeper {
      * drawer when the tank is full), a decoration stands on the emptiest stretch of sand.
      */
     buy(kind: ShopKind, id: string): Purchase | null {
+        if (!inShop(this.progress, kind, id)) return null;
         return kind === 'fish' ? this.buyFish(id) : this.buyDecor(id);
     }
 

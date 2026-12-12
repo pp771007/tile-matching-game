@@ -2,7 +2,8 @@
 // where it is stored lives in src/saveStore.ts.
 
 import { ECONOMY, fishCapacity } from './economy';
-import { STARTING_COINS, STARTING_DECOR, STARTING_FISH, TANK_THEMES, type TankTheme, decorationById, speciesById } from './content';
+import { COLOR_COUNT } from './board';
+import { STARTING_COINS, STARTING_DECOR, STARTING_FISH, type ShopKind, TANK_THEMES, type TankTheme, decorationById, speciesById } from './content';
 
 export const PROGRESS_VERSION = 1;
 
@@ -57,7 +58,29 @@ export interface Progress {
     /** When the game was last running, for offline feed (ms since epoch). */
     lastSeen: number;
     settings: Settings;
+    /** What the player has done that unlocks things (docs/core-design.md「解鎖條件」). */
+    feats: Feats;
+    /** Items whose unlock came true and whose gift was given, as itemKey()s. */
+    unlocked: string[];
+    /** Unlocked since the shop was last opened: the shop button's red dot. */
+    unseen: string[];
 }
+
+export interface Feats {
+    /** Longest combo of a move made by hand. */
+    bestCombo: number;
+    /** Most orbs of one colour cleared in a single group by hand. */
+    bestGroup: number;
+    /** Orbs cleared by hand, per board colour. */
+    cleared: number[];
+    /** Taps on creatures and decorations in a tank, per itemKey(). */
+    taps: Record<string, number>;
+}
+
+/** One key for a species or a decoration, for lists that hold both. */
+export const itemKey = (kind: ShopKind, id: string) => `${kind}:${id}`;
+
+const newFeats = (): Feats => ({ bestCombo: 0, bestGroup: 0, cleared: Array.from({ length: COLOR_COUNT }, () => 0), taps: {} });
 
 export const DEFAULT_SETTINGS: Settings = {
     autoPlaySpeed: 3,
@@ -91,6 +114,9 @@ export function newGame(now: number): Progress {
         ownedDecor: countIds(STARTING_DECOR),
         lastSeen: now,
         settings: { ...DEFAULT_SETTINGS },
+        feats: newFeats(),
+        unlocked: [],
+        unseen: [],
     };
 }
 
@@ -140,6 +166,27 @@ function sanitizeOwned(raw: unknown, known: (id: string) => boolean, placed: rea
     return owned;
 }
 
+function sanitizeFeats(raw: unknown): Feats {
+    const f = isRecord(raw) ? raw : {};
+    const count = (value: unknown) => int(value, 0, Number.MAX_SAFE_INTEGER, 0);
+    const cleared = Array.isArray(f.cleared) ? f.cleared : [];
+    const taps: Record<string, number> = {};
+    if (isRecord(f.taps)) for (const [key, n] of Object.entries(f.taps)) if (knownItem(key)) taps[key] = count(n);
+    return {
+        bestCombo: count(f.bestCombo),
+        bestGroup: count(f.bestGroup),
+        cleared: Array.from({ length: COLOR_COUNT }, (_, i) => count(cleared[i])),
+        taps,
+    };
+}
+
+function knownItem(key: string) {
+    const [kind, id] = key.split(':');
+    return kind === 'fish' ? speciesById(id) !== undefined : kind === 'decor' && decorationById(id) !== undefined;
+}
+
+const itemKeys = (raw: unknown) => [...new Set(Array.isArray(raw) ? raw.filter((k): k is string => typeof k === 'string' && knownItem(k)) : [])];
+
 function sanitizeSettings(raw: unknown): Settings {
     const s = isRecord(raw) ? raw : {};
     const d = DEFAULT_SETTINGS;
@@ -183,6 +230,9 @@ export function sanitizeProgress(raw: unknown, now: number): Progress | null {
         ownedDecor: sanitizeOwned(raw.ownedDecor, (id) => decorationById(id) !== undefined, tanks.flatMap((t) => t.decor.map((d) => d.id))),
         lastSeen: num(raw.lastSeen, 0, Number.MAX_SAFE_INTEGER, now),
         settings: sanitizeSettings(raw.settings),
+        feats: sanitizeFeats(raw.feats),
+        unlocked: itemKeys(raw.unlocked),
+        unseen: itemKeys(raw.unseen),
     };
 }
 

@@ -7,6 +7,8 @@ export const COLOR_COUNT = 5;
 const MIN_RUN = 3;
 
 export type Color = number;
+/** What each board colour is; src/view/orbArt.ts draws them in this order. */
+export const ORB = { red: 0, yellow: 1, green: 2, blue: 3, purple: 4 } as const satisfies Record<string, Color>;
 export type Cell = Color | null;
 /** board[row][col]; row 0 is the top. */
 export type Board = Cell[][];

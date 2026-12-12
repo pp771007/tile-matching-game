@@ -110,13 +110,14 @@ test('settings stay reachable with enlarged system text', async ({ page }, testI
     const pauseTime = await page.evaluate((ahead) => Date.now() + ahead, PAUSE_AHEAD_MS);
     await page.clock.pauseAt(pauseTime);
     await page.screenshot({ path: testInfo.outputPath('shop.png') });
-    await expectReachable(page, '#shopPage', '#shopPage h2', '.shop-item:last-child button');
+    // The whole last card: the dearest items unlock later and show a hint where the button goes.
+    await expectReachable(page, '#shopPage', '#shopPage h2', '.shop-item:last-child');
     expectInside(await box(page, '#undoButton'), await box(page, '#shopPage'));
 
     await page.locator('[data-shop-kind="decor"]').click();
     await expect(page.locator('[data-shop-kind="decor"]')).toHaveAttribute('aria-selected', 'true');
     await page.screenshot({ path: testInfo.outputPath('shop-decor.png') });
-    await expectReachable(page, '#shopPage', '.shop-tabs', '.shop-item:last-child button');
+    await expectReachable(page, '#shopPage', '.shop-tabs', '.shop-item:last-child');
 });
 
 /**

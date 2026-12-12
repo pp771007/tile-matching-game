@@ -743,6 +743,43 @@ body.arranging #rail {
     padding: 4px 10px;
 }
 
+/* Not unlocked yet: a dark silhouette over what brings it. */
+.shop-item.locked > img {
+    filter: brightness(0);
+    opacity: 0.3;
+}
+
+.shop-hint {
+    margin-top: auto;
+    font-size: 14px;
+    text-align: center;
+    color: #0b5f8a;
+}
+
+.new-badge {
+    position: absolute;
+    top: 5px;
+    left: 5px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: #ff5a4f;
+    color: #ffffff;
+    font-size: 13px;
+}
+
+/* Something unlocked that the shop has not shown yet. */
+#shopButton.has-new::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 2px;
+    width: 14px;
+    height: 14px;
+    border: 2px solid #ffffff;
+    border-radius: 50%;
+    background: #ff5a4f;
+}
+
 .owned-badge {
     position: absolute;
     top: 5px;

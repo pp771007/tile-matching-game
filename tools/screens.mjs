@@ -112,6 +112,12 @@ function newTankPlus({ width, height }) {
     return { x: width / 2 + 15, y: tankH * 0.955 };
 }
 
+/** The treasure chest at 0.45 of the tank width, on the sand of a portrait tank (see newTankPlus). */
+function chestAt({ width, height }) {
+    const tankH = height - Math.min(((width - 40) * 5) / 6 + 40, height / 2);
+    return { x: width * 0.45, y: tankH * 0.845 };
+}
+
 const startPlaying = async (page) => {
     await page.locator('#game canvas').click();
     await page.waitForTimeout(SETTLE_MS);
@@ -177,6 +183,19 @@ for (const [suffix, viewport, zoom] of [['', PHONE, false], ['-zoom', SMALL_PHON
     const plus = newTankPlus(viewport);
     await page.mouse.click(plus.x, plus.y);
     await shot(page, `15-new-tank${suffix}`);
+    await page.close();
+
+    // One tap short of the treasure chest's unlock: the tap brings the pearl clam.
+    page = await open(viewport, { progress: { ...midGame({ tank: { decor: [{ id: 'treasure_chest', x: 0.45, flip: false }] } }), feats: { taps: { 'decor:treasure_chest': 9 } } }, zoom });
+    await startPlaying(page);
+    const chest = chestAt(viewport);
+    await page.mouse.click(chest.x, chest.y);
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: `${OUT}18-unlock${suffix}.png` });
+    await page.waitForTimeout(2500);
+    await page.locator('#shopButton').click();
+    await page.locator('[data-shop-kind="decor"]').click();
+    await shot(page, `19-shop-unlocked${suffix}`);
     await page.close();
 
     page = await open(viewport, { progress: midGame({ tank: NEAR_LEVEL_UP }), zoom });

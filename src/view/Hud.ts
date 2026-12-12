@@ -61,6 +61,17 @@ interface CoinBurst {
     amount: number;
 }
 
+/** The gold celebration lettering (COMBO, a new friend): `size` in CSS px. */
+export function goldText(text: Phaser.GameObjects.Text, size: number, px: number) {
+    text.setFontSize(size * px)
+        .setStroke(GOLD_OUTLINE, (size / 5) * px)
+        .setShadow(0, 3 * px, 'rgba(0, 0, 0, 0.4)', 2 * px, true, true);
+    // The gradient lives in the text's own canvas, so it follows the font size.
+    const fill = text.context.createLinearGradient(0, 0, 0, text.height);
+    GOLD_FILL.forEach((color, i) => fill.addColorStop(i / (GOLD_FILL.length - 1), color));
+    return text.setFill(fill);
+}
+
 /**
  * Coins, the tank's level and fish count, combo and level-up pops, drawn in the game canvas
  * rather than as page text: page text grows with the phone's system font size while the
@@ -132,20 +143,9 @@ export class Hud {
         this.coinIcon.setDisplaySize(COIN_ICON * px, COIN_ICON * px);
         const fishH = (FISH_ICON * px * this.fishIcon.height) / this.fishIcon.width;
         this.fishIcon.setDisplaySize(FISH_ICON * px, fishH);
-        this.styleGold(this.combo, COMBO_SIZE).setPosition(width / 2, COMBO_TOP * px);
+        goldText(this.combo, COMBO_SIZE, px).setPosition(width / 2, COMBO_TOP * px);
         this.drawLevel();
         this.drawCoins();
-    }
-
-    private styleGold(text: Phaser.GameObjects.Text, size: number) {
-        const px = this.px;
-        text.setFontSize(size * px)
-            .setStroke(GOLD_OUTLINE, (size / 5) * px)
-            .setShadow(0, 3 * px, 'rgba(0, 0, 0, 0.4)', 2 * px, true, true);
-        // The gradient lives in the text's own canvas, so it follows the font size.
-        const fill = text.context.createLinearGradient(0, 0, 0, text.height);
-        GOLD_FILL.forEach((color, i) => fill.addColorStop(i / (GOLD_FILL.length - 1), color));
-        return text.setFill(fill);
     }
 
     private drawPill(pill: Pill, x: number, y: number, w: number, h: number) {

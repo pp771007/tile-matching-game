@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import {
     type Board,
     COLS,
+    type Color,
     type Pos,
     ROWS,
     applyGravity,
@@ -15,8 +16,8 @@ import { TIMING } from '../config';
 import { orbTextureKey } from './orbArt';
 
 export interface BoardHooks {
-    /** One combo group of `orbs` orbs starts disappearing; `auto` when auto-play made the move. */
-    onGroupCleared(combo: number, orbs: number, auto: boolean): void;
+    /** One combo group of `orbs` orbs of `color` starts disappearing; `auto` when auto-play made the move. */
+    onGroupCleared(combo: number, orbs: number, color: Color, auto: boolean): void;
     onSwap(): void;
 }
 
@@ -234,18 +235,19 @@ export class BoardView {
         this.state = 'resolving';
 
         const groupSprites = groups.map((g) => g.map((p) => this.sprites[p.row][p.col]!));
+        const colors = groups.map((g) => this.board[g[0].row][g[0].col]!);
         clearGroups(this.board, groups);
         for (const g of groups) for (const p of g) this.sprites[p.row][p.col] = null;
 
         groupSprites.forEach((sprites, i) =>
-            this.scene.time.delayedCall(i * TIMING.groupGap, () => this.vanish(sprites)),
+            this.scene.time.delayedCall(i * TIMING.groupGap, () => this.vanish(sprites, colors[i])),
         );
         this.scene.time.delayedCall(groups.length * TIMING.groupGap + TIMING.afterClear, () => this.fall());
     }
 
-    private vanish(sprites: Sprite[]) {
+    private vanish(sprites: Sprite[], color: Color) {
         this.combo++;
-        this.hooks.onGroupCleared(this.combo, sprites.length, this.movedByAutoPlay);
+        this.hooks.onGroupCleared(this.combo, sprites.length, color, this.movedByAutoPlay);
         for (const sprite of sprites) {
             this.scene.tweens.chain({
                 targets: sprite,

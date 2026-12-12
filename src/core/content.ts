@@ -1,5 +1,10 @@
 // What can be owned. Ids are stable save keys: never rename one, add a new one instead.
 
+import { type Color, ORB } from './board';
+
+/** The two kinds of things the shop sells and tanks hold. */
+export type ShopKind = 'fish' | 'decor';
+
 /** How a creature moves; purely visual (docs/core-design.md「魚的動作」). */
 export type Motion = 'swim' | 'big' | 'hover' | 'jelly' | 'seahorse' | 'walk' | 'crawl';
 
@@ -58,9 +63,26 @@ const HERMIT_CRAB_RIG: Rig = {
 
 export const rigParts = (rig: Rig): RigPart[] => [...rig.legs, rig.body, ...rig.claws];
 
+/**
+ * What brings a creature or decoration that is not in the shop from the start (docs/core-design.md「解鎖條件」).
+ * The board counts only moves the player made by hand. `hint` is what the shop shows under its silhouette.
+ */
+export type Unlock = { hint: string } & (
+    | { kind: 'tankLevel'; level: number }
+    | { kind: 'combo'; combo: number }
+    | { kind: 'sameColor'; orbs: number }
+    | { kind: 'colorTotal'; color: Color; orbs: number }
+    | { kind: 'decorInTank'; decor: string }
+    | { kind: 'night' }
+    | { kind: 'tapFish'; species: string; taps: number }
+    | { kind: 'tapDecor'; decor: string; taps: number }
+);
+
 export interface Species {
     id: string;
     name: string;
+    /** Not in the shop until this happens; then the first one is a gift. */
+    unlock?: Unlock;
     /** public/images/水族/<file>: the whole creature, as the shop shows it. */
     file: string;
     /** Drawn in moving parts in the tank instead of `file`. */
@@ -90,32 +112,32 @@ export const SPECIES: readonly Species[] = [
     { id: 'angelfish', name: '神仙魚', file: '神仙魚.webp', band: 'middle', motion: 'swim', speed: 1.8, size: 0.95, priceSlot: 8 },
     { id: 'sea_slug', name: '海蛞蝓', file: '海蛞蝓.webp', band: 'floor', motion: 'crawl', speed: 0.25, size: 0.85, priceSlot: 9 },
     { id: 'crab', name: '螃蟹', file: '螃蟹.webp', rig: CRAB_RIG, band: 'floor', motion: 'walk', speed: 0.6, size: 0.9, priceSlot: 10 },
-    { id: 'betta', name: '鬥魚', file: '神仙魚2.webp', band: 'middle', motion: 'swim', speed: 1.6, size: 0.95, priceSlot: 11 },
+    { id: 'betta', unlock: { kind: 'sameColor', orbs: 10, hint: '一次消掉 10 顆同色珠' }, name: '鬥魚', file: '神仙魚2.webp', band: 'middle', motion: 'swim', speed: 1.6, size: 0.95, priceSlot: 11 },
     { id: 'seahorse', name: '海馬', file: '海馬.webp', band: 'middle', motion: 'seahorse', speed: 0.7, size: 0.85, priceSlot: 12 },
     { id: 'axolotl', name: '六角恐龍', file: '六角恐龍.webp', band: 'floor', motion: 'walk', speed: 0.5, size: 0.95, priceSlot: 13 },
     { id: 'pufferfish', name: '河豚', file: '河豚.webp', band: 'middle', motion: 'hover', speed: 1, size: 1, priceSlot: 14 },
     { id: 'boxfish', name: '箱河豚', file: '箱河豚.webp', band: 'middle', motion: 'hover', speed: 0.9, size: 0.9, priceSlot: 15 },
     { id: 'sea_urchin', name: '海膽', file: '海膽.webp', band: 'floor', motion: 'crawl', speed: 0.15, size: 0.8, priceSlot: 16 },
-    { id: 'pufferfish_gold', name: '金紋河豚', file: '河豚2.webp', band: 'middle', motion: 'hover', speed: 1.2, size: 1.05, priceSlot: 17 },
+    { id: 'pufferfish_gold', unlock: { kind: 'colorTotal', color: ORB.yellow, orbs: 1000, hint: '消掉 1000 顆黃珠' }, name: '金紋河豚', file: '河豚2.webp', band: 'middle', motion: 'hover', speed: 1.2, size: 1.05, priceSlot: 17 },
     { id: 'flounder', name: '比目魚', file: '比目魚.webp', band: 'floor', motion: 'crawl', speed: 0.35, size: 1, priceSlot: 18 },
     { id: 'parrotfish', name: '鸚哥魚', file: '鸚哥魚.webp', band: 'middle', motion: 'swim', speed: 1.4, size: 1.05, priceSlot: 19 },
     { id: 'koi', name: '錦鯉', file: '錦鯉.webp', band: 'middle', motion: 'swim', speed: 1.2, size: 1.05, priceSlot: 20 },
-    { id: 'lanternfish', name: '燈籠魚', file: '燈籠魚.webp', band: 'lower', motion: 'swim', speed: 1, size: 1, priceSlot: 21 },
-    { id: 'lionfish', name: '獅子魚', file: '獅子魚.webp', band: 'middle', motion: 'swim', speed: 1.3, size: 1, priceSlot: 22 },
-    { id: 'jellyfish', name: '水母', file: '水母.webp', band: 'top', motion: 'jelly', speed: 0.8, size: 1.1, priceSlot: 23 },
+    { id: 'lanternfish', unlock: { kind: 'night', hint: '晚上才會出現' }, name: '燈籠魚', file: '燈籠魚.webp', band: 'lower', motion: 'swim', speed: 1, size: 1, priceSlot: 21 },
+    { id: 'lionfish', unlock: { kind: 'combo', combo: 8, hint: '轉出 8 COMBO' }, name: '獅子魚', file: '獅子魚.webp', band: 'middle', motion: 'swim', speed: 1.3, size: 1, priceSlot: 22 },
+    { id: 'jellyfish', unlock: { kind: 'colorTotal', color: ORB.blue, orbs: 1000, hint: '消掉 1000 顆藍珠' }, name: '水母', file: '水母.webp', band: 'top', motion: 'jelly', speed: 0.8, size: 1.1, priceSlot: 23 },
     { id: 'octopus', name: '章魚', file: '章魚.webp', band: 'lower', motion: 'jelly', speed: 0.7, size: 1.05, priceSlot: 24 },
     { id: 'nautilus', name: '鸚鵡螺', file: '鸚鵡螺.webp', band: 'middle', motion: 'hover', speed: 0.8, size: 0.95, priceSlot: 25 },
     // Drawn upright like the seahorse, so it sways the same way.
-    { id: 'moray_eel', name: '海鰻', file: '海鰻.webp', band: 'lower', motion: 'seahorse', speed: 0.6, size: 1, priceSlot: 26 },
+    { id: 'moray_eel', unlock: { kind: 'decorInTank', decor: 'shipwreck', hint: '好像喜歡沉船' }, name: '海鰻', file: '海鰻.webp', band: 'lower', motion: 'seahorse', speed: 0.6, size: 1, priceSlot: 26 },
     { id: 'anglerfish', name: '鮟鱇魚', file: '鮟鱇魚.webp', band: 'lower', motion: 'swim', speed: 0.9, size: 1.05, priceSlot: 27 },
     { id: 'sea_turtle', name: '海龜', file: '海龜.webp', band: 'middle', motion: 'big', speed: 1, size: 1.15, priceSlot: 28 },
-    { id: 'dolphin', name: '海豚', file: '海豚.webp', band: 'top', motion: 'big', speed: 1.9, size: 1.2, priceSlot: 29 },
+    { id: 'dolphin', unlock: { kind: 'tankLevel', level: 6, hint: '缸到 Lv6 才住得下' }, name: '海豚', file: '海豚.webp', band: 'top', motion: 'big', speed: 1.9, size: 1.2, priceSlot: 29 },
     { id: 'swordfish', name: '劍旗魚', file: '劍旗魚.webp', band: 'middle', motion: 'big', speed: 2, size: 1.5, priceSlot: 30 },
     { id: 'sunfish', name: '翻車魚', file: '翻車魚.webp', band: 'middle', motion: 'big', speed: 0.8, size: 1.2, priceSlot: 31 },
     { id: 'manta_ray', name: '鬼蝠魟', file: '鬼蝠魟.webp', band: 'top', motion: 'big', speed: 1.1, size: 1.2, priceSlot: 32 },
     { id: 'shark', name: '鯊魚', file: '鯊魚.webp', band: 'middle', motion: 'big', speed: 1.9, size: 1.1, priceSlot: 33 },
     { id: 'narwhal', name: '獨角鯨', file: '獨角鯨.webp', band: 'top', motion: 'big', speed: 1.6, size: 1.2, priceSlot: 34 },
-    { id: 'whale', name: '鯨魚', file: '鯨魚.webp', band: 'middle', motion: 'big', speed: 1.7, size: 1.2, priceSlot: 35 },
+    { id: 'whale', unlock: { kind: 'tankLevel', level: 10, hint: '缸到 Lv10 才住得下' }, name: '鯨魚', file: '鯨魚.webp', band: 'middle', motion: 'big', speed: 1.7, size: 1.2, priceSlot: 35 },
 ];
 
 const SPECIES_BY_ID = new Map(SPECIES.map((s) => [s.id, s]));
@@ -184,6 +206,8 @@ export const STARTING_COINS = 60;
 export interface Decoration {
     id: string;
     name: string;
+    /** Not in the shop until this happens; then the first one is a gift. */
+    unlock?: Unlock;
     /** public/images/裝飾/<file> */
     file: string;
     /** Width as a share of a tenth of the tank width, like a fish's size. */
@@ -198,11 +222,11 @@ export const DECORATIONS: readonly Decoration[] = [
     { id: 'scallop', name: '扇貝', file: 'scallop.webp', size: 0.8, priceSlot: 2 },
     { id: 'conch', name: '海螺', file: 'conch.webp', size: 0.9, priceSlot: 3 },
     { id: 'coral', name: '珊瑚', file: 'coral.webp', size: 1.2, priceSlot: 4 },
-    { id: 'anemone', name: '海葵', file: 'anemone.webp', size: 1.1, priceSlot: 5 },
+    { id: 'anemone', unlock: { kind: 'tapFish', species: 'clownfish', taps: 50, hint: '小丑魚好像想要一個家' }, name: '海葵', file: 'anemone.webp', size: 1.1, priceSlot: 5 },
     { id: 'driftwood', name: '漂流木', file: 'driftwood.webp', size: 1, priceSlot: 6 },
     { id: 'amphora', name: '古陶罐', file: 'amphora.webp', size: 1.1, priceSlot: 7 },
     { id: 'anchor', name: '船錨', file: 'anchor.webp', size: 1, priceSlot: 8 },
-    { id: 'pearl_clam', name: '珍珠貝', file: 'pearl_clam.webp', size: 1, priceSlot: 9 },
+    { id: 'pearl_clam', unlock: { kind: 'tapDecor', decor: 'treasure_chest', taps: 10, hint: '寶箱裡好像有東西' }, name: '珍珠貝', file: 'pearl_clam.webp', size: 1, priceSlot: 9 },
     { id: 'stone_arch', name: '石拱門', file: 'stone_arch.webp', size: 1.6, priceSlot: 10 },
     { id: 'diver_helmet', name: '潛水頭盔', file: 'diver_helmet.webp', size: 1.1, priceSlot: 11 },
     { id: 'treasure_chest', name: '寶箱', file: 'treasure_chest.webp', size: 1.2, priceSlot: 12 },

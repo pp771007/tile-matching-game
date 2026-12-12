@@ -8,6 +8,7 @@ import {
     TANK_LOOKS,
     TANK_THEMES,
     type TankTheme,
+    type Unlock,
     decorationById,
     decorationPrice,
     speciesById,
@@ -16,7 +17,8 @@ import {
 import { canAfford } from './core/economy';
 import { formatCoins, formatDuration } from './core/format';
 import type { AwayReport, Purchase, ShopKind } from './core/keeper';
-import type { Progress, Settings } from './core/progress';
+import { type Progress, type Settings, itemKey } from './core/progress';
+import { inShop } from './core/unlocks';
 import { COIN_ART } from './view/hudArt';
 
 export type SoundChannel = 'music' | 'sfx';
@@ -42,6 +44,8 @@ export interface UiHandlers {
     onArrange(): void;
     /** Buys a new tank of this theme; false when it can't be afforded. */
     onBuyTank(theme: TankTheme): boolean;
+    /** The shop was opened: what unlocked has been seen (the button's red dot goes). */
+    onShopOpened(): void;
     /** The last open panel closed: the tank is in view again. */
     onTankInView(): void;
     /** The save as text, to download. */
@@ -97,7 +101,12 @@ interface Ware {
     image: string;
     price: number;
     owned: number;
+    /** Not in the shop yet: what brings it (docs/core-design.md「解鎖條件」). */
+    hint: string | null;
 }
+
+const hintFor = (p: Progress, kind: ShopKind, id: string, unlock: Unlock | undefined) =>
+    unlock && !inShop(p, kind, id) ? unlock.hint : null;
 
 /** What each shop page sells, cheapest first: the next thing to save up for is near the top. */
 const WARES: Record<ShopKind, (p: Progress) => Ware[]> = {
@@ -108,6 +117,7 @@ const WARES: Record<ShopKind, (p: Progress) => Ware[]> = {
             image: `images/水族/${s.file}`,
             price: speciesPrice(s),
             owned: p.owned[s.id] ?? 0,
+            hint: hintFor(p, 'fish', s.id, s.unlock),
         })).sort((a, b) => a.price - b.price),
     decor: (p) =>
         DECORATIONS.map((d) => ({
@@ -116,6 +126,7 @@ const WARES: Record<ShopKind, (p: Progress) => Ware[]> = {
             image: decorImageUrl(d.file),
             price: decorationPrice(d),
             owned: p.ownedDecor[d.id] ?? 0,
+            hint: hintFor(p, 'decor', d.id, d.unlock),
         })).sort((a, b) => a.price - b.price),
 };
 
@@ -168,6 +179,7 @@ export class Ui {
     private tankTheme: TankTheme = TANK_THEMES[0];
     private tankPrice = 0;
     private undoTimer = 0;
+    private freshInShop = new Set<string>();
     private shopKind: ShopKind = 'fish';
     /** The shown page's price buttons, enabled while the balance covers them. */
     private priceButtons: { button: HTMLButtonElement; price: number }[] = [];
@@ -180,6 +192,9 @@ export class Ui {
         this.bindSettings();
         this.bindSave();
         byId('shopButton').addEventListener('click', () => {
+            // What unlocked since the last visit keeps its mark for this whole visit.
+            this.freshInShop = new Set(this.progress().unseen);
+            this.handlers.onShopOpened();
             this.renderShop();
             openPanel(this.shop);
         });
@@ -288,6 +303,15 @@ export class Ui {
         const items = WARES[kind](p).map((w) => {
             const item = document.createElement('div');
             item.className = 'shop-item';
+            if (w.hint !== null) {
+                // A silhouette and what brings it; nothing to buy yet.
+                item.classList.add('locked');
+                item.append(
+                    Object.assign(document.createElement('img'), { src: w.image, alt: '' }),
+                    Object.assign(document.createElement('span'), { className: 'shop-hint', textContent: w.hint }),
+                );
+                return item;
+            }
             const buy = document.createElement('button');
             buy.className = 'game-button small-button go';
             buy.setAttribute('aria-label', `買${w.name}，${w.price} 金幣`);
@@ -309,6 +333,7 @@ export class Ui {
                 if (w.id === bought) badge.classList.add('pop-in');
                 item.append(badge);
             }
+            if (this.freshInShop.has(itemKey(kind, w.id))) item.append(Object.assign(document.createElement('span'), { className: 'new-badge', textContent: '新' }));
             return item;
         });
         byId('shopList').replaceChildren(...items);
@@ -351,6 +376,11 @@ export class Ui {
     /** A panel covers the tank, so what happens in it would go unseen. */
     get tankCovered() {
         return panels().some((d) => d.open);
+    }
+
+    /** The shop button's red dot: only for something newly unlocked (docs/core-design.md「介面」). */
+    setShopNew(on: boolean) {
+        byId('shopButton').classList.toggle('has-new', on);
     }
 
     /** Coins changed while the shop is open (fish keep eating): refresh what can be afforded. */
