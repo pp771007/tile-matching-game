@@ -387,9 +387,12 @@ body.title .play-only {
     white-space: nowrap;
 }
 
+/* Enlarged text: the picture goes above the word instead of squeezing it to a character per line. */
 .shop-tabs button {
     flex: 1 1 0;
     display: flex;
+    flex-wrap: wrap;
+    white-space: nowrap;
     align-items: center;
     justify-content: center;
     gap: 6px;
@@ -411,11 +414,29 @@ body.title .play-only {
     paint-order: stroke fill;
 }
 
-.shop-tabs img {
+/* Two pictures overlapping: the back one up and to the left, the front one down and to the right. */
+.tab-art {
+    position: relative;
     flex: none;
-    width: 30px;
-    height: 30px;
+    width: 42px;
+    height: 36px;
+}
+
+.tab-art img {
+    position: absolute;
+    width: 28px;
+    height: 28px;
     object-fit: contain;
+}
+
+.tab-art img:first-child {
+    left: 0;
+    top: 0;
+}
+
+.tab-art img:last-child {
+    right: 0;
+    bottom: 0;
 }
 
 /* Same height on every page, so switching tabs doesn't make the window jump. */
@@ -515,8 +536,10 @@ body.title .play-only {
     object-fit: contain;
 }
 
+/* Lines break only where the text allows (after a comma, before a name), never inside a name. */
 .undo-bar span {
     flex: 1;
+    word-break: keep-all;
 }
 
 /* The undo window runs out along the bottom of the bar. */

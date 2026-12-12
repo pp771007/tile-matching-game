@@ -6,7 +6,7 @@ import { canAfford } from './core/economy';
 import { formatCoins, formatDuration } from './core/format';
 import type { AwayReport, Purchase, ShopKind } from './core/keeper';
 import type { Progress, Settings } from './core/progress';
-import { COIN_ART, FISH_GLYPH_ART } from './view/hudArt';
+import { COIN_ART } from './view/hudArt';
 
 export type SoundChannel = 'music' | 'sfx';
 
@@ -104,11 +104,20 @@ const WARES: Record<ShopKind, (p: Progress) => Ware[]> = {
         })).sort((a, b) => a.price - b.price),
 };
 
-/** Each tab's picture: the fish glyph for every fish, the first decoration for every decoration. */
-const TAB_ICONS: Record<ShopKind, string> = {
-    fish: FISH_GLYPH_ART,
-    decor: decorImageUrl(DECORATIONS[0].file),
+/**
+ * Each tab's picture: two of what it sells, back one first (docs/visual-style.md). Two, so the tab
+ * reads as the whole kind rather than as the one species or decoration that is also for sale.
+ */
+const TAB_ART: Record<ShopKind, readonly [string, string]> = {
+    fish: [`images/水族/${speciesById('angelfish')!.file}`, `images/水族/${speciesById('clownfish')!.file}`],
+    decor: [decorImageUrl(decorationById('seaweed')!.file), decorImageUrl(decorationById('rock')!.file)],
 };
+
+/** An invisible place to wrap: the undo text keeps names whole (word-break: keep-all) but may break here. */
+const NAME_BREAK = '\u200b';
+
+const purchaseName = (purchase: Purchase) =>
+    purchase.kind === 'fish' ? speciesById(purchase.id)!.name : decorationById(purchase.id)!.name;
 
 const purchaseImage = (purchase: Purchase) =>
     purchase.kind === 'fish' ? `images/水族/${speciesById(purchase.id)!.file}` : decorImageUrl(decorationById(purchase.id)!.file);
@@ -149,7 +158,8 @@ export class Ui {
         });
         this.shop.addEventListener('close', () => this.hideUndo());
         for (const tab of this.shop.querySelectorAll<HTMLButtonElement>('[data-shop-kind]')) {
-            tab.querySelector('img')!.src = TAB_ICONS[tab.dataset.shopKind as ShopKind];
+            const art = TAB_ART[tab.dataset.shopKind as ShopKind];
+            tab.querySelectorAll('img').forEach((img, i) => (img.src = art[i]));
             tab.addEventListener('click', () => {
                 this.shopKind = tab.dataset.shopKind as ShopKind;
                 this.renderShop();
@@ -277,7 +287,8 @@ export class Ui {
     private showUndo(purchase: Purchase) {
         const bar = byId('undoBar');
         byId<HTMLImageElement>('undoImage').src = purchaseImage(purchase);
-        byId('undoText').textContent = purchase.kind === 'fish' && purchase.placedIn === null ? '缸滿了，先收進抽屜' : '';
+        // The picture beside it already says which one; the tank-full line stays short enough for one line.
+        byId('undoText').textContent = purchase.kind === 'fish' && purchase.placedIn === null ? '缸滿了，先收進抽屜' : `買了${NAME_BREAK}${purchaseName(purchase)}`;
         // Restart the countdown line.
         bar.hidden = true;
         void bar.offsetWidth;
