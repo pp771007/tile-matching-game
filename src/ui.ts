@@ -27,8 +27,8 @@ export interface UiHandlers {
     onSound(channel: SoundChannel, on: boolean, volume: number, settled: boolean): void;
     onBuy(kind: ShopKind, id: string): Purchase | null;
     onUndo(purchase: Purchase): void;
-    /** The shop was closed: the tank is in view again. */
-    onShopClosed(): void;
+    /** The last open panel closed: the tank is in view again. */
+    onTankInView(): void;
     /** The save as text, to download. */
     onExport(): string;
     /** Replaces the save; false when the file isn't a save of this game. */
@@ -116,12 +116,17 @@ const TAB_ICONS: Record<ShopKind, string> = {
 const purchaseImage = (purchase: Purchase) =>
     purchase.kind === 'fish' ? `images/水族/${speciesById(purchase.id)!.file}` : decorImageUrl(decorationById(purchase.id)!.file);
 
+const panels = () => [...document.querySelectorAll<HTMLDialogElement>('dialog.panel')];
+
 /** Every <dialog class="panel">: its close button closes it, and so does a tap on the dimmed backdrop. */
-function bindDialogs() {
-    for (const dialog of document.querySelectorAll<HTMLDialogElement>('dialog.panel')) {
+function bindDialogs(onAllClosed: () => void) {
+    for (const dialog of panels()) {
         dialog.querySelector('[data-close]')?.addEventListener('click', () => dialog.close());
         dialog.addEventListener('click', (e) => {
             if (e.target === dialog && dialog.querySelector('[data-close]')) dialog.close();
+        });
+        dialog.addEventListener('close', () => {
+            if (!panels().some((d) => d.open)) onAllClosed();
         });
     }
 }
@@ -136,17 +141,14 @@ export class Ui {
         private readonly progress: () => Progress,
         private readonly handlers: UiHandlers,
     ) {
-        bindDialogs();
+        bindDialogs(() => this.handlers.onTankInView());
         this.bindSettings();
         this.bindSave();
         byId('shopButton').addEventListener('click', () => {
             this.renderShop();
             this.shop.showModal();
         });
-        this.shop.addEventListener('close', () => {
-            this.hideUndo();
-            this.handlers.onShopClosed();
-        });
+        this.shop.addEventListener('close', () => this.hideUndo());
         for (const tab of this.shop.querySelectorAll<HTMLButtonElement>('[data-shop-kind]')) {
             tab.querySelector('img')!.src = TAB_ICONS[tab.dataset.shopKind as ShopKind];
             tab.addEventListener('click', () => {
@@ -288,6 +290,11 @@ export class Ui {
     private hideUndo() {
         window.clearTimeout(this.undoTimer);
         byId('undoBar').hidden = true;
+    }
+
+    /** A panel covers the tank, so what happens in it would go unseen. */
+    get tankCovered() {
+        return panels().some((d) => d.open);
     }
 
     /** Coins changed while the shop is open (fish keep eating): refresh what can be afforded. */

@@ -55,6 +55,10 @@ export class GameScene extends Phaser.Scene {
     private aquarium!: Aquarium;
     /** Bought while the shop covers the tank; they enter when it closes so the player sees them arrive. */
     private arriving: Purchase[] = [];
+    /** Fish that joined from the drawer while a panel covered the tank. */
+    private joining: string[] = [];
+    /** The level and fish capacity before level-ups that happened behind a panel; one show covers them all. */
+    private unseenLevelUp: { level: number; capacity: number } | null = null;
     private board!: BoardView;
     private hud!: Hud;
     private levelUp!: LevelUp;
@@ -226,15 +230,7 @@ export class GameScene extends Phaser.Scene {
                 this.showCoinsAndTank();
                 this.saveSoon();
             },
-            onShopClosed: () => {
-                this.arriving.forEach((p, i) =>
-                    this.time.delayedCall(i * ARRIVE_GAP_MS, () => {
-                        if (p.kind === 'decor') this.aquarium.addDecor(p.placed);
-                        else if (p.placedIn !== null) this.aquarium.addFish(p.id);
-                    }),
-                );
-                this.arriving = [];
-            },
+            onTankInView: () => this.showWhatWasCovered(),
             onExport: () => this.serialize(),
             onImport: async (text) => {
                 const now = Date.now();
@@ -257,20 +253,39 @@ export class GameScene extends Phaser.Scene {
         const capacityBefore = fishCapacity(before);
         const result = this.keeper.eat(portions);
         this.hud.earn(result.coins, x, y);
-        for (const id of result.joined) this.aquarium.addFish(id);
-        if (result.levelsGained > 0) {
+        this.joining.push(...result.joined);
+        if (result.levelsGained > 0 && !this.unseenLevelUp) {
             this.hud.holdLevel(before, capacityBefore);
-            const level = this.keeper.tank.level;
-            this.levelUp.play(
-                level,
-                fishCapacity(level) - capacityBefore,
-                this.hud.levelTargets(),
-                () => this.hud.levelArrived(),
-                () => this.hud.fishArrived(),
-            );
+            this.unseenLevelUp = { level: before, capacity: capacityBefore };
         }
+        if (!this.ui.tankCovered) this.showWhatWasCovered();
         this.showCoinsAndTank();
         this.saveSoon();
+    }
+
+    /** Plays what happened while the tank was covered: purchases drop in one by one, then the level-up. */
+    private showWhatWasCovered() {
+        const arrivals = [
+            ...this.arriving.map((p) => () => {
+                if (p.kind === 'decor') this.aquarium.addDecor(p.placed);
+                else if (p.placedIn !== null) this.aquarium.addFish(p.id);
+            }),
+            ...this.joining.map((id) => () => this.aquarium.addFish(id)),
+        ];
+        arrivals.forEach((arrive, i) => this.time.delayedCall(i * ARRIVE_GAP_MS, arrive));
+        this.arriving = [];
+        this.joining = [];
+        const unseen = this.unseenLevelUp;
+        if (!unseen) return;
+        this.unseenLevelUp = null;
+        const level = this.keeper.tank.level;
+        this.levelUp.play(
+            level,
+            fishCapacity(level) - unseen.capacity,
+            this.hud.levelTargets(),
+            () => this.hud.levelArrived(),
+            () => this.hud.fishArrived(),
+        );
     }
 
     /** Pays the time since the game last ran, then shows the report until the player collects. */
