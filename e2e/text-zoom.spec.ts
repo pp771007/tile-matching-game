@@ -10,6 +10,8 @@ test.use({ viewport: { width: 360, height: 620 }, deviceScaleFactor: 2.25, isMob
 // Chromium has no such switch, so scale every px font size by hand.
 const TEXT_ZOOM = 1.8;
 const DEFAULT_FONT_PX = 16;
+/** How far ahead of the page's clock to pause it: past any runner's lag, short of the undo bar's 5 s. */
+const PAUSE_AHEAD_MS = 1000;
 
 async function zoomText(page: Page) {
     await page.evaluate(
@@ -99,8 +101,11 @@ test('settings stay reachable with enlarged system text', async ({ page }, testI
     await page.locator('#shopButton').click();
     await page.locator('.shop-item button:not([disabled])').first().click();
     await expect(page.locator('#undoBar')).toBeVisible();
-    // The bar hides itself after a few seconds; a slow runner would measure it gone.
-    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1));    await page.screenshot({ path: testInfo.outputPath('shop.png') });
+    // The bar hides itself after a few seconds; a slow runner would measure it gone. The pause must
+    // land in the page's future even after the round trip, yet well before the bar's timer.
+    const pauseTime = await page.evaluate((ahead) => Date.now() + ahead, PAUSE_AHEAD_MS);
+    await page.clock.pauseAt(pauseTime);
+    await page.screenshot({ path: testInfo.outputPath('shop.png') });
     await expectReachable(page, '#shopPage', '#shopPage h2', '.shop-item:last-child button');
     expectInside(await box(page, '#undoButton'), await box(page, '#shopPage'));
 
