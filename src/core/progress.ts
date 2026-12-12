@@ -27,6 +27,8 @@ export interface PlacedDecor {
     id: string;
     /** Centre on the sand, as a share of the tank width. */
     x: number;
+    /** Mirrored left to right. */
+    flip: boolean;
 }
 
 export interface Settings {
@@ -45,6 +47,11 @@ export interface Progress {
     currentTank: number;
     /** Copies owned per species id, in tanks or in the drawer. */
     owned: Record<string, number>;
+    /**
+     * Fish bought while the tank was full, in the drawer until a tank has room; they swim in by
+     * themselves then. Fish the player put away stay in the drawer.
+     */
+    waiting: string[];
     /** Copies owned per decoration id, in tanks or in the drawer. */
     ownedDecor: Record<string, number>;
     /** When the game was last running, for offline feed (ms since epoch). */
@@ -63,7 +70,10 @@ export const DEFAULT_SETTINGS: Settings = {
 /** The gift decorations, spread over the sand. */
 const STARTING_DECOR_X: readonly number[] = [0.22, 0.62];
 
-const startingDecor = (): PlacedDecor[] => STARTING_DECOR.map((id, i) => ({ id, x: STARTING_DECOR_X[i] }));
+const startingDecor = (): PlacedDecor[] => biggestBehind(STARTING_DECOR.map((id, i) => ({ id, x: STARTING_DECOR_X[i], flip: false })));
+
+/** Back to front with the biggest furthest back: how decorations stood before the player could order them. */
+const biggestBehind = (decor: PlacedDecor[]) => decor.sort((a, b) => decorationById(b.id)!.size - decorationById(a.id)!.size);
 const countIds = (ids: readonly string[]) => {
     const counts: Record<string, number> = {};
     for (const id of ids) counts[id] = (counts[id] ?? 0) + 1;
@@ -77,6 +87,7 @@ export function newGame(now: number): Progress {
         tanks: [{ theme: 'reef', level: 1, xp: 0, fish: [...STARTING_FISH], pellets: [], decor: startingDecor() }],
         currentTank: 0,
         owned: countIds(STARTING_FISH),
+        waiting: [],
         ownedDecor: countIds(STARTING_DECOR),
         lastSeen: now,
         settings: { ...DEFAULT_SETTINGS },
@@ -103,7 +114,10 @@ function sanitizeTank(raw: unknown): TankState | null {
     );
     const decor = (Array.isArray(raw.decor) ? raw.decor : [])
         .filter((d): d is Record<string, unknown> => isRecord(d) && typeof d.id === 'string' && decorationById(d.id) !== undefined)
-        .map((d) => ({ id: d.id as string, x: num(d.x, 0, 1, 0.5) }));
+        .map((d) => ({ id: d.id as string, x: num(d.x, 0, 1, 0.5), flip: bool(d.flip, false) }));
+    // Saved before decorations could be flipped or ordered: they keep the order they were shown in.
+    const ordered = Array.isArray(raw.decor) && raw.decor.some((d) => isRecord(d) && 'flip' in d);
+    if (!ordered) biggestBehind(decor);
     return {
         theme: TANK_THEMES.includes(raw.theme as TankTheme) ? (raw.theme as TankTheme) : 'reef',
         level,
@@ -151,13 +165,21 @@ export function sanitizeProgress(raw: unknown, now: number): Progress | null {
     if (tanks.length === 0) return null;
     // Saves from before decorations existed get the gift ones, as a new game would.
     if (!('ownedDecor' in raw)) tanks[0].decor = startingDecor();
+    const owned = sanitizeOwned(raw.owned, (id) => speciesById(id) !== undefined, tanks.flatMap((t) => t.fish));
+    const drawer = (id: string) => (owned[id] ?? 0) - tanks.reduce((n, t) => n + t.fish.filter((f) => f === id).length, 0);
+    // Saves from before the player could put fish away: everything in the drawer was waiting for room.
+    const waitingRaw = Array.isArray(raw.waiting)
+        ? raw.waiting.filter((id): id is string => typeof id === 'string')
+        : Object.keys(owned).flatMap((id) => Array.from({ length: drawer(id) }, () => id));
+    const waiting = waitingRaw.filter((id, i) => waitingRaw.slice(0, i).filter((w) => w === id).length < drawer(id));
 
     return {
         version: PROGRESS_VERSION,
         coins: num(raw.coins, 0, Number.MAX_SAFE_INTEGER, 0),
         tanks,
         currentTank: int(raw.currentTank, 0, tanks.length - 1, 0),
-        owned: sanitizeOwned(raw.owned, (id) => speciesById(id) !== undefined, tanks.flatMap((t) => t.fish)),
+        owned,
+        waiting,
         ownedDecor: sanitizeOwned(raw.ownedDecor, (id) => decorationById(id) !== undefined, tanks.flatMap((t) => t.decor.map((d) => d.id))),
         lastSeen: num(raw.lastSeen, 0, Number.MAX_SAFE_INTEGER, now),
         settings: sanitizeSettings(raw.settings),
@@ -183,4 +205,9 @@ export const decorInTanks = (p: Progress, id: string) => p.tanks.reduce((n, t) =
 /** Copies of a species not placed in any tank: what the drawer shows. */
 export function inDrawer(p: Progress, id: string): number {
     return (p.owned[id] ?? 0) - fishInTanks(p, id);
+}
+
+/** Copies of a decoration not standing in any tank. */
+export function decorInDrawer(p: Progress, id: string): number {
+    return (p.ownedDecor[id] ?? 0) - decorInTanks(p, id);
 }

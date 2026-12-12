@@ -32,7 +32,7 @@ mkdirSync(OUT, { recursive: true });
 for (const file of readdirSync(OUT)) rmSync(OUT + file, { recursive: true, force: true });
 
 const fish = ['clownfish', 'clownfish', 'hermit_crab', 'sardine'];
-const decor = [{ id: 'seaweed', x: 0.22 }, { id: 'rock', x: 0.62 }];
+const decor = [{ id: 'seaweed', x: 0.22, flip: false }, { id: 'rock', x: 0.62, flip: false }];
 const midGame = (over = {}) => ({
     version: 1,
     coins: 300,

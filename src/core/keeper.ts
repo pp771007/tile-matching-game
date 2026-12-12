@@ -3,7 +3,7 @@
 
 import { decorationById, decorationPrice, speciesPrice, speciesById } from './content';
 import { ECONOMY, addXp, canAfford, coinsPerPortion, fishCapacity, idlePortions, shareIdleFeed } from './economy';
-import { type PlacedDecor, type Progress, type TankState, inDrawer } from './progress';
+import { type PlacedDecor, type Progress, type TankState, decorInDrawer, inDrawer } from './progress';
 
 const MS_PER_MINUTE = 60_000;
 /** Shorter absences than this end without a "while you were away" report. */
@@ -80,15 +80,11 @@ export class Keeper {
         return { coins, levelsGained, joined };
     }
 
-    /** Moves drawer fish into a tank that has room. */
+    /** Moves fish waiting for room into a tank that has some, first bought first. */
     private fillFromDrawer(tank: TankState): string[] {
-        const joined: string[] = [];
-        for (const id of Object.keys(this.progress.owned)) {
-            while (tank.fish.length < fishCapacity(tank.level) && inDrawer(this.progress, id) > 0) {
-                tank.fish.push(id);
-                joined.push(id);
-            }
-        }
+        const room = Math.max(0, fishCapacity(tank.level) - tank.fish.length);
+        const joined = this.progress.waiting.splice(0, room);
+        tank.fish.push(...joined);
         return joined;
     }
 
@@ -182,9 +178,14 @@ export class Keeper {
         this.progress.coins -= price;
         this.progress.owned[id] = (this.progress.owned[id] ?? 0) + 1;
         const tank = this.tank;
-        const fits = tank.fish.length < fishCapacity(tank.level);
+        const fits = this.hasRoom(tank);
         if (fits) tank.fish.push(id);
+        else this.progress.waiting.push(id);
         return { kind: 'fish', id, price, placedIn: fits ? this.progress.currentTank : null };
+    }
+
+    private hasRoom(tank: TankState) {
+        return tank.fish.length < fishCapacity(tank.level);
     }
 
     private buyDecor(id: string): Purchase | null {
@@ -194,8 +195,8 @@ export class Keeper {
         if (!canAfford(this.progress.coins, price)) return null;
         this.progress.coins -= price;
         this.progress.ownedDecor[id] = (this.progress.ownedDecor[id] ?? 0) + 1;
-        const placed = { id, x: freeSandSpot(this.tank.decor.map((d) => d.x)) };
-        this.tank.decor.push(placed);
+        const placed = { id, x: freeSandSpot(this.tank.decor.map((d) => d.x)), flip: false };
+        insertBySize(this.tank.decor, placed);
         return { kind: 'decor', id, price, placedIn: this.progress.currentTank, placed };
     }
 
@@ -213,5 +214,74 @@ export class Keeper {
         const placed = purchase.placedIn === null ? null : this.progress.tanks[purchase.placedIn];
         const at = placed ? placed.fish.lastIndexOf(purchase.id) : -1;
         if (placed && at >= 0) placed.fish.splice(at, 1);
+        else removeLast(this.progress.waiting, purchase.id);
     }
+
+    // ---- arranging (docs/core-design.md「布置」) ------------------------
+
+    /** Puts one fish of this species from the drawer into the tank on screen. False when none is left or the tank is full. */
+    placeFish(id: string): boolean {
+        if (inDrawer(this.progress, id) <= 0 || !this.hasRoom(this.tank)) return false;
+        this.tank.fish.push(id);
+        removeLast(this.progress.waiting, id);
+        return true;
+    }
+
+    /** Takes one fish of this species out of the tank on screen into the drawer, where it stays. */
+    storeFish(id: string): boolean {
+        return removeLast(this.tank.fish, id);
+    }
+
+    /** Sets one decoration from the drawer on the sand of the tank on screen. */
+    placeDecor(id: string, x: number): PlacedDecor | null {
+        if (decorInDrawer(this.progress, id) <= 0) return null;
+        const placed = { id, x: sandX(x), flip: false };
+        insertBySize(this.tank.decor, placed);
+        return placed;
+    }
+
+    moveDecor(placed: PlacedDecor, x: number) {
+        placed.x = sandX(x);
+    }
+
+    flipDecor(placed: PlacedDecor) {
+        placed.flip = !placed.flip;
+    }
+
+    /** Moves a decoration one step toward the front (+1) or the back (−1). False when it is already there. */
+    layerDecor(placed: PlacedDecor, step: 1 | -1): boolean {
+        const decor = this.tank.decor;
+        const at = decor.indexOf(placed);
+        const to = at + step;
+        if (at < 0 || to < 0 || to >= decor.length) return false;
+        [decor[at], decor[to]] = [decor[to], decor[at]];
+        return true;
+    }
+
+    storeDecor(placed: PlacedDecor): boolean {
+        const at = this.tank.decor.indexOf(placed);
+        if (at < 0) return false;
+        this.tank.decor.splice(at, 1);
+        return true;
+    }
+}
+
+/**
+ * A new decoration goes behind every smaller one, so a ship never hides a shell. The player can
+ * change the order afterwards (layerDecor).
+ */
+function insertBySize(decor: PlacedDecor[], placed: PlacedDecor) {
+    const size = (d: PlacedDecor) => decorationById(d.id)!.size;
+    const at = decor.findIndex((d) => size(d) < size(placed));
+    decor.splice(at < 0 ? decor.length : at, 0, placed);
+}
+
+/** Decorations stand only where the sand is open (SAND_LEFT..SAND_RIGHT). */
+const sandX = (x: number) => Math.min(SAND_RIGHT, Math.max(SAND_LEFT, x));
+
+function removeLast(list: string[], id: string): boolean {
+    const at = list.lastIndexOf(id);
+    if (at < 0) return false;
+    list.splice(at, 1);
+    return true;
 }

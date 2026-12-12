@@ -11,7 +11,7 @@ describe('newGame', () => {
         expect(p.coins).toBe(STARTING_COINS);
         expect(p.tanks).toHaveLength(1);
         expect(p.tanks[0].fish).toEqual(STARTING_FISH);
-        expect(p.tanks[0].decor.map((d) => d.id)).toEqual(STARTING_DECOR);
+        expect(p.tanks[0].decor.map((d) => d.id).sort()).toEqual([...STARTING_DECOR].sort());
         expect(p.lastSeen).toBe(NOW);
     });
 });
@@ -50,7 +50,7 @@ describe('reading progress back', () => {
 
     it('gives saves from before decorations the gift ones', () => {
         const p = sanitizeProgress({ version: 1, tanks: [{ level: 1, fish: ['clownfish'] }], owned: { clownfish: 1 } }, NOW)!;
-        expect(p.tanks[0].decor.map((d) => d.id)).toEqual(STARTING_DECOR);
+        expect(p.tanks[0].decor.map((d) => d.id).sort()).toEqual([...STARTING_DECOR].sort());
         expect(STARTING_DECOR.every((id) => p.ownedDecor[id] === 1)).toBe(true);
     });
 

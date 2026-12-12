@@ -22,7 +22,8 @@ describe('eating', () => {
     it('lets drawer fish swim in once the tank has grown', () => {
         const k = keeper();
         k.tank.fish = Array.from({ length: fishCapacity(1) }, () => 'clownfish');
-        k.progress.owned = { clownfish: fishCapacity(1), shark: 1 }; // the shark was bought while the tank was full
+        k.progress.owned = { clownfish: fishCapacity(1), shark: 1 };
+        k.progress.waiting = ['shark']; // bought while the tank was full
         const result = k.eat(xpToNextLevel(1));
         expect(result.levelsGained).toBe(1);
         expect(result.joined).toEqual(['shark']);
@@ -113,13 +114,54 @@ describe('buying', () => {
         const k = keeper();
         const rock = decorationById('rock')!;
         k.progress.coins = decorationPrice(rock);
-        k.tank.decor = [{ id: 'seaweed', x: SAND_LEFT }];
+        k.tank.decor = [{ id: 'seaweed', x: SAND_LEFT, flip: false }];
         const purchase = k.buy('decor', 'rock')!;
-        expect(k.tank.decor.at(-1)).toEqual({ id: 'rock', x: SAND_RIGHT });
+        expect(k.tank.decor.find((d) => d.id === 'rock')).toEqual({ id: 'rock', x: SAND_RIGHT, flip: false });
         expect(k.progress.coins).toBe(0);
         k.undo(purchase);
-        expect(k.tank.decor).toEqual([{ id: 'seaweed', x: SAND_LEFT }]);
+        expect(k.tank.decor).toEqual([{ id: 'seaweed', x: SAND_LEFT, flip: false }]);
         expect(k.progress.coins).toBe(decorationPrice(rock));
+    });
+});
+
+describe('arranging', () => {
+    it('a fish put away stays in the drawer when the tank grows', () => {
+        const k = keeper();
+        expect(k.storeFish('clownfish')).toBe(true);
+        expect(k.eat(xpToNextLevel(1)).joined).toEqual([]);
+        expect(k.tank.fish).not.toContain('clownfish');
+        expect(k.placeFish('clownfish')).toBe(true);
+        expect(k.placeFish('clownfish')).toBe(false);
+    });
+
+    it('a fish bought into a full tank waits, and placing it by hand ends the wait', () => {
+        const k = keeper();
+        k.tank.fish = Array.from({ length: fishCapacity(1) }, () => 'clownfish');
+        k.progress.owned.clownfish = fishCapacity(1);
+        k.progress.coins = speciesPrice(speciesById('shark')!);
+        k.buy('fish', 'shark');
+        expect(k.progress.waiting).toEqual(['shark']);
+        expect(k.placeFish('shark')).toBe(false);
+        k.storeFish('clownfish');
+        expect(k.placeFish('shark')).toBe(true);
+        expect(k.progress.waiting).toEqual([]);
+    });
+
+    it('decorations go on the sand from the drawer, flip, change layer and go back', () => {
+        const k = keeper();
+        const seaweed = k.tank.decor.find((d) => d.id === 'seaweed')!;
+        const rock = k.tank.decor.find((d) => d.id === 'rock')!;
+        expect(k.placeDecor('rock', 0.5)).toBeNull();
+        expect(k.storeDecor(rock)).toBe(true);
+        const again = k.placeDecor('rock', 2)!;
+        expect(again.x).toBe(SAND_RIGHT);
+        // The bigger rock goes behind the seaweed.
+        expect(k.tank.decor).toEqual([again, seaweed]);
+        expect(k.layerDecor(again, -1)).toBe(false);
+        expect(k.layerDecor(again, 1)).toBe(true);
+        expect(k.tank.decor).toEqual([seaweed, again]);
+        k.flipDecor(again);
+        expect(again.flip).toBe(true);
     });
 });
 

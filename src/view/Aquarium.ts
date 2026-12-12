@@ -309,7 +309,7 @@ export class Aquarium {
         });
     }
 
-    /** Makes an image for each decoration whose art has loaded, bigger ones further back. */
+    /** Makes an image for each decoration whose art has loaded, stacked in the tank's order: first is furthest back. */
     private showDecor() {
         for (const d of this.decor) {
             const key = decorTextureKey(d.decoration.id);
@@ -318,13 +318,12 @@ export class Aquarium {
             this.decorLayer.add(d.img);
             this.placeDecor(d.img, d);
         }
-        const order = [...this.decor].sort((a, b) => b.decoration.size - a.decoration.size);
-        for (const d of order) if (d.img) this.decorLayer.bringToTop(d.img);
+        for (const d of this.decor) if (d.img) this.decorLayer.bringToTop(d.img);
     }
 
     private placeDecor(img: Phaser.GameObjects.Image, d: DecorShown) {
         const w = this.width * DECOR_WIDTH_SHARE * d.decoration.size;
-        img.setDisplaySize(w, (w * img.height) / img.width);
+        img.setDisplaySize(w, (w * img.height) / img.width).setFlipX(d.placed.flip);
         const x = Phaser.Math.Clamp(d.placed.x * this.width, this.glass + w / 2, this.width - this.glass - w / 2);
         img.setPosition(x, this.bottom + this.height * DECOR_SINK_SHARE);
     }
