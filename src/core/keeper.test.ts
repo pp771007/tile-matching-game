@@ -45,6 +45,18 @@ describe('idle feed while open', () => {
         expect(k.takeIdle()).toBeCloseTo(ECONOMY.idlePerMinute / 2);
         expect(k.progress.tanks[1].pellets).toEqual([ECONOMY.idlePerMinute / 2]);
     });
+
+    it('records the waiting feed for the save without taking it, and the settlement eats it once', () => {
+        const k = keeper();
+        k.accrueIdle(MINUTE);
+        const waiting = k.idleWaiting;
+        k.syncPellets([2]);
+        expect(k.tank.pellets).toEqual([2, waiting]);
+        expect(k.idleWaiting).toBe(waiting);
+        const report = k.settleAway(NOW + HOUR)!;
+        expect(report.portions).toBeCloseTo(60 * ECONOMY.idlePerMinute + 2 + waiting);
+        expect(k.idleWaiting).toBe(0);
+    });
 });
 
 describe('coming back', () => {

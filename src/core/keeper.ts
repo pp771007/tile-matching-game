@@ -123,9 +123,18 @@ export class Keeper {
     }
 
     /**
+     * Records the feed of the tank on screen for the save: the pellets lying in it, plus the idle
+     * feed still waiting to fall. Only a record: the waiting feed still falls in from the top later.
+     */
+    syncPellets(onScreen: readonly number[]) {
+        this.tank.pellets = [...onScreen, ...(this.idleBudget > 0 ? [this.idleBudget] : [])];
+    }
+
+    /**
      * Settles the time since the game last ran: idle feed for that time plus every pellet left
      * in a tank with fish counts as eaten. A short absence (a glance at another tab) settles
-     * nothing and returns null, so the feed on screen stays where it was.
+     * nothing and returns null, so the feed on screen stays where it was. Call syncPellets first:
+     * the idle feed still waiting is eaten as part of the recorded pellets.
      */
     settleAway(now: number): AwayReport | null {
         const awayMs = Math.max(0, now - this.progress.lastSeen);
@@ -141,7 +150,10 @@ export class Keeper {
         this.progress.tanks.forEach((tank, i) => {
             const eaten = idle[i] + (tank.fish.length > 0 ? tank.pellets.reduce((a, b) => a + b, 0) : 0);
             if (eaten === 0) return;
-            if (tank.fish.length > 0) tank.pellets = [];
+            if (tank.fish.length > 0) {
+                tank.pellets = [];
+                if (i === this.progress.currentTank) this.idleBudget = 0;
+            }
             if (addXp(tank, eaten, highest) > 0) this.fillFromDrawer(tank);
             portions += eaten;
         });

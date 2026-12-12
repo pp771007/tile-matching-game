@@ -35,7 +35,7 @@ const TANK_MIN_WIDTH_SHARE = 0.75;
 const BOARD_MAX_HEIGHT_SHARE = 0.5;
 /** Saves are gathered for this long so a burst of coins is one write. */
 const SAVE_DELAY_MS = 1000;
-/** Auto-play's idle feed falls in a pellet at a time, each worth this many portions (about every 40 s). */
+/** Idle feed falls in a pellet at a time, each worth this many portions (about every 40 s). */
 const IDLE_PELLET_PORTIONS = 1;
 /** A longer frame means the page was asleep; that time is paid as time away, not here. */
 const MAX_FRAME_MS = 1000;
@@ -71,7 +71,11 @@ export class GameScene extends Phaser.Scene {
     private pelletsShown = false;
     /** Coins from time away, held back until the player presses 收下. */
     private awayCoins = 0;
-    private autoPlay = false;
+    /**
+     * Past the title screen and the time away paid: from here the idle rate runs while the game is
+     * open, spinning or not, just as it does while closed (docs/core-design.md「飼料與金幣」).
+     */
+    private playing = false;
     /** An imported save has been written and the page is reloading: nothing may overwrite it. */
     private replaced = false;
 
@@ -166,6 +170,7 @@ export class GameScene extends Phaser.Scene {
                     this.hud.setVisible(true);
                     showGameControls();
                     this.comeBack();
+                    this.playing = true;
                 });
                 this.title = null;
                 return;
@@ -196,10 +201,7 @@ export class GameScene extends Phaser.Scene {
                 this.board.autoPlaySpeed = speed;
                 this.saveSoon();
             },
-            onAutoPlay: (on) => {
-                this.autoPlay = on;
-                this.board.setAutoPlay(on);
-            },
+            onAutoPlay: (on) => this.board.setAutoPlay(on),
             onSound: (channel, on, volume, settled) => {
                 const s = this.progress.settings;
                 if (channel === 'music') {
@@ -327,12 +329,8 @@ export class GameScene extends Phaser.Scene {
 
     // ---- saving --------------------------------------------------------
 
-    /** The feed lying in the tank on screen, plus idle feed not yet dropped, goes into the save. */
     private syncPellets() {
-        if (!this.pelletsShown) return;
-        const waiting = this.keeper.takeIdle();
-        this.keeper.tank.pellets = [...this.aquarium.pelletPortions(), ...(waiting > 0 ? [waiting] : [])];
-        if (waiting > 0) this.aquarium.restorePellets([waiting]);
+        if (this.pelletsShown) this.keeper.syncPellets(this.aquarium.pelletPortions());
     }
 
     private serialize() {
@@ -390,7 +388,7 @@ export class GameScene extends Phaser.Scene {
     update(time: number, delta: number) {
         this.aquarium.update(delta);
         this.title?.update(time);
-        if (this.autoPlay && delta < MAX_FRAME_MS) {
+        if (this.playing && delta < MAX_FRAME_MS) {
             this.keeper.accrueIdle(delta);
             if (this.keeper.idleWaiting >= IDLE_PELLET_PORTIONS && this.aquarium.dropFeed(this.keeper.idleWaiting)) {
                 this.keeper.takeIdle();
