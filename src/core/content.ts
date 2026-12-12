@@ -6,11 +6,65 @@ export type Motion = 'swim' | 'big' | 'hover' | 'jelly' | 'seahorse' | 'walk' | 
 /** Which depth band of the tank a creature keeps to. */
 export type Band = 'top' | 'middle' | 'lower' | 'floor' | 'anywhere';
 
+/**
+ * One piece of a creature drawn in parts: its picture's top-left and the joint it turns on,
+ * in pixels of the rig's square canvas (the framing of the whole-creature picture).
+ */
+export interface RigPart {
+    /** public/images/水族/<file> */
+    file: string;
+    x: number;
+    y: number;
+    jointX: number;
+    jointY: number;
+}
+
+/**
+ * A crab-like creature in parts, so its legs step and its claws lift (docs/core-design.md「魚的動作」).
+ * Pairs are [left, right] as seen in the picture.
+ */
+export interface Rig {
+    canvas: number;
+    body: RigPart;
+    legs: readonly [RigPart, RigPart];
+    claws: readonly [RigPart, RigPart];
+}
+
+const CRAB_RIG: Rig = {
+    canvas: 512,
+    body: { file: '螃蟹/body.webp', x: 94, y: 70, jointX: 265, jointY: 241 },
+    legs: [
+        { file: '螃蟹/leg-left.webp', x: 60, y: 293, jointX: 103, jointY: 325 },
+        { file: '螃蟹/leg-right.webp', x: 386, y: 295, jointX: 410, jointY: 325 },
+    ],
+    claws: [
+        { file: '螃蟹/claw-left.webp', x: 86, y: 318, jointX: 125, jointY: 345 },
+        { file: '螃蟹/claw-right.webp', x: 283, y: 318, jointX: 400, jointY: 345 },
+    ],
+};
+
+const HERMIT_CRAB_RIG: Rig = {
+    canvas: 512,
+    body: { file: '寄居蟹/body.webp', x: 47, y: 67, jointX: 263, jointY: 250 },
+    legs: [
+        { file: '寄居蟹/leg-left.webp', x: 41, y: 248, jointX: 115, jointY: 260 },
+        { file: '寄居蟹/leg-right.webp', x: 283, y: 256, jointX: 300, jointY: 265 },
+    ],
+    claws: [
+        { file: '寄居蟹/claw-left.webp', x: 41, y: 248, jointX: 85, jointY: 275 },
+        { file: '寄居蟹/claw-right.webp', x: 194, y: 256, jointX: 320, jointY: 275 },
+    ],
+};
+
+export const rigParts = (rig: Rig): RigPart[] => [...rig.legs, rig.body, ...rig.claws];
+
 export interface Species {
     id: string;
     name: string;
-    /** public/images/水族/<file> */
+    /** public/images/水族/<file>: the whole creature, as the shop shows it. */
     file: string;
+    /** Drawn in moving parts in the tank instead of `file`. */
+    rig?: Rig;
     band: Band;
     motion: Motion;
     /** Relative swim speed. */
@@ -26,12 +80,12 @@ export interface Species {
 
 export const SPECIES: readonly Species[] = [
     { id: 'clownfish', name: '小丑魚', file: '小丑魚.webp', band: 'middle', motion: 'swim', speed: 1.5, size: 0.9, priceSlot: 0 },
-    { id: 'hermit_crab', name: '寄居蟹', file: '寄居蟹.webp', band: 'floor', motion: 'walk', speed: 0.5, size: 0.8, priceSlot: 1 },
+    { id: 'hermit_crab', name: '寄居蟹', file: '寄居蟹.webp', rig: HERMIT_CRAB_RIG, band: 'floor', motion: 'walk', speed: 0.5, size: 0.8, priceSlot: 1 },
     { id: 'starfish', name: '海星', file: '海星.webp', band: 'floor', motion: 'crawl', speed: 0.3, size: 0.9, priceSlot: 2 },
     { id: 'sardine', name: '沙丁魚', file: '沙丁魚.webp', band: 'anywhere', motion: 'swim', speed: 2, size: 0.85, priceSlot: 4 },
     { id: 'butterflyfish', name: '蝴蝶魚', file: '蝴蝶魚.webp', band: 'top', motion: 'swim', speed: 1.4, size: 1, priceSlot: 6 },
     { id: 'angelfish', name: '神仙魚', file: '神仙魚.webp', band: 'middle', motion: 'swim', speed: 1.8, size: 0.95, priceSlot: 8 },
-    { id: 'crab', name: '螃蟹', file: '螃蟹.webp', band: 'floor', motion: 'walk', speed: 0.6, size: 0.9, priceSlot: 10 },
+    { id: 'crab', name: '螃蟹', file: '螃蟹.webp', rig: CRAB_RIG, band: 'floor', motion: 'walk', speed: 0.6, size: 0.9, priceSlot: 10 },
     { id: 'betta', name: '鬥魚', file: '神仙魚2.webp', band: 'middle', motion: 'swim', speed: 1.6, size: 0.95, priceSlot: 11 },
     { id: 'seahorse', name: '海馬', file: '海馬.webp', band: 'middle', motion: 'seahorse', speed: 0.7, size: 0.85, priceSlot: 12 },
     { id: 'pufferfish', name: '河豚', file: '河豚.webp', band: 'middle', motion: 'hover', speed: 1, size: 1, priceSlot: 14 },
@@ -69,6 +123,55 @@ export function speciesPrice(species: Species): number {
     return roundPrice(FISH_PRICE_FIRST * FISH_PRICE_GROWTH ** species.priceSlot);
 }
 
-/** What a new game starts with (docs/core-design.md「開局贈送」); decorations join when their art is in. */
+/**
+ * A tank theme's pictures, one per layer, back to front (docs/core-design.md「缸」): files in
+ * public/images/缸/. Fish, feed and decorations go between the sand and the frame.
+ */
+export interface TankLook {
+    back: string;
+    sand: string;
+    frame: string;
+}
+
+export const TANK_LOOKS = {
+    reef: { back: 'reef-back.webp', sand: 'reef-sand.webp', frame: 'reef-frame.webp' },
+} as const satisfies Record<string, TankLook>;
+
+export type TankTheme = keyof typeof TANK_LOOKS;
+export const TANK_THEMES = Object.keys(TANK_LOOKS) as TankTheme[];
+
+/** What a new game starts with (docs/core-design.md「開局贈送」). */
 export const STARTING_FISH: readonly string[] = ['clownfish', 'hermit_crab', 'starfish'];
+export const STARTING_DECOR: readonly string[] = ['seaweed', 'rock'];
 export const STARTING_COINS = 60;
+
+/** Something to set on the sand: bought like fish, does nothing but look nice (docs/core-design.md「魚與裝飾」). */
+export interface Decoration {
+    id: string;
+    name: string;
+    /** public/images/裝飾/<file> */
+    file: string;
+    /** Width as a share of a tenth of the tank width, like a fish's size. */
+    size: number;
+    /** Place in the decoration price ladder: the order they become worth saving up for. */
+    priceSlot: number;
+}
+
+export const DECORATIONS: readonly Decoration[] = [
+    { id: 'seaweed', name: '水草', file: 'seaweed.webp', size: 1.1, priceSlot: 0 },
+    { id: 'rock', name: '石頭', file: 'rock.webp', size: 1.3, priceSlot: 1 },
+];
+
+const DECORATION_BY_ID = new Map(DECORATIONS.map((d) => [d.id, d]));
+
+export function decorationById(id: string): Decoration | undefined {
+    return DECORATION_BY_ID.get(id);
+}
+
+/** Decoration prices: first × growth^slot (docs/core-design.md「起始數值」). */
+const DECOR_PRICE_FIRST = 60;
+const DECOR_PRICE_GROWTH = 1.45;
+
+export function decorationPrice(decoration: Decoration): number {
+    return roundPrice(DECOR_PRICE_FIRST * DECOR_PRICE_GROWTH ** decoration.priceSlot);
+}

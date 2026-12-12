@@ -1,17 +1,20 @@
 import Phaser from 'phaser';
 import {
-    AQUARIUM_BG_KEY,
+    tankLayerKey,
+    tankLayerUrl,
     COIN_KEY,
     COMBO_SOUND_COUNT,
     FOOD_KEY,
     SWAP_SOUND_KEY,
     comboSoundKey,
+    decorImageUrl,
+    decorTextureKey,
     fishTextureKey,
 } from './config';
 import { COLOR_COUNT, COLS, ROWS } from './core/board';
-import { SPECIES } from './core/content';
+import { DECORATIONS, SPECIES, TANK_LOOKS, rigParts } from './core/content';
 import { feedFromClear, fishCapacity, xpToNextLevel } from './core/economy';
-import { type AwayReport, Keeper } from './core/keeper';
+import { type AwayReport, Keeper, type Purchase } from './core/keeper';
 import { type Progress, VOLUME_MAX, parseProgress, serializeProgress } from './core/progress';
 import { Music } from './audio/Music';
 import { registerServiceWorker } from './pwa';
@@ -37,6 +40,8 @@ const IDLE_PELLET_PORTIONS = 1;
 /** A longer frame means the page was asleep; that time is paid as time away, not here. */
 const MAX_FRAME_MS = 1000;
 const HUD_ART_SIZE = 128;
+/** Purchases enter the tank one after another, this far apart, once the shop is closed. */
+const ARRIVE_GAP_MS = 350;
 
 /** Combo sounds climb 1→8, then walk back down 7→2, and repeat. */
 function comboSound(combo: number) {
@@ -48,6 +53,8 @@ function comboSound(combo: number) {
 export class GameScene extends Phaser.Scene {
     private keeper: Keeper;
     private aquarium!: Aquarium;
+    /** Bought while the shop covers the tank; they enter when it closes so the player sees them arrive. */
+    private arriving: Purchase[] = [];
     private board!: BoardView;
     private hud!: Hud;
     private levelUp!: LevelUp;
@@ -84,7 +91,7 @@ export class GameScene extends Phaser.Scene {
         this.load.svg(COIN_KEY, COIN_ART, { width: HUD_ART_SIZE, height: HUD_ART_SIZE });
         this.load.svg(FISH_GLYPH_KEY, FISH_GLYPH_ART);
         for (const key of Object.keys(LEVEL_ART) as LevelArtKey[]) this.load.svg(key, levelArtUrl(key));
-        this.load.image(AQUARIUM_BG_KEY, 'images/水族/箱.webp');
+        for (const file of Object.values(TANK_LOOKS[this.keeper.tank.theme])) this.load.image(tankLayerKey(file), tankLayerUrl(file));
         this.load.on(Phaser.Loader.Events.PROGRESS, showLoadingProgress);
     }
 
@@ -94,7 +101,11 @@ export class GameScene extends Phaser.Scene {
             if (key === FOOD_KEY) this.showSavedPellets();
             else this.aquarium.textureReady();
         });
-        for (const s of SPECIES) this.load.image(fishTextureKey(s.file), `images/水族/${s.file}`);
+        for (const s of SPECIES) {
+            const files = s.rig ? rigParts(s.rig).map((p) => p.file) : [s.file];
+            for (const file of files) this.load.image(fishTextureKey(file), `images/水族/${file}`);
+        }
+        for (const d of DECORATIONS) this.load.image(decorTextureKey(d.id), decorImageUrl(d.file));
         this.load.image(FOOD_KEY, 'images/飼料/1.webp');
         this.load.audio(SWAP_SOUND_KEY, 'sounds/change.mp3');
         for (let i = 1; i <= COMBO_SOUND_COUNT; i++) this.load.audio(comboSoundKey(i), `sounds/combo${i}.mp3`);
@@ -118,8 +129,11 @@ export class GameScene extends Phaser.Scene {
 
     create() {
         hideLoading();
-        this.aquarium = new Aquarium(this, { onEat: (portions, x, y) => this.fishAte(portions, x, y) });
+        this.aquarium = new Aquarium(this, TANK_LOOKS[this.keeper.tank.theme], {
+            onEat: (portions, x, y) => this.fishAte(portions, x, y),
+        });
         this.aquarium.setFish(this.keeper.tank.fish);
+        this.aquarium.setDecor(this.keeper.tank.decor);
         this.board = new BoardView(this, {
             onGroupCleared: (combo, orbs, auto) => {
                 this.hud.show(combo);
@@ -197,19 +211,29 @@ export class GameScene extends Phaser.Scene {
                 // Let the player hear the new effects level.
                 if (channel === 'sfx' && on) this.playSound(comboSound(1));
             },
-            onBuy: (id) => {
-                const purchase = this.keeper.buy(id);
+            onBuy: (kind, id) => {
+                const purchase = this.keeper.buy(kind, id);
                 if (!purchase) return null;
-                if (purchase.placedIn !== null) this.aquarium.addFish(id);
+                this.arriving.push(purchase);
                 this.showCoinsAndTank();
                 this.saveSoon();
                 return purchase;
             },
             onUndo: (purchase) => {
                 this.keeper.undo(purchase);
-                if (purchase.placedIn !== null) this.aquarium.removeFish(purchase.speciesId);
+                // Undo lives in the shop, so what it takes back has not entered the tank yet.
+                this.arriving = this.arriving.filter((p) => p !== purchase);
                 this.showCoinsAndTank();
                 this.saveSoon();
+            },
+            onShopClosed: () => {
+                this.arriving.forEach((p, i) =>
+                    this.time.delayedCall(i * ARRIVE_GAP_MS, () => {
+                        if (p.kind === 'decor') this.aquarium.addDecor(p.placed);
+                        else if (p.placedIn !== null) this.aquarium.addFish(p.id);
+                    }),
+                );
+                this.arriving = [];
             },
             onExport: () => this.serialize(),
             onImport: async (text) => {

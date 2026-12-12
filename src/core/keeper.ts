@@ -1,9 +1,9 @@
 // Applies the money and growth rules to a player's progress. No drawing and no storage:
 // the scene calls in when something happens on screen and saves `progress` afterwards.
 
-import { speciesPrice, speciesById } from './content';
+import { decorationById, decorationPrice, speciesPrice, speciesById } from './content';
 import { ECONOMY, addXp, canAfford, coinsPerPortion, fishCapacity, idlePortions, shareIdleFeed } from './economy';
-import { type Progress, type TankState, inDrawer } from './progress';
+import { type PlacedDecor, type Progress, type TankState, inDrawer } from './progress';
 
 const MS_PER_MINUTE = 60_000;
 /** Shorter absences than this end without a "while you were away" report. */
@@ -22,11 +22,39 @@ export interface AwayReport {
     coins: number;
 }
 
-export interface Purchase {
-    speciesId: string;
-    price: number;
-    /** Tank the new fish swam into, or null when it went to the drawer (tank full). */
-    placedIn: number | null;
+export type ShopKind = 'fish' | 'decor';
+
+export type Purchase =
+    | {
+          kind: 'fish';
+          id: string;
+          price: number;
+          /** Tank the new fish swam into, or null when it went to the drawer (tank full). */
+          placedIn: number | null;
+      }
+    | {
+          kind: 'decor';
+          id: string;
+          price: number;
+          placedIn: number;
+          /** The very decoration set down, so undo takes that one away. */
+          placed: PlacedDecor;
+      };
+
+/**
+ * Where on the sand a decoration may stand, as shares of the tank width. The right end stays
+ * clear: the shop and auto-play buttons sit over it.
+ */
+export const SAND_LEFT = 0.08;
+export const SAND_RIGHT = 0.8;
+
+/** The spot on the sand farthest from every decoration already there: either end, or midway between two. */
+export function freeSandSpot(taken: readonly number[]): number {
+    if (taken.length === 0) return (SAND_LEFT + SAND_RIGHT) / 2;
+    const xs = [...taken].sort((a, b) => a - b);
+    const candidates = [SAND_LEFT, SAND_RIGHT, ...xs.slice(1).map((x, i) => (x + xs[i]) / 2)];
+    const room = (x: number) => Math.min(...xs.map((t) => Math.abs(t - x)));
+    return candidates.reduce((best, x) => (room(x) > room(best) ? x : best));
 }
 
 export class Keeper {
@@ -126,26 +154,52 @@ export class Keeper {
         this.progress.lastSeen = now;
     }
 
-    /** Buys one fish; it swims into the tank on screen, or waits in the drawer when the tank is full. */
-    buy(speciesId: string): Purchase | null {
-        const species = speciesById(speciesId);
-        if (!species) throw new Error(`unknown species ${speciesId}`);
+    /**
+     * Buys one fish or decoration, into the tank on screen: a fish swims in (or waits in the
+     * drawer when the tank is full), a decoration stands on the emptiest stretch of sand.
+     */
+    buy(kind: ShopKind, id: string): Purchase | null {
+        return kind === 'fish' ? this.buyFish(id) : this.buyDecor(id);
+    }
+
+    private buyFish(id: string): Purchase | null {
+        const species = speciesById(id);
+        if (!species) throw new Error(`unknown species ${id}`);
         const price = speciesPrice(species);
         if (!canAfford(this.progress.coins, price)) return null;
         this.progress.coins -= price;
-        this.progress.owned[speciesId] = (this.progress.owned[speciesId] ?? 0) + 1;
+        this.progress.owned[id] = (this.progress.owned[id] ?? 0) + 1;
         const tank = this.tank;
         const fits = tank.fish.length < fishCapacity(tank.level);
-        if (fits) tank.fish.push(speciesId);
-        return { speciesId, price, placedIn: fits ? this.progress.currentTank : null };
+        if (fits) tank.fish.push(id);
+        return { kind: 'fish', id, price, placedIn: fits ? this.progress.currentTank : null };
     }
 
-    /** Takes a purchase back: the coins return and the fish leaves. */
+    private buyDecor(id: string): Purchase | null {
+        const decoration = decorationById(id);
+        if (!decoration) throw new Error(`unknown decoration ${id}`);
+        const price = decorationPrice(decoration);
+        if (!canAfford(this.progress.coins, price)) return null;
+        this.progress.coins -= price;
+        this.progress.ownedDecor[id] = (this.progress.ownedDecor[id] ?? 0) + 1;
+        const placed = { id, x: freeSandSpot(this.tank.decor.map((d) => d.x)) };
+        this.tank.decor.push(placed);
+        return { kind: 'decor', id, price, placedIn: this.progress.currentTank, placed };
+    }
+
+    /** Takes a purchase back: the coins return and the fish or decoration leaves. */
     undo(purchase: Purchase) {
         this.progress.coins += purchase.price;
-        this.progress.owned[purchase.speciesId]--;
+        if (purchase.kind === 'decor') {
+            this.progress.ownedDecor[purchase.id]--;
+            const decor = this.progress.tanks[purchase.placedIn].decor;
+            const at = decor.indexOf(purchase.placed);
+            if (at >= 0) decor.splice(at, 1);
+            return;
+        }
+        this.progress.owned[purchase.id]--;
         const placed = purchase.placedIn === null ? null : this.progress.tanks[purchase.placedIn];
-        const at = placed ? placed.fish.lastIndexOf(purchase.speciesId) : -1;
+        const at = placed ? placed.fish.lastIndexOf(purchase.id) : -1;
         if (placed && at >= 0) placed.fish.splice(at, 1);
     }
 }

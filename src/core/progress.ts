@@ -2,7 +2,7 @@
 // where it is stored lives in src/saveStore.ts.
 
 import { ECONOMY, fishCapacity } from './economy';
-import { STARTING_COINS, STARTING_FISH, speciesById } from './content';
+import { STARTING_COINS, STARTING_DECOR, STARTING_FISH, TANK_THEMES, type TankTheme, decorationById, speciesById } from './content';
 
 export const PROGRESS_VERSION = 1;
 
@@ -10,9 +10,6 @@ export const AUTO_PLAY_SPEED_MIN = 1;
 export const AUTO_PLAY_SPEED_MAX = 30;
 /** Volumes are whole percents. */
 export const VOLUME_MAX = 100;
-
-export type TankTheme = 'reef' | 'freshwater';
-const TANK_THEMES: readonly TankTheme[] = ['reef', 'freshwater'];
 
 export interface TankState {
     theme: TankTheme;
@@ -22,6 +19,14 @@ export interface TankState {
     fish: string[];
     /** Feed still floating or lying in the tank, as portions per pellet; eaten next time it is on screen. */
     pellets: number[];
+    /** Decorations standing on the sand, back to front. */
+    decor: PlacedDecor[];
+}
+
+export interface PlacedDecor {
+    id: string;
+    /** Centre on the sand, as a share of the tank width. */
+    x: number;
 }
 
 export interface Settings {
@@ -40,6 +45,8 @@ export interface Progress {
     currentTank: number;
     /** Copies owned per species id, in tanks or in the drawer. */
     owned: Record<string, number>;
+    /** Copies owned per decoration id, in tanks or in the drawer. */
+    ownedDecor: Record<string, number>;
     /** When the game was last running, for offline feed (ms since epoch). */
     lastSeen: number;
     settings: Settings;
@@ -53,13 +60,24 @@ export const DEFAULT_SETTINGS: Settings = {
     sfxVolume: 80,
 };
 
+/** The gift decorations, spread over the sand. */
+const STARTING_DECOR_X: readonly number[] = [0.22, 0.62];
+
+const startingDecor = (): PlacedDecor[] => STARTING_DECOR.map((id, i) => ({ id, x: STARTING_DECOR_X[i] }));
+const countIds = (ids: readonly string[]) => {
+    const counts: Record<string, number> = {};
+    for (const id of ids) counts[id] = (counts[id] ?? 0) + 1;
+    return counts;
+};
+
 export function newGame(now: number): Progress {
     return {
         version: PROGRESS_VERSION,
         coins: STARTING_COINS,
-        tanks: [{ theme: 'reef', level: 1, xp: 0, fish: [...STARTING_FISH], pellets: [] }],
+        tanks: [{ theme: 'reef', level: 1, xp: 0, fish: [...STARTING_FISH], pellets: [], decor: startingDecor() }],
         currentTank: 0,
-        owned: Object.fromEntries(STARTING_FISH.map((id) => [id, 1])),
+        owned: countIds(STARTING_FISH),
+        ownedDecor: countIds(STARTING_DECOR),
         lastSeen: now,
         settings: { ...DEFAULT_SETTINGS },
     };
@@ -83,13 +101,29 @@ function sanitizeTank(raw: unknown): TankState | null {
     const pellets = (Array.isArray(raw.pellets) ? raw.pellets : []).filter(
         (p): p is number => typeof p === 'number' && Number.isFinite(p) && p > 0,
     );
+    const decor = (Array.isArray(raw.decor) ? raw.decor : [])
+        .filter((d): d is Record<string, unknown> => isRecord(d) && typeof d.id === 'string' && decorationById(d.id) !== undefined)
+        .map((d) => ({ id: d.id as string, x: num(d.x, 0, 1, 0.5) }));
     return {
         theme: TANK_THEMES.includes(raw.theme as TankTheme) ? (raw.theme as TankTheme) : 'reef',
         level,
         xp: num(raw.xp, 0, Number.MAX_SAFE_INTEGER, 0),
         fish,
         pellets,
+        decor,
     };
+}
+
+/** Owned counts from storage, never fewer than are standing in the tanks. */
+function sanitizeOwned(raw: unknown, known: (id: string) => boolean, placed: readonly string[]): Record<string, number> {
+    const owned: Record<string, number> = {};
+    if (isRecord(raw)) {
+        for (const [id, count] of Object.entries(raw)) {
+            if (known(id)) owned[id] = int(count, 0, Number.MAX_SAFE_INTEGER, 0);
+        }
+    }
+    for (const [id, count] of Object.entries(countIds(placed))) owned[id] = Math.max(owned[id] ?? 0, count);
+    return owned;
 }
 
 function sanitizeSettings(raw: unknown): Settings {
@@ -115,24 +149,16 @@ export function sanitizeProgress(raw: unknown, now: number): Progress | null {
         .filter((t): t is TankState => t !== null)
         .slice(0, ECONOMY.tankMax);
     if (tanks.length === 0) return null;
-
-    const owned: Record<string, number> = {};
-    if (isRecord(raw.owned)) {
-        for (const [id, count] of Object.entries(raw.owned)) {
-            if (speciesById(id)) owned[id] = int(count, 0, Number.MAX_SAFE_INTEGER, 0);
-        }
-    }
-    // A fish in a tank is always owned, whatever the count says.
-    const inTanks: Record<string, number> = {};
-    for (const id of tanks.flatMap((t) => t.fish)) inTanks[id] = (inTanks[id] ?? 0) + 1;
-    for (const [id, count] of Object.entries(inTanks)) owned[id] = Math.max(owned[id] ?? 0, count);
+    // Saves from before decorations existed get the gift ones, as a new game would.
+    if (!('ownedDecor' in raw)) tanks[0].decor = startingDecor();
 
     return {
         version: PROGRESS_VERSION,
         coins: num(raw.coins, 0, Number.MAX_SAFE_INTEGER, 0),
         tanks,
         currentTank: int(raw.currentTank, 0, tanks.length - 1, 0),
-        owned,
+        owned: sanitizeOwned(raw.owned, (id) => speciesById(id) !== undefined, tanks.flatMap((t) => t.fish)),
+        ownedDecor: sanitizeOwned(raw.ownedDecor, (id) => decorationById(id) !== undefined, tanks.flatMap((t) => t.decor.map((d) => d.id))),
         lastSeen: num(raw.lastSeen, 0, Number.MAX_SAFE_INTEGER, now),
         settings: sanitizeSettings(raw.settings),
     };
@@ -148,8 +174,13 @@ export function parseProgress(text: string, now: number): Progress | null {
 
 export const serializeProgress = (p: Progress): string => JSON.stringify(p);
 
+/** Copies of a species standing in any tank. */
+export const fishInTanks = (p: Progress, id: string) => p.tanks.reduce((n, t) => n + t.fish.filter((f) => f === id).length, 0);
+
+/** Copies of a decoration standing in any tank. */
+export const decorInTanks = (p: Progress, id: string) => p.tanks.reduce((n, t) => n + t.decor.filter((d) => d.id === id).length, 0);
+
 /** Copies of a species not placed in any tank: what the drawer shows. */
 export function inDrawer(p: Progress, id: string): number {
-    const placed = p.tanks.reduce((n, t) => n + t.fish.filter((f) => f === id).length, 0);
-    return (p.owned[id] ?? 0) - placed;
+    return (p.owned[id] ?? 0) - fishInTanks(p, id);
 }

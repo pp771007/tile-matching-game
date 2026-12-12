@@ -3,11 +3,15 @@ export const UI_FONT = 'GameRound';
 export const COMBO_SOUND_COUNT = 8;
 export const comboSoundKey = (n: number) => `combo${n}`;
 export const SWAP_SOUND_KEY = 'change';
-export const AQUARIUM_BG_KEY = 'aquarium-bg';
+export const tankLayerKey = (file: string) => `tank-${file}`;
+export const tankLayerUrl = (file: string) => `images/缸/${file}`;
 export const FOOD_KEY = 'food';
 export const COIN_KEY = 'coin';
 
 export const fishTextureKey = (file: string) => `fish-${file}`;
+export const decorTextureKey = (id: string) => `decor-${id}`;
+/** Served from public/, read by both the canvas and the shop. */
+export const decorImageUrl = (file: string) => `images/裝飾/${file}`;
 
 /** Animation timings, in milliseconds. */
 export const TIMING = {

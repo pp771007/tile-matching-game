@@ -322,7 +322,45 @@ body.title .play-only {
     font-size: 18px;
 }
 
-/* The shop: one card per fish, picture on the left, price button on the right. */
+/* The shop's pages: each tab shows what it sells (docs/visual-style.md: the fish glyph, a decoration). */
+.shop-tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.shop-tabs button {
+    flex: 1 1 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 4px 8px;
+    border: 3px solid #0b5f8a;
+    border-radius: 16px;
+    background: #ffffff;
+    color: #0b4f75;
+    font: inherit;
+    font-size: 18px;
+    cursor: pointer;
+}
+
+.shop-tabs button[aria-selected='true'] {
+    background: linear-gradient(180deg, #4fd0f5 0%, #1684aa 100%);
+    color: #ffffff;
+    -webkit-text-stroke: 4px #0b4f75;
+    paint-order: stroke fill;
+}
+
+.shop-tabs img {
+    flex: none;
+    width: 30px;
+    height: 30px;
+    object-fit: contain;
+}
+
+/* The shop: one card per fish or decoration, picture on the left, price button on the right. */
 #shopList {
     display: flex;
     flex-direction: column;

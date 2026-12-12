@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fishCapacity } from './economy';
-import { STARTING_COINS, STARTING_FISH } from './content';
+import { STARTING_COINS, STARTING_DECOR, STARTING_FISH } from './content';
 import { DEFAULT_SETTINGS, inDrawer, newGame, parseProgress, sanitizeProgress, serializeProgress } from './progress';
 
 const NOW = 1_700_000_000_000;
@@ -11,6 +11,7 @@ describe('newGame', () => {
         expect(p.coins).toBe(STARTING_COINS);
         expect(p.tanks).toHaveLength(1);
         expect(p.tanks[0].fish).toEqual(STARTING_FISH);
+        expect(p.tanks[0].decor.map((d) => d.id)).toEqual(STARTING_DECOR);
         expect(p.lastSeen).toBe(NOW);
     });
 });
@@ -45,6 +46,12 @@ describe('reading progress back', () => {
         const fish = Array.from({ length: 50 }, () => 'clownfish');
         const p = sanitizeProgress({ version: 1, tanks: [{ level: 2, fish }] }, NOW)!;
         expect(p.tanks[0].fish).toHaveLength(fishCapacity(2));
+    });
+
+    it('gives saves from before decorations the gift ones', () => {
+        const p = sanitizeProgress({ version: 1, tanks: [{ level: 1, fish: ['clownfish'] }], owned: { clownfish: 1 } }, NOW)!;
+        expect(p.tanks[0].decor.map((d) => d.id)).toEqual(STARTING_DECOR);
+        expect(STARTING_DECOR.every((id) => p.ownedDecor[id] === 1)).toBe(true);
     });
 
     it('counts every fish in a tank as owned', () => {

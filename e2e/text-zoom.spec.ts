@@ -103,6 +103,11 @@ test('settings stay reachable with enlarged system text', async ({ page }, testI
     await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1));    await page.screenshot({ path: testInfo.outputPath('shop.png') });
     await expectReachable(page, '#shopPage', '#shopPage h2', '.shop-item:last-child button');
     expectInside(await box(page, '#undoButton'), await box(page, '#shopPage'));
+
+    await page.locator('[data-shop-kind="decor"]').click();
+    await expect(page.locator('[data-shop-kind="decor"]')).toHaveAttribute('aria-selected', 'true');
+    await page.screenshot({ path: testInfo.outputPath('shop-decor.png') });
+    await expectReachable(page, '#shopPage', '.shop-tabs', '.shop-item:last-child button');
 });
 
 test('the welcome-back window fits with enlarged system text', async ({ page }, testInfo) => {

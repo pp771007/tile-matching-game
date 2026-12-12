@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { speciesById, speciesPrice } from './content';
+import { decorationById, decorationPrice, speciesById, speciesPrice } from './content';
 import { ECONOMY, fishCapacity, xpToNextLevel } from './economy';
-import { AWAY_REPORT_MIN_MS, Keeper } from './keeper';
+import { AWAY_REPORT_MIN_MS, Keeper, SAND_LEFT, SAND_RIGHT, freeSandSpot } from './keeper';
 import { newGame } from './progress';
 
 const NOW = 1_700_000_000_000;
@@ -40,7 +40,7 @@ describe('idle feed while open', () => {
 
     it('keeps the other tanks’ share as feed to eat later', () => {
         const k = keeper();
-        k.progress.tanks.push({ theme: 'reef', level: 1, xp: 0, fish: ['shark'], pellets: [] });
+        k.progress.tanks.push({ theme: 'reef', level: 1, xp: 0, fish: ['shark'], pellets: [], decor: [] });
         k.accrueIdle(MINUTE);
         expect(k.takeIdle()).toBeCloseTo(ECONOMY.idlePerMinute / 2);
         expect(k.progress.tanks[1].pellets).toEqual([ECONOMY.idlePerMinute / 2]);
@@ -73,14 +73,14 @@ describe('buying', () => {
 
     it('refuses what the player cannot afford', () => {
         const k = keeper();
-        expect(k.buy('shark')).toBeNull();
+        expect(k.buy('fish', 'shark')).toBeNull();
         expect(k.progress.coins).toBe(60);
     });
 
     it('puts the fish in the tank, and undo takes it all back', () => {
         const k = keeper();
         k.progress.coins = sharkPrice;
-        const purchase = k.buy('shark')!;
+        const purchase = k.buy('fish', 'shark')!;
         expect(purchase.placedIn).toBe(0);
         expect(k.tank.fish).toContain('shark');
         k.undo(purchase);
@@ -93,7 +93,27 @@ describe('buying', () => {
         const k = keeper();
         k.tank.fish = Array.from({ length: fishCapacity(1) }, () => 'clownfish');
         k.progress.coins = sharkPrice;
-        expect(k.buy('shark')!.placedIn).toBeNull();
+        expect(k.buy('fish', 'shark')!.placedIn).toBeNull();
         expect(k.progress.owned.shark).toBe(1);
+    });
+
+    it('sets a decoration on the emptiest sand, and undo takes it back', () => {
+        const k = keeper();
+        const rock = decorationById('rock')!;
+        k.progress.coins = decorationPrice(rock);
+        k.tank.decor = [{ id: 'seaweed', x: SAND_LEFT }];
+        const purchase = k.buy('decor', 'rock')!;
+        expect(k.tank.decor.at(-1)).toEqual({ id: 'rock', x: SAND_RIGHT });
+        expect(k.progress.coins).toBe(0);
+        k.undo(purchase);
+        expect(k.tank.decor).toEqual([{ id: 'seaweed', x: SAND_LEFT }]);
+        expect(k.progress.coins).toBe(decorationPrice(rock));
+    });
+});
+
+describe('freeSandSpot', () => {
+    it('spreads decorations out instead of piling them up', () => {
+        expect(freeSandSpot([])).toBeCloseTo((SAND_LEFT + SAND_RIGHT) / 2);
+        expect(freeSandSpot([0.12, 0.3, 0.7])).toBeCloseTo(0.5);
     });
 });

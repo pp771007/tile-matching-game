@@ -1,11 +1,12 @@
 // The HTML controls drawn over the canvas: buttons and the windows they open.
 
-import { SPECIES, type Species, speciesPrice } from './core/content';
+import { decorImageUrl } from './config';
+import { DECORATIONS, SPECIES, decorationById, decorationPrice, speciesById, speciesPrice } from './core/content';
 import { canAfford } from './core/economy';
 import { formatCoins, formatDuration } from './core/format';
-import type { AwayReport, Purchase } from './core/keeper';
-import type { Progress, Settings } from './core/progress';
-import { COIN_ART } from './view/hudArt';
+import type { AwayReport, Purchase, ShopKind } from './core/keeper';
+import { type Progress, type Settings, decorInTanks, fishInTanks } from './core/progress';
+import { COIN_ART, FISH_GLYPH_ART } from './view/hudArt';
 
 export type SoundChannel = 'music' | 'sfx';
 
@@ -24,8 +25,10 @@ export interface UiHandlers {
     onAutoPlay(on: boolean): void;
     /** `settled`: the switch was flipped or the slider let go (save it); otherwise the slider is being dragged. */
     onSound(channel: SoundChannel, on: boolean, volume: number, settled: boolean): void;
-    onBuy(speciesId: string): Purchase | null;
+    onBuy(kind: ShopKind, id: string): Purchase | null;
     onUndo(purchase: Purchase): void;
+    /** The shop was closed: the tank is in view again. */
+    onShopClosed(): void;
     /** The save as text, to download. */
     onExport(): string;
     /** Replaces the save; false when the file isn't a save of this game. */
@@ -71,7 +74,47 @@ export function placeRail(right: number, bottom: number) {
 }
 
 const coinIcon = () => Object.assign(document.createElement('img'), { src: COIN_ART, alt: '', className: 'coin-icon' });
-const fishImage = (s: Species) => `images/水族/${s.file}`;
+
+/** One row of the shop, whatever is sold in it. */
+interface Ware {
+    id: string;
+    name: string;
+    image: string;
+    price: number;
+    owned: number;
+    placed: number;
+}
+
+/** What each shop page sells, cheapest first: the next thing to save up for is near the top. */
+const WARES: Record<ShopKind, (p: Progress) => Ware[]> = {
+    fish: (p) =>
+        SPECIES.map((s) => ({
+            id: s.id,
+            name: s.name,
+            image: `images/水族/${s.file}`,
+            price: speciesPrice(s),
+            owned: p.owned[s.id] ?? 0,
+            placed: fishInTanks(p, s.id),
+        })).sort((a, b) => a.price - b.price),
+    decor: (p) =>
+        DECORATIONS.map((d) => ({
+            id: d.id,
+            name: d.name,
+            image: decorImageUrl(d.file),
+            price: decorationPrice(d),
+            owned: p.ownedDecor[d.id] ?? 0,
+            placed: decorInTanks(p, d.id),
+        })).sort((a, b) => a.price - b.price),
+};
+
+/** Each tab's picture: the fish glyph for every fish, the first decoration for every decoration. */
+const TAB_ICONS: Record<ShopKind, string> = {
+    fish: FISH_GLYPH_ART,
+    decor: decorImageUrl(DECORATIONS[0].file),
+};
+
+const purchaseImage = (purchase: Purchase) =>
+    purchase.kind === 'fish' ? `images/水族/${speciesById(purchase.id)!.file}` : decorImageUrl(decorationById(purchase.id)!.file);
 
 /** Every <dialog class="panel">: its close button closes it, and so does a tap on the dimmed backdrop. */
 function bindDialogs() {
@@ -87,6 +130,7 @@ export class Ui {
     private readonly shop = byId<HTMLDialogElement>('shopPage');
     private readonly away = byId<HTMLDialogElement>('awayPage');
     private undoTimer = 0;
+    private shopKind: ShopKind = 'fish';
 
     constructor(
         private readonly progress: () => Progress,
@@ -99,7 +143,17 @@ export class Ui {
             this.renderShop();
             this.shop.showModal();
         });
-        this.shop.addEventListener('close', () => this.hideUndo());
+        this.shop.addEventListener('close', () => {
+            this.hideUndo();
+            this.handlers.onShopClosed();
+        });
+        for (const tab of this.shop.querySelectorAll<HTMLButtonElement>('[data-shop-kind]')) {
+            tab.querySelector('img')!.src = TAB_ICONS[tab.dataset.shopKind as ShopKind];
+            tab.addEventListener('click', () => {
+                this.shopKind = tab.dataset.shopKind as ShopKind;
+                this.renderShop();
+            });
+        }
         const autoPlay = byId('autoPlayButton');
         autoPlay.addEventListener('click', () => {
             const on = autoPlay.classList.toggle('on');
@@ -175,48 +229,45 @@ export class Ui {
 
     // ---- shop ----------------------------------------------------------
 
-    /** Cheapest first: the next thing to save up for is near the top. */
     private renderShop() {
         const p = this.progress();
-        const inTanks = (id: string) => p.tanks.reduce((n, t) => n + t.fish.filter((f) => f === id).length, 0);
-        const items = [...SPECIES]
-            .sort((a, b) => speciesPrice(a) - speciesPrice(b))
-            .map((s) => {
-                const price = speciesPrice(s);
-                const item = document.createElement('div');
-                item.className = 'shop-item';
-                const owned = p.owned[s.id] ?? 0;
-                const info = document.createElement('div');
-                info.className = 'shop-info';
-                info.append(
-                    Object.assign(document.createElement('span'), { className: 'shop-name', textContent: s.name }),
-                    Object.assign(document.createElement('span'), {
-                        className: 'shop-owned',
-                        textContent: owned > 0 ? `持有 ${owned}（缸裡 ${inTanks(s.id)}）` : '',
-                    }),
-                );
-                const buy = document.createElement('button');
-                buy.className = 'game-button small-button go';
-                buy.disabled = !canAfford(p.coins, price);
-                buy.setAttribute('aria-label', `買${s.name}，${price} 金幣`);
-                buy.append(coinIcon(), ` ${formatCoins(price)}`);
-                buy.addEventListener('click', () => {
-                    const purchase = this.handlers.onBuy(s.id);
-                    if (!purchase) return;
-                    this.renderShop();
-                    this.showUndo(purchase);
-                });
-                item.append(Object.assign(document.createElement('img'), { src: fishImage(s), alt: '' }), info, buy);
-                return item;
+        const kind = this.shopKind;
+        for (const tab of this.shop.querySelectorAll<HTMLButtonElement>('[data-shop-kind]')) {
+            tab.setAttribute('aria-selected', String(tab.dataset.shopKind === kind));
+        }
+        const items = WARES[kind](p).map((w) => {
+            const item = document.createElement('div');
+            item.className = 'shop-item';
+            const info = document.createElement('div');
+            info.className = 'shop-info';
+            info.append(
+                Object.assign(document.createElement('span'), { className: 'shop-name', textContent: w.name }),
+                Object.assign(document.createElement('span'), {
+                    className: 'shop-owned',
+                    textContent: w.owned > 0 ? `持有 ${w.owned}（缸裡 ${w.placed}）` : '',
+                }),
+            );
+            const buy = document.createElement('button');
+            buy.className = 'game-button small-button go';
+            buy.disabled = !canAfford(p.coins, w.price);
+            buy.setAttribute('aria-label', `買${w.name}，${w.price} 金幣`);
+            buy.append(coinIcon(), ` ${formatCoins(w.price)}`);
+            buy.addEventListener('click', () => {
+                const purchase = this.handlers.onBuy(kind, w.id);
+                if (!purchase) return;
+                this.renderShop();
+                this.showUndo(purchase);
             });
+            item.append(Object.assign(document.createElement('img'), { src: w.image, alt: '' }), info, buy);
+            return item;
+        });
         byId('shopList').replaceChildren(...items);
     }
 
     private showUndo(purchase: Purchase) {
-        const species = SPECIES.find((s) => s.id === purchase.speciesId)!;
         const bar = byId('undoBar');
-        byId<HTMLImageElement>('undoImage').src = fishImage(species);
-        byId('undoText').textContent = purchase.placedIn === null ? '缸滿了，先收進抽屜' : '';
+        byId<HTMLImageElement>('undoImage').src = purchaseImage(purchase);
+        byId('undoText').textContent = purchase.kind === 'fish' && purchase.placedIn === null ? '缸滿了，先收進抽屜' : '';
         // Restart the countdown line.
         bar.hidden = true;
         void bar.offsetWidth;

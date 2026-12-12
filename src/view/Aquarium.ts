@@ -1,6 +1,18 @@
 import Phaser from 'phaser';
-import { AQUARIUM_BG_KEY, FOOD_KEY, fishTextureKey } from '../config';
-import { type Band, type Motion, type Species, speciesById } from '../core/content';
+import { FOOD_KEY, decorTextureKey, fishTextureKey, tankLayerKey } from '../config';
+import {
+    type Band,
+    type Decoration,
+    type Motion,
+    type Rig,
+    type RigPart,
+    type Species,
+    type TankLook,
+    decorationById,
+    rigParts,
+    speciesById,
+} from '../core/content';
+import type { PlacedDecor } from '../core/progress';
 
 // How the tank looks and moves (docs/core-design.md「魚的動作」). Purely visual: it reports which
 // pellet got eaten and the scene turns that into coins.
@@ -57,12 +69,34 @@ const PELLET_BASE_PORTIONS = 3;
 const PELLET_MIN_GROWTH = 0.8;
 const PELLET_MAX_GROWTH = 2;
 const PELLET_FALL_SHARE = 0.1;
+/** Decorations stand this far below the sand line (share of the tank height), so they sit in the sand, not on it. */
+const DECOR_SINK_SHARE = 0.025;
+/** A bought decoration sinks from the surface, then settles with a little squash. */
+const DECOR_DROP_MS = 650;
+const DECOR_SETTLE_MS = 160;
+const DECOR_SQUASH = 0.88;
+/** Crab limbs, in radians: legs swing while walking; claws lift in turn, and snap toward the mouth on a bite. */
+const LEG_SWING = 0.22;
+const LEG_BEAT = 9;
+const CLAW_LIFT = 0.28;
+const CLAW_LIFT_RATE = 1.2;
+const CLAW_BITE = 0.5;
+const CLAW_SNAPS = 3;
 
-type Body = Phaser.GameObjects.Rope | Phaser.GameObjects.Image;
+type Body = Phaser.GameObjects.Rope | Phaser.GameObjects.Image | Phaser.GameObjects.Container;
+
+/** The moving pieces of a creature drawn from a rig, each [left, right]. */
+interface Limbs {
+    legs: Phaser.GameObjects.Image[];
+    claws: Phaser.GameObjects.Image[];
+}
 
 interface Creature {
     species: Species;
     obj: Body;
+    /** Width of the whole picture before scaling: what `size` is measured against. */
+    artWidth: number;
+    limbs: Limbs | null;
     bend: Bend | undefined;
     baseScale: number;
     x: number;
@@ -80,7 +114,6 @@ interface Creature {
     /** 1 at a bite, easing to 0: the quick squash. */
     lunge: number;
     pulse: number;
-    leaving: boolean;
 }
 
 interface Pellet {
@@ -102,13 +135,25 @@ export interface AquariumHooks {
     onEat(portions: number, x: number, y: number): void;
 }
 
+/** A decoration in the tank; `img` is null while its art is loading. */
+interface DecorShown {
+    placed: PlacedDecor;
+    decoration: Decoration;
+    img: Phaser.GameObjects.Image | null;
+}
+
 /** The fish tank half of the screen. */
 export class Aquarium {
     private readonly layer: Phaser.GameObjects.Container;
-    private readonly background: Phaser.GameObjects.Image;
+    /** The tank's own pictures (docs/core-design.md「缸」): back panel and sand behind everything, the frame in front. */
+    private readonly back: Phaser.GameObjects.Image;
+    private readonly sand: Phaser.GameObjects.Image;
+    private readonly frame: Phaser.GameObjects.Image;
     /** Between the background and the bubbles, so fish that arrive late still swim behind bubbles. */
     private readonly fishLayer: Phaser.GameObjects.Container;
     private readonly pelletLayer: Phaser.GameObjects.Container;
+    private readonly decorLayer: Phaser.GameObjects.Container;
+    private decor: DecorShown[] = [];
     private creatures: Creature[] = [];
     /** Species waiting for their art to finish loading. */
     private waiting: string[] = [];
@@ -121,13 +166,17 @@ export class Aquarium {
 
     constructor(
         private readonly scene: Phaser.Scene,
+        look: TankLook,
         private readonly hooks: AquariumHooks,
     ) {
         this.layer = scene.add.container(0, 0);
-        this.background = scene.add.image(0, 0, AQUARIUM_BG_KEY).setOrigin(0, 0);
+        this.back = scene.add.image(0, 0, tankLayerKey(look.back)).setOrigin(0, 0);
+        this.sand = scene.add.image(0, 0, tankLayerKey(look.sand)).setOrigin(0, 0);
+        this.frame = scene.add.image(0, 0, tankLayerKey(look.frame)).setOrigin(0, 0);
         this.fishLayer = scene.add.container(0, 0);
         this.pelletLayer = scene.add.container(0, 0);
-        this.layer.add([this.background, this.pelletLayer, this.fishLayer]);
+        this.decorLayer = scene.add.container(0, 0);
+        this.layer.add([this.back, this.sand, this.decorLayer, this.pelletLayer, this.fishLayer]);
 
         this.bubbles = Array.from({ length: BUBBLE_COUNT }, () => {
             const size = 2 + Math.random() * 3;
@@ -135,6 +184,8 @@ export class Aquarium {
             this.layer.add(shape);
             return { shape, size, originX: 0, elapsed: 0 };
         });
+        // In front of everything in the water: fish swim behind the glass, not over it.
+        this.layer.add(this.frame);
     }
 
     private get top() {
@@ -179,7 +230,7 @@ export class Aquarium {
         this.width = width;
         this.height = height;
         this.px = px;
-        this.background.setDisplaySize(width, height);
+        for (const picture of [this.back, this.sand, this.frame]) picture.setDisplaySize(width, height);
 
         for (const c of this.creatures) {
             c.baseScale = this.scaleFor(c);
@@ -195,12 +246,61 @@ export class Aquarium {
             p.sprite.setPosition((p.sprite.x / oldWidth) * width, (p.sprite.y / oldHeight) * height);
             this.sizePellet(p);
         }
+        for (const d of this.decor) if (d.img) this.placeDecor(d.img, d);
+    }
+
+    // ---- decorations ---------------------------------------------------
+
+    /** Replaces the decorations; ones whose art is still loading appear when it arrives. */
+    setDecor(list: readonly PlacedDecor[]) {
+        for (const d of this.decor) d.img?.destroy();
+        this.decor = list.map((placed): DecorShown => ({ placed, decoration: decorationById(placed.id)!, img: null }));
+        this.showDecor();
+    }
+
+    /** A decoration just bought: it sinks from the surface onto its spot. */
+    addDecor(placed: PlacedDecor) {
+        const d: DecorShown = { placed, decoration: decorationById(placed.id)!, img: null };
+        this.decor.push(d);
+        this.showDecor();
+        const img = d.img;
+        if (!img) return;
+        const restY = img.y;
+        const scaleX = img.scaleX;
+        const scaleY = img.scaleY;
+        img.setY(this.top - img.displayHeight * 0.2);
+        this.scene.tweens.chain({
+            targets: img,
+            tweens: [
+                { y: restY, duration: DECOR_DROP_MS, ease: 'Quad.easeIn' },
+                { scaleY: scaleY * DECOR_SQUASH, scaleX: scaleX / DECOR_SQUASH, duration: DECOR_SETTLE_MS / 2, yoyo: true, ease: 'Sine.easeOut' },
+            ],
+        });
+    }
+
+    /** Makes an image for each decoration whose art has loaded, bigger ones further back. */
+    private showDecor() {
+        for (const d of this.decor) {
+            const key = decorTextureKey(d.decoration.id);
+            if (d.img || !this.scene.textures.exists(key)) continue;
+            d.img = this.scene.add.image(0, 0, key).setOrigin(0.5, 1);
+            this.decorLayer.add(d.img);
+            this.placeDecor(d.img, d);
+        }
+        const order = [...this.decor].sort((a, b) => b.decoration.size - a.decoration.size);
+        for (const d of order) if (d.img) this.decorLayer.bringToTop(d.img);
+    }
+
+    private placeDecor(img: Phaser.GameObjects.Image, d: DecorShown) {
+        const w = this.width * 0.1 * d.decoration.size;
+        img.setDisplaySize(w, (w * img.height) / img.width);
+        img.setPosition(d.placed.x * this.width, this.bottom + this.height * DECOR_SINK_SHARE);
     }
 
     // ---- creatures -----------------------------------------------------
 
-    private scaleFor(c: { species: Species; obj: Body }) {
-        return ((this.width * 0.1) / c.obj.frame.width) * c.species.size;
+    private scaleFor(c: Creature) {
+        return ((this.width * 0.1) / c.artWidth) * c.species.size;
     }
 
     /** Replaces everyone in the tank; species whose art is still loading join when it arrives. */
@@ -216,27 +316,34 @@ export class Aquarium {
         const waiting = this.waiting;
         this.waiting = [];
         for (const id of waiting) this.addFish(id, false);
+        this.showDecor();
     }
 
     /** `swimIn`: arrives from beyond the side of the tank, like a newly bought fish. */
     addFish(id: string, swimIn = true) {
         const species = speciesById(id);
         if (!species) throw new Error(`unknown species ${id}`);
-        const key = fishTextureKey(species.file);
-        if (!this.scene.textures.exists(key)) {
+        const files = species.rig ? rigParts(species.rig).map((p) => p.file) : [species.file];
+        if (!files.every((file) => this.scene.textures.exists(fishTextureKey(file)))) {
             this.waiting.push(id);
             return;
         }
+        const key = fishTextureKey(species.file);
         const bend = BENDS[species.motion];
-        const obj: Body = bend
-            ? new Phaser.GameObjects.Rope(this.scene, 0, 0, key, undefined, SEGMENTS, !bend.vertical)
-            : new Phaser.GameObjects.Image(this.scene, 0, 0, key);
+        const built = species.rig ? this.buildRig(species.rig) : null;
+        const obj: Body = built
+            ? built.obj
+            : bend
+              ? new Phaser.GameObjects.Rope(this.scene, 0, 0, key, undefined, SEGMENTS, !bend.vertical)
+              : new Phaser.GameObjects.Image(this.scene, 0, 0, key);
         this.fishLayer.add(obj);
         const face = Math.random() < 0.5 ? -1 : 1;
         const fromLeft = Math.random() < 0.5;
         const c: Creature = {
             species,
             obj,
+            artWidth: species.rig ? species.rig.canvas : (obj as Phaser.GameObjects.Image).frame.width,
+            limbs: built?.limbs ?? null,
             bend,
             baseScale: 1,
             x: swimIn ? (fromLeft ? -this.width * 0.1 : this.width * 1.1) : this.randomX(),
@@ -252,32 +359,36 @@ export class Aquarium {
             chew: 0,
             lunge: 0,
             pulse: Math.random(),
-            leaving: false,
         };
         c.baseScale = this.scaleFor(c);
         this.creatures.push(c);
         this.draw(c, 0, 0);
     }
 
-    /** Takes one fish of the species out (an undone purchase): it fades away. */
-    removeFish(id: string) {
-        const waitingAt = this.waiting.lastIndexOf(id);
-        if (waitingAt >= 0) {
-            this.waiting.splice(waitingAt, 1);
-            return;
-        }
-        const c = [...this.creatures].reverse().find((f) => f.species.id === id && !f.leaving);
-        if (!c) return;
-        c.leaving = true;
-        this.scene.tweens.add({
-            targets: c.obj,
-            alpha: 0,
-            duration: 300,
-            onComplete: () => {
-                c.obj.destroy();
-                this.creatures = this.creatures.filter((f) => f !== c);
-            },
-        });
+    /** A creature in parts, centred on its canvas; each limb turns on its joint. */
+    private buildRig(rig: Rig): { obj: Phaser.GameObjects.Container; limbs: Limbs } {
+        const half = rig.canvas / 2;
+        const piece = (part: RigPart) => {
+            const img = new Phaser.GameObjects.Image(this.scene, 0, 0, fishTextureKey(part.file));
+            img.setOrigin((part.jointX - part.x) / img.width, (part.jointY - part.y) / img.height);
+            return img.setPosition(part.jointX - half, part.jointY - half);
+        };
+        const legs = rig.legs.map(piece);
+        const claws = rig.claws.map(piece);
+        const obj = new Phaser.GameObjects.Container(this.scene, 0, 0, [...legs, piece(rig.body), ...claws]);
+        return { obj, limbs: { legs, claws } };
+    }
+
+    /** Legs step while walking; claws lift one after the other, and snap together on a bite. */
+    private moveLimbs(limbs: Limbs, c: Creature, moving: boolean) {
+        const swing = moving ? Math.sin(c.t * LEG_BEAT) * LEG_SWING : 0;
+        limbs.legs[0].setRotation(swing);
+        limbs.legs[1].setRotation(-swing);
+        const wave = c.t * CLAW_LIFT_RATE;
+        const bite = c.chew > 0 ? Math.abs(Math.sin((c.chew / CHEW_SECONDS) * Math.PI * CLAW_SNAPS)) * CLAW_BITE : 0;
+        // Lifting turns the left claw anticlockwise and the right one clockwise, toward the mouth.
+        limbs.claws[0].setRotation(-(Math.max(0, Math.sin(wave)) * CLAW_LIFT + bite));
+        limbs.claws[1].setRotation(Math.max(0, Math.sin(wave + Math.PI)) * CLAW_LIFT + bite);
     }
 
     private cruise(c: Creature) {
@@ -297,7 +408,7 @@ export class Aquarium {
         c.chew = Math.max(0, c.chew - dt);
         c.lunge = Math.max(0, c.lunge - dt * 3);
         const floor = this.onFloor(c);
-        const chases = c.species.motion !== 'jelly' && !c.leaving;
+        const chases = c.species.motion !== 'jelly';
         const sight = floor ? this.width * FLOOR_SIGHT : Infinity;
         const food = chases && c.chew === 0 ? this.nearestPellet(c.x, c.y, sight, floor) : null;
 
@@ -354,7 +465,7 @@ export class Aquarium {
     }
 
     private tryToEat(c: Creature) {
-        if (c.chew > 0 || c.leaving) return;
+        if (c.chew > 0) return;
         const reach = Math.max(8 * this.px, this.radius(c) * 0.35);
         const pellet = this.nearestPellet(c.x, c.y, reach, false);
         if (!pellet) return;
@@ -395,8 +506,10 @@ export class Aquarium {
                 return;
             }
             case 'walk': {
-                const step = moving ? Math.abs(Math.sin(c.t * 9)) : 0;
-                o.setPosition(c.x, c.y - step * 3 * px).setScale(sx, sy).setRotation(moving ? Math.sin(c.t * 9) * 0.07 : 0);
+                const step = moving ? Math.abs(Math.sin(c.t * LEG_BEAT)) : 0;
+                o.setPosition(c.x, c.y - step * 3 * px).setScale(sx, sy);
+                if (c.limbs) this.moveLimbs(c.limbs, c, moving);
+                else o.setRotation(moving ? Math.sin(c.t * LEG_BEAT) * 0.07 : 0);
                 return;
             }
             case 'crawl':
