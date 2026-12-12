@@ -91,6 +91,9 @@ const DECOR_SQUASH = 0.88;
 /** Crab limbs, in radians: legs swing while walking; claws lift in turn, and snap toward the mouth on a bite. */
 const LEG_SWING = 0.22;
 const LEG_BEAT = 9;
+/** Wing beats per second of a creature seen from above, and how far each beat narrows it. */
+const GLIDE_BEAT = 0.45;
+const GLIDE_SWEEP = 0.14;
 const CLAW_LIFT = 0.28;
 const CLAW_LIFT_RATE = 1.2;
 const CLAW_BITE = 0.5;
@@ -565,6 +568,15 @@ export class Aquarium {
             case 'crawl':
                 o.setPosition(c.x, c.y).setScale(sx, sy).setRotation(Math.sin(c.t * 0.8) * 0.05);
                 return;
+            case 'glide': {
+                // Seen from above, the body looks the same either way it swims: no turning round.
+                // The wings sweep down and up, narrowing the outline, and the body lifts on each beat.
+                c.pulse += dt * GLIDE_BEAT * (0.6 + 0.4 * Math.min(effort, 1.6));
+                const flap = Math.sin(c.pulse * Math.PI * 2);
+                o.setPosition(c.x, c.y - flap * 4 * px).setScale(c.baseScale * (1 - Math.abs(flap) * GLIDE_SWEEP), sy);
+                o.setRotation(Math.sin(c.t * 0.6) * 0.05);
+                return;
+            }
         }
 
         const bend = c.bend!;

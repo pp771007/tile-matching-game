@@ -1,7 +1,7 @@
 // What can be owned. Ids are stable save keys: never rename one, add a new one instead.
 
 /** How a creature moves; purely visual (docs/core-design.md「魚的動作」). */
-export type Motion = 'swim' | 'big' | 'hover' | 'jelly' | 'seahorse' | 'walk' | 'crawl';
+export type Motion = 'swim' | 'big' | 'hover' | 'jelly' | 'seahorse' | 'walk' | 'crawl' | 'glide';
 
 /** Which depth band of the tank a creature keeps to. */
 export type Band = 'top' | 'middle' | 'lower' | 'floor' | 'anywhere';
@@ -82,19 +82,39 @@ export const SPECIES: readonly Species[] = [
     { id: 'clownfish', name: '小丑魚', file: '小丑魚.webp', band: 'middle', motion: 'swim', speed: 1.5, size: 0.9, priceSlot: 0 },
     { id: 'hermit_crab', name: '寄居蟹', file: '寄居蟹.webp', rig: HERMIT_CRAB_RIG, band: 'floor', motion: 'walk', speed: 0.5, size: 0.8, priceSlot: 1 },
     { id: 'starfish', name: '海星', file: '海星.webp', band: 'floor', motion: 'crawl', speed: 0.3, size: 0.9, priceSlot: 2 },
+    { id: 'neon_tetra', name: '霓虹燈魚', file: '霓虹燈魚.webp', band: 'anywhere', motion: 'swim', speed: 2.1, size: 0.7, priceSlot: 3 },
     { id: 'sardine', name: '沙丁魚', file: '沙丁魚.webp', band: 'anywhere', motion: 'swim', speed: 2, size: 0.85, priceSlot: 4 },
+    { id: 'shrimp', name: '小蝦', file: '小蝦.webp', band: 'floor', motion: 'walk', speed: 0.6, size: 0.7, priceSlot: 5 },
     { id: 'butterflyfish', name: '蝴蝶魚', file: '蝴蝶魚.webp', band: 'top', motion: 'swim', speed: 1.4, size: 1, priceSlot: 6 },
+    { id: 'goldfish', name: '金魚', file: '金魚.webp', band: 'middle', motion: 'swim', speed: 1.2, size: 0.9, priceSlot: 7 },
     { id: 'angelfish', name: '神仙魚', file: '神仙魚.webp', band: 'middle', motion: 'swim', speed: 1.8, size: 0.95, priceSlot: 8 },
+    { id: 'sea_slug', name: '海蛞蝓', file: '海蛞蝓.webp', band: 'floor', motion: 'crawl', speed: 0.25, size: 0.85, priceSlot: 9 },
     { id: 'crab', name: '螃蟹', file: '螃蟹.webp', rig: CRAB_RIG, band: 'floor', motion: 'walk', speed: 0.6, size: 0.9, priceSlot: 10 },
     { id: 'betta', name: '鬥魚', file: '神仙魚2.webp', band: 'middle', motion: 'swim', speed: 1.6, size: 0.95, priceSlot: 11 },
     { id: 'seahorse', name: '海馬', file: '海馬.webp', band: 'middle', motion: 'seahorse', speed: 0.7, size: 0.85, priceSlot: 12 },
+    { id: 'axolotl', name: '六角恐龍', file: '六角恐龍.webp', band: 'floor', motion: 'walk', speed: 0.5, size: 0.95, priceSlot: 13 },
     { id: 'pufferfish', name: '河豚', file: '河豚.webp', band: 'middle', motion: 'hover', speed: 1, size: 1, priceSlot: 14 },
+    { id: 'boxfish', name: '箱河豚', file: '箱河豚.webp', band: 'middle', motion: 'hover', speed: 0.9, size: 0.9, priceSlot: 15 },
+    { id: 'sea_urchin', name: '海膽', file: '海膽.webp', band: 'floor', motion: 'crawl', speed: 0.15, size: 0.8, priceSlot: 16 },
     { id: 'pufferfish_gold', name: '金紋河豚', file: '河豚2.webp', band: 'middle', motion: 'hover', speed: 1.2, size: 1.05, priceSlot: 17 },
+    { id: 'flounder', name: '比目魚', file: '比目魚.webp', band: 'floor', motion: 'crawl', speed: 0.35, size: 1, priceSlot: 18 },
+    { id: 'parrotfish', name: '鸚哥魚', file: '鸚哥魚.webp', band: 'middle', motion: 'swim', speed: 1.4, size: 1.05, priceSlot: 19 },
+    { id: 'koi', name: '錦鯉', file: '錦鯉.webp', band: 'middle', motion: 'swim', speed: 1.2, size: 1.05, priceSlot: 20 },
     { id: 'lanternfish', name: '燈籠魚', file: '燈籠魚.webp', band: 'lower', motion: 'swim', speed: 1, size: 1, priceSlot: 21 },
     { id: 'lionfish', name: '獅子魚', file: '獅子魚.webp', band: 'middle', motion: 'swim', speed: 1.3, size: 1, priceSlot: 22 },
     { id: 'jellyfish', name: '水母', file: '水母.webp', band: 'top', motion: 'jelly', speed: 0.8, size: 1.1, priceSlot: 23 },
+    { id: 'octopus', name: '章魚', file: '章魚.webp', band: 'lower', motion: 'jelly', speed: 0.7, size: 1.05, priceSlot: 24 },
+    { id: 'nautilus', name: '鸚鵡螺', file: '鸚鵡螺.webp', band: 'middle', motion: 'hover', speed: 0.8, size: 0.95, priceSlot: 25 },
+    // Drawn upright like the seahorse, so it sways the same way.
+    { id: 'moray_eel', name: '海鰻', file: '海鰻.webp', band: 'lower', motion: 'seahorse', speed: 0.6, size: 1, priceSlot: 26 },
+    { id: 'anglerfish', name: '鮟鱇魚', file: '鮟鱇魚.webp', band: 'lower', motion: 'swim', speed: 0.9, size: 1.05, priceSlot: 27 },
+    { id: 'sea_turtle', name: '海龜', file: '海龜.webp', band: 'middle', motion: 'big', speed: 1, size: 1.15, priceSlot: 28 },
     { id: 'dolphin', name: '海豚', file: '海豚.webp', band: 'top', motion: 'big', speed: 1.9, size: 1.2, priceSlot: 29 },
+    { id: 'swordfish', name: '劍旗魚', file: '劍旗魚.webp', band: 'middle', motion: 'big', speed: 2, size: 1.5, priceSlot: 30 },
+    { id: 'sunfish', name: '翻車魚', file: '翻車魚.webp', band: 'middle', motion: 'big', speed: 0.8, size: 1.2, priceSlot: 31 },
+    { id: 'manta_ray', name: '鬼蝠魟', file: '鬼蝠魟.webp', band: 'top', motion: 'glide', speed: 1.1, size: 1.2, priceSlot: 32 },
     { id: 'shark', name: '鯊魚', file: '鯊魚.webp', band: 'middle', motion: 'big', speed: 1.9, size: 1.1, priceSlot: 33 },
+    { id: 'narwhal', name: '獨角鯨', file: '獨角鯨.webp', band: 'top', motion: 'big', speed: 1.6, size: 1.2, priceSlot: 34 },
     { id: 'whale', name: '鯨魚', file: '鯨魚.webp', band: 'middle', motion: 'big', speed: 1.7, size: 1.2, priceSlot: 35 },
 ];
 
@@ -160,6 +180,19 @@ export interface Decoration {
 export const DECORATIONS: readonly Decoration[] = [
     { id: 'seaweed', name: '水草', file: 'seaweed.webp', size: 1.1, priceSlot: 0 },
     { id: 'rock', name: '石頭', file: 'rock.webp', size: 1.3, priceSlot: 1 },
+    { id: 'scallop', name: '扇貝', file: 'scallop.webp', size: 0.8, priceSlot: 2 },
+    { id: 'conch', name: '海螺', file: 'conch.webp', size: 0.9, priceSlot: 3 },
+    { id: 'coral', name: '珊瑚', file: 'coral.webp', size: 1.2, priceSlot: 4 },
+    { id: 'anemone', name: '海葵', file: 'anemone.webp', size: 1.1, priceSlot: 5 },
+    { id: 'driftwood', name: '漂流木', file: 'driftwood.webp', size: 1, priceSlot: 6 },
+    { id: 'amphora', name: '古陶罐', file: 'amphora.webp', size: 1.1, priceSlot: 7 },
+    { id: 'anchor', name: '船錨', file: 'anchor.webp', size: 1, priceSlot: 8 },
+    { id: 'pearl_clam', name: '珍珠貝', file: 'pearl_clam.webp', size: 1, priceSlot: 9 },
+    { id: 'stone_arch', name: '石拱門', file: 'stone_arch.webp', size: 1.6, priceSlot: 10 },
+    { id: 'diver_helmet', name: '潛水頭盔', file: 'diver_helmet.webp', size: 1.1, priceSlot: 11 },
+    { id: 'treasure_chest', name: '寶箱', file: 'treasure_chest.webp', size: 1.2, priceSlot: 12 },
+    { id: 'castle', name: '城堡', file: 'castle.webp', size: 1.5, priceSlot: 13 },
+    { id: 'shipwreck', name: '沉船', file: 'shipwreck.webp', size: 1.8, priceSlot: 14 },
 ];
 
 const DECORATION_BY_ID = new Map(DECORATIONS.map((d) => [d.id, d]));
