@@ -49,6 +49,7 @@
                 <h2 id="settingsTitle">設定</h2>
                 <button class="close-button" aria-label="關閉" data-close></button>
             </header>
+            <div class="panel-body">
             <section class="panel-section">
                 <h3>聲音</h3>
                 <div class="panel-row">
@@ -87,6 +88,7 @@
                 <button id="openBrowserButton" class="game-button" hidden>用瀏覽器開啟</button>
                 <div id="versionLabel"></div>
             </div>
+            </div>
     </dialog>
     <dialog id="shopPage" class="panel" aria-labelledby="shopTitle">
         <header class="panel-head">
@@ -97,7 +99,7 @@
             <button role="tab" data-shop-kind="fish" aria-selected="true"><img alt="">魚</button>
             <button role="tab" data-shop-kind="decor" aria-selected="false"><img alt="">裝飾</button>
         </div>
-        <div id="shopList"></div>
+        <div id="shopList" class="panel-body"></div>
         <div id="undoBar" class="undo-bar" hidden>
             <img id="undoImage" alt="">
             <span id="undoText"></span>
@@ -108,13 +110,15 @@
         <header class="panel-head">
             <h2 id="awayTitle">歡迎回來</h2>
         </header>
-        <div class="away-stats">
-            <div id="awayTime"></div>
-            <div id="awayFeed"></div>
-            <div id="awayCoins" class="away-coins"></div>
-        </div>
-        <div class="button-row">
-            <button id="collectButton" class="game-button go">收下</button>
+        <div class="panel-body">
+            <div class="away-stats">
+                <div id="awayTime"></div>
+                <div id="awayFeed"></div>
+                <div id="awayCoins" class="away-coins"></div>
+            </div>
+            <div class="button-row">
+                <button id="collectButton" class="game-button go">收下</button>
+            </div>
         </div>
     </dialog>
     <div id="rail" class="play-only">

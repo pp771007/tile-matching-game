@@ -220,7 +220,7 @@ body.title .play-only {
 /* Every window is a modal <dialog>: the browser handles Escape, focus and the backdrop. */
 .panel {
     width: min(380px, 100% - 32px);
-    padding: 0 14px 14px;
+    padding: 0;
     border: 4px solid #ffffff;
     border-radius: 24px;
     background: linear-gradient(180deg, #e8fbff 0%, #b8ecfb 100%);
@@ -228,25 +228,55 @@ body.title .play-only {
         0 0 0 4px #0b5f8a,
         0 14px 30px rgba(0, 0, 0, 0.45);
     color: #0b4f75;
-    /* Enlarged system text can make it taller than a phone: scroll inside instead of spilling off screen. */
     box-sizing: border-box;
     max-height: calc(100% - 40px);
+    overflow: hidden;
+}
+
+/* The title (and the shop's tabs and undo bar) stay put; only .panel-body scrolls, inside the rounded frame. */
+.panel[open] {
+    display: flex;
+    flex-direction: column;
+}
+
+/* Enlarged system text can make a window taller than a phone: the middle scrolls instead of spilling off screen. */
+.panel-body {
+    flex: 1 1 auto;
+    min-height: 0;
     overflow-y: auto;
+    /* Keeps the scrollbar off the white border and out of the rounded bottom corners. */
+    margin: 0 4px 10px 0;
+    padding: 0 8px 4px 14px;
+    scrollbar-width: thin;
+    scrollbar-color: #2fa8d5 transparent;
+}
+
+/* Safari and older Chromium read these instead of scrollbar-color. */
+.panel-body::-webkit-scrollbar {
+    width: 8px;
+}
+
+.panel-body::-webkit-scrollbar-thumb {
+    border-radius: 4px;
+    background: #2fa8d5;
+}
+
+.panel-body::-webkit-scrollbar-track {
+    background: transparent;
 }
 
 .panel::backdrop {
     background-color: rgba(4, 30, 52, 0.6);
 }
 
-/* Stays on top while the panel scrolls, so closing is always one tap away. */
+/* Outside the scrolling part, so closing is always one tap away. Positioned: the close button sits in it. */
 .panel-head {
-    position: sticky;
-    top: 0;
-    z-index: 1;
+    position: relative;
+    flex: none;
     display: flex;
     align-items: center;
     justify-content: center;
-    margin: 0 -14px 12px;
+    margin: 0 0 12px;
     padding: 10px 52px;
     background: linear-gradient(180deg, #4fd0f5 0%, #1684aa 100%);
     border-bottom: 4px solid #0b5f8a;
@@ -324,9 +354,10 @@ body.title .play-only {
 
 /* The shop's pages: each tab shows what it sells (docs/visual-style.md: the fish glyph, a decoration). */
 .shop-tabs {
+    flex: none;
     display: flex;
     gap: 8px;
-    margin-bottom: 10px;
+    margin: 0 14px 10px;
 }
 
 .shop-tabs button {
@@ -413,12 +444,11 @@ body.title .play-only {
 
 /* Buying is one tap; a mistake is undone from the bar at the bottom. */
 .undo-bar {
-    position: sticky;
-    bottom: 0;
+    flex: none;
     display: flex;
     align-items: center;
     gap: 10px;
-    margin: 10px -4px 0;
+    margin: 0 10px 10px;
     padding: 8px 10px;
     border-radius: 16px;
     background: #0b5f8a;

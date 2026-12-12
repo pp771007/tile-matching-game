@@ -47,10 +47,12 @@ const SCREEN = { x: 0, y: 0, width: 360, height: 620 };
 async function expectReachable(page: Page, dialog: string, first: string, last: string) {
     const outer = await box(page, dialog);
     expectInside(outer, SCREEN);
-    expect(await page.locator(dialog).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    const body = page.locator(`${dialog} .panel-body`);
+    expect(await body.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
     expectInside(await box(page, first), outer);
-    await page.locator(dialog).evaluate((el) => (el.scrollTop = el.scrollHeight));
-    expectInside(await box(page, last), outer);
+    await body.evaluate((el) => (el.scrollTop = el.scrollHeight));
+    const scrolled = await box(page, `${dialog} .panel-body`);
+    expectInside(await box(page, last), scrolled);
 }
 
 /** Starts from a save whose last visit was `hoursAgo` ago, so the game opens with the "welcome back" window. */
