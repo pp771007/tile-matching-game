@@ -31,8 +31,10 @@ export function tankPreview(textures: Phaser.Textures.TextureManager, look: Tank
     const ctx = canvas.getContext('2d')!;
     ctx.drawImage(back, 0, 0, PREVIEW_W, PREVIEW_H);
     ctx.drawImage(sand, 0, 0, PREVIEW_W, PREVIEW_H);
+    ctx.drawImage(frame, 0, 0, PREVIEW_W, PREVIEW_H);
     if (light) {
-        // As the tank: the colour multiplied in part of the way, the glows added (Aquarium.setLight).
+        // As the tank: over the frame too, the colour multiplied in part of the way, the glows added
+        // (Aquarium.setLight).
         const l = LIGHT_LOOKS[light];
         ctx.globalCompositeOperation = 'multiply';
         ctx.globalAlpha = l.tintAlpha;
@@ -44,7 +46,6 @@ export function tankPreview(textures: Phaser.Textures.TextureManager, look: Tank
         ctx.globalCompositeOperation = 'source-over';
         ctx.globalAlpha = 1;
     }
-    ctx.drawImage(frame, 0, 0, PREVIEW_W, PREVIEW_H);
     drawn.set(key, canvas);
     return canvas;
 }

@@ -262,24 +262,25 @@ export class Aquarium {
         this.decorLayer = scene.add.container(0, 0);
         this.layer.add([this.back, this.sand, this.decorLayer, this.pelletLayer, this.fishLayer]);
 
-        // Moonlight dims the water and the fish in it, under the glass.
-        this.moonShade = scene.add.rectangle(0, 0, 1, 1, MOON_COLOR, 0).setOrigin(0, 0).setBlendMode(Phaser.BlendModes.MULTIPLY);
         this.moonMotes = scene.add.particles(0, 0, 'levelup-bubble', { emitting: false });
         this.sparkles = scene.add.particles(0, 0, 'levelup-sparkle', { emitting: false });
         this.splash = scene.add.particles(0, 0, 'levelup-bubble', { emitting: false });
-        this.layer.add([this.moonShade, this.moonMotes, this.sparkles, this.splash]);
+        this.layer.add([this.sparkles, this.splash]);
         this.bubbles = Array.from({ length: BUBBLE_COUNT }, () => {
             const size = 2 + Math.random() * 3;
             const shape = scene.add.circle(0, 0, size, 0xffffff, 0.5);
             this.layer.add(shape);
             return { shape, size, originX: 0, elapsed: 0 };
         });
-        // The light falls on everything in the water, and stops at the glass.
-        this.lightTint = scene.add.rectangle(0, 0, 1, 1, 0xffffff, 0).setOrigin(0, 0).setBlendMode(Phaser.BlendModes.MULTIPLY);
-        this.lightGlow = scene.add.image(0, 0, '__DEFAULT').setOrigin(0, 0).setBlendMode(Phaser.BlendModes.ADD).setVisible(false);
-        this.layer.add([this.lightTint, this.lightGlow]);
         // In front of everything in the water: fish swim behind the glass, not over it.
         this.layer.add(this.frame);
+        // Lights go over the whole tank, frame included: the frame's posts and its corners of sand stand
+        // right beside the water, and left unlit they read as a strip the light missed.
+        this.moonShade = scene.add.rectangle(0, 0, 1, 1, MOON_COLOR, 0).setOrigin(0, 0).setBlendMode(Phaser.BlendModes.MULTIPLY);
+        this.lightTint = scene.add.rectangle(0, 0, 1, 1, 0xffffff, 0).setOrigin(0, 0).setBlendMode(Phaser.BlendModes.MULTIPLY);
+        this.lightGlow = scene.add.image(0, 0, '__DEFAULT').setOrigin(0, 0).setBlendMode(Phaser.BlendModes.ADD).setVisible(false);
+        // The moon's specks are light themselves: over its shade, not dimmed by it.
+        this.layer.add([this.moonShade, this.moonMotes, this.lightTint, this.lightGlow]);
         this.setLight(light);
     }
 
