@@ -312,7 +312,7 @@ export type Song = (typeof SONGS)[number];
 export const DEFAULT_SONG: Song = 'harbor';
 export const SONG_NAMES: Record<Song, string> = { harbor: '港邊午後', tunnel: '海底隧道', theater: '珊瑚劇場' };
 /** public/images/海洋館/<file>: the picture of where each song comes from. */
-export const SONG_ART: Record<Song, string> = { harbor: 'lot.webp', tunnel: 'tunnel.webp', theater: 'theater.webp' };
+export const SONG_ART: Record<Song, string> = { harbor: 'lot-wide.webp', tunnel: 'tunnel.webp', theater: 'theater.webp' };
 /** Songs the hall gives, by the part that brings each. */
 export const SONG_FROM_HALL: Partial<Record<Song, HallPartId>> = { tunnel: 'tunnel', theater: 'theater' };
 

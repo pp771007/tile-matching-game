@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { COIN_KEY, UI_FONT, comboSoundKey, COMBO_SOUND_COUNT, fishTextureKey, hallImageUrl, tankLayerKey, tankLayerUrl } from '../config';
 import { speciesById } from '../core/content';
 import { formatCoins } from '../core/format';
-import { HALL_LOT, HALL_PARTS, type HallPart, VISITORS, hallPartPrice } from '../core/hall';
+import { BOARDWALK_DECK, BOARDWALK_PLANKS, HALL_LOTS, HALL_PARTS, type HallPart, type LotShape, VISITORS, hallPartPrice } from '../core/hall';
 import type { Keeper } from '../core/keeper';
 import { COIN_PILL, drawPill, goldText } from './Hud';
 import { UnlockBanner } from './UnlockBanner';
@@ -32,9 +32,11 @@ const BAR_ROOM = 16;
 const PLOT_PAD = 6;
 const DASH = 9;
 const DASH_GAP = 6;
-const PATH_W = 18;
-/** How far down the lot picture its beach begins (measured on lot.webp). */
-const LOT_BEACH_SHARE = 0.51;
+/** How thick the boardwalk is drawn, and how wide the deck at each door. */
+const PATH_W = 24;
+const DECK_W = 34;
+/** How far down each lot picture its beach begins, where the water ends (measured on the pictures). */
+const LOT_BEACH_SHARE: Record<LotShape, number> = { tall: 0.084, wide: 0.11 };
 const VISITOR_H_MAP = 34;
 const VISITOR_H_HALL = 64;
 const VISITOR_SPEED = 34;
@@ -53,8 +55,6 @@ const OUTLINE_LATER = 0.45;
 
 const NAVY = 0x0b5f8a;
 const OUTLINE = '#0b4f75';
-const BOARDWALK = 0xd9a86a;
-const BOARDWALK_EDGE = 0x8a5a2b;
 const BAR_TRACK = 0x0b4f75;
 const BAR_FILL = 0x8be35f;
 const GHOST = 0xffffff;
@@ -138,7 +138,7 @@ export class HallScene extends Phaser.Scene {
     }
 
     preload() {
-        for (const file of [HALL_LOT, ...HALL_PARTS.map((p) => p.file), ...VISITORS]) {
+        for (const file of [...Object.values(HALL_LOTS), BOARDWALK_PLANKS, BOARDWALK_DECK, ...HALL_PARTS.map((p) => p.file), ...VISITORS]) {
             if (!this.textures.exists(hallTextureKey(file))) this.load.image(hallTextureKey(file), hallImageUrl(file));
         }
         for (const p of HALL_PARTS) {
@@ -244,18 +244,31 @@ export class HallScene extends Phaser.Scene {
         this.stopWalkers();
         this.placePlots();
 
-        // The beach starts just under the top bar: the sea is a strip behind it, and no plot stands in the water.
-        const lot = this.add.image(width / 2, TOP * px, hallTextureKey(HALL_LOT)).setOrigin(0.5, LOT_BEACH_SHARE);
-        lot.setScale(Math.max(width / lot.width, (height - TOP * px) / ((1 - LOT_BEACH_SHARE) * lot.height)));
+        // The picture covers the screen, and the beach fills everything under the top bar so no plot stands in
+        // the water: the shore sits at the bar's edge, or higher where the picture's strip of sea is shorter
+        // than the bar.
+        const shape: LotShape = width > height ? 'wide' : 'tall';
+        const beach = LOT_BEACH_SHARE[shape];
+        const lot = this.add.image(width / 2, 0, hallTextureKey(HALL_LOTS[shape])).setOrigin(0.5, 0);
+        const scale = Math.max(width / lot.width, height / lot.height, (height - TOP * px) / ((1 - beach) * lot.height));
+        lot.setScale(scale).setY(Math.min(0, TOP * px - beach * lot.height * scale));
         this.map.add(lot);
 
-        // The boardwalk from plot to plot, in building order.
-        const path = this.add.graphics();
+        // The boardwalk from plot to plot, in building order: planks repeating along each straight stretch,
+        // turned to run its way, and a round deck at every door covering the joins.
         const doors = this.plots.map((p) => new Phaser.Math.Vector2(p.box.centerX, p.box.bottom));
-        path.lineStyle((PATH_W + 6) * px, BOARDWALK_EDGE).strokePoints(doors, false, false);
-        path.lineStyle(PATH_W * px, BOARDWALK).strokePoints(doors, false, false);
-        for (const d of doors) path.fillStyle(BOARDWALK_EDGE).fillCircle(d.x, d.y, (PATH_W / 2 + 3) * px).fillStyle(BOARDWALK).fillCircle(d.x, d.y, (PATH_W / 2) * px);
-        this.map.add(path);
+        const thick = PATH_W * px;
+        const planks = this.textures.get(hallTextureKey(BOARDWALK_PLANKS)).getSourceImage();
+        doors.slice(1).forEach((to, i) => {
+            const from = doors[i];
+            const walk = this.add.tileSprite((from.x + to.x) / 2, (from.y + to.y) / 2, Phaser.Math.Distance.BetweenPoints(from, to), thick, hallTextureKey(BOARDWALK_PLANKS));
+            walk.setTileScale(thick / planks.height).setRotation(Phaser.Math.Angle.BetweenPoints(from, to));
+            this.map.add(walk);
+        });
+        for (const d of doors) {
+            const deck = this.add.image(d.x, d.y, hallTextureKey(BOARDWALK_DECK));
+            this.map.add(deck.setScale((DECK_W * px) / deck.width));
+        }
         this.under = this.add.container();
         this.actors = this.add.container();
         this.over = this.add.container();

@@ -92,8 +92,12 @@ export const HALL_PARTS: readonly HallPart[] = [
     if (wrong.length > 0 || shown.length !== SPECIES.length) throw new Error(`each species belongs in one hall: ${wrong.join()}`);
 }
 
-/** The empty lot the parts stand on. */
-export const HALL_LOT = 'lot.webp';
+/** The empty lot the parts stand on: one picture for an upright screen, one for a wide one. */
+export const HALL_LOTS = { tall: 'lot-tall.webp', wide: 'lot-wide.webp' } as const;
+export type LotShape = keyof typeof HALL_LOTS;
+/** The boardwalk from part to part: a piece of planks that repeats along it, and the round deck at each door. */
+export const BOARDWALK_PLANKS = 'boardwalk.webp';
+export const BOARDWALK_DECK = 'deck.webp';
 /** public/images/海洋館/<file>: the visitors who walk about once a part is built. */
 export const VISITORS = ['visitor-kid.webp', 'visitor-girl.webp', 'visitor-grandpa.webp'] as const;
 if (HALL_PARTS.map((p) => p.id).join() !== HALL_PART_IDS.join()) throw new Error('HALL_PARTS out of step with HALL_PART_IDS');
