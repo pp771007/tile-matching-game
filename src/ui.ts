@@ -5,7 +5,7 @@ import { DECORATIONS, SPECIES, decorationById, decorationPrice, speciesById, spe
 import { canAfford } from './core/economy';
 import { formatCoins, formatDuration } from './core/format';
 import type { AwayReport, Purchase, ShopKind } from './core/keeper';
-import { type Progress, type Settings, decorInTanks, fishInTanks } from './core/progress';
+import type { Progress, Settings } from './core/progress';
 import { COIN_ART, FISH_GLYPH_ART } from './view/hudArt';
 
 export type SoundChannel = 'music' | 'sfx';
@@ -82,7 +82,6 @@ interface Ware {
     image: string;
     price: number;
     owned: number;
-    placed: number;
 }
 
 /** What each shop page sells, cheapest first: the next thing to save up for is near the top. */
@@ -94,7 +93,6 @@ const WARES: Record<ShopKind, (p: Progress) => Ware[]> = {
             image: `images/水族/${s.file}`,
             price: speciesPrice(s),
             owned: p.owned[s.id] ?? 0,
-            placed: fishInTanks(p, s.id),
         })).sort((a, b) => a.price - b.price),
     decor: (p) =>
         DECORATIONS.map((d) => ({
@@ -103,7 +101,6 @@ const WARES: Record<ShopKind, (p: Progress) => Ware[]> = {
             image: decorImageUrl(d.file),
             price: decorationPrice(d),
             owned: p.ownedDecor[d.id] ?? 0,
-            placed: decorInTanks(p, d.id),
         })).sort((a, b) => a.price - b.price),
 };
 
@@ -136,6 +133,8 @@ export class Ui {
     private readonly away = byId<HTMLDialogElement>('awayPage');
     private undoTimer = 0;
     private shopKind: ShopKind = 'fish';
+    /** The shown page's price buttons, enabled while the balance covers them. */
+    private priceButtons: { button: HTMLButtonElement; price: number }[] = [];
 
     constructor(
         private readonly progress: () => Progress,
@@ -231,39 +230,48 @@ export class Ui {
 
     // ---- shop ----------------------------------------------------------
 
-    private renderShop() {
+    /** `bought` is what was just bought: its owned badge pops so the tap visibly landed. */
+    private renderShop(bought?: string) {
         const p = this.progress();
         const kind = this.shopKind;
         for (const tab of this.shop.querySelectorAll<HTMLButtonElement>('[data-shop-kind]')) {
             tab.setAttribute('aria-selected', String(tab.dataset.shopKind === kind));
         }
+        this.priceButtons = [];
         const items = WARES[kind](p).map((w) => {
             const item = document.createElement('div');
             item.className = 'shop-item';
-            const info = document.createElement('div');
-            info.className = 'shop-info';
-            info.append(
-                Object.assign(document.createElement('span'), { className: 'shop-name', textContent: w.name }),
-                Object.assign(document.createElement('span'), {
-                    className: 'shop-owned',
-                    textContent: w.owned > 0 ? `持有 ${w.owned}（缸裡 ${w.placed}）` : '',
-                }),
-            );
             const buy = document.createElement('button');
             buy.className = 'game-button small-button go';
-            buy.disabled = !canAfford(p.coins, w.price);
             buy.setAttribute('aria-label', `買${w.name}，${w.price} 金幣`);
             buy.append(coinIcon(), ` ${formatCoins(w.price)}`);
             buy.addEventListener('click', () => {
                 const purchase = this.handlers.onBuy(kind, w.id);
                 if (!purchase) return;
-                this.renderShop();
+                this.renderShop(w.id);
                 this.showUndo(purchase);
             });
-            item.append(Object.assign(document.createElement('img'), { src: w.image, alt: '' }), info, buy);
+            this.priceButtons.push({ button: buy, price: w.price });
+            item.append(
+                Object.assign(document.createElement('img'), { src: w.image, alt: '' }),
+                Object.assign(document.createElement('span'), { className: 'shop-name', textContent: w.name }),
+                buy,
+            );
+            if (w.owned > 0) {
+                const badge = Object.assign(document.createElement('span'), { className: 'owned-badge', textContent: `×${w.owned}` });
+                if (w.id === bought) badge.classList.add('pop-in');
+                item.append(badge);
+            }
             return item;
         });
         byId('shopList').replaceChildren(...items);
+        this.showShopCoins(p.coins);
+    }
+
+    /** The balance and what it affords; the cards themselves stay, so a badge mid-pop isn't cut off. */
+    private showShopCoins(coins: number) {
+        byId('shopCoins').replaceChildren(coinIcon(), ` ${formatCoins(coins)}`);
+        for (const { button, price } of this.priceButtons) button.disabled = !canAfford(coins, price);
     }
 
     private showUndo(purchase: Purchase) {
@@ -299,7 +307,7 @@ export class Ui {
 
     /** Coins changed while the shop is open (fish keep eating): refresh what can be afforded. */
     refreshShop() {
-        if (this.shop.open) this.renderShop();
+        if (this.shop.open) this.showShopCoins(this.progress().coins);
     }
 
     // ---- coming back ---------------------------------------------------

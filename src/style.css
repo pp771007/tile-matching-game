@@ -352,12 +352,39 @@ body.title .play-only {
     font-size: 18px;
 }
 
-/* The shop's pages: each tab shows what it sells (docs/visual-style.md: the fish glyph, a decoration). */
-.shop-tabs {
+/* The window covers the coin counter, so the balance comes along. Enlarged text wraps it under the tabs. */
+.shop-bar {
     flex: none;
     display: flex;
-    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px 10px;
     margin: 0 14px 10px;
+}
+
+/* The shop's pages: each tab shows what it sells (docs/visual-style.md: the fish glyph, a decoration). */
+.shop-tabs {
+    flex: 1 1 auto;
+    display: flex;
+    gap: 8px;
+}
+
+/* A number plate (docs/visual-style.md): blue capsule, white inner ring, deep-sea outer ring, icon on the left. */
+.coin-plate {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 3px 12px 3px 8px;
+    border: 3px solid #ffffff;
+    border-radius: 999px;
+    background: linear-gradient(180deg, #4fd0f5 0%, #1684aa 100%);
+    box-shadow: 0 0 0 3px #0b5f8a;
+    color: #ffffff;
+    font-size: 18px;
+    -webkit-text-stroke: 4px #0b4f75;
+    paint-order: stroke fill;
+    white-space: nowrap;
 }
 
 .shop-tabs button {
@@ -391,47 +418,73 @@ body.title .play-only {
     object-fit: contain;
 }
 
-/* The shop: one card per fish or decoration, picture on the left, price button on the right. */
-#shopList {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
+/* Same height on every page, so switching tabs doesn't make the window jump. */
+#shopPage[open] {
+    height: min(680px, 100% - 40px);
 }
 
-/* Enlarged text: the price moves under the name rather than squeezing it to one character per line. */
+/* The shop: a grid of cards. Columns are sized in em, so enlarged text gets fewer, wider cards
+   instead of names squeezed to one character per line. */
+#shopList {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(5.9em, 1fr));
+    align-content: start;
+    gap: 8px;
+    font-size: 16px;
+}
+
+/* A card (docs/visual-style.md): very light blue, pale blue border, rounded; owned count top right. */
 .shop-item {
+    position: relative;
     display: flex;
-    flex-wrap: wrap;
+    flex-direction: column;
     align-items: center;
-    gap: 10px;
-    padding: 8px 10px;
+    gap: 4px;
+    padding: 8px 4px 10px;
+    border: 2px solid #bfe9f7;
     border-radius: 16px;
-    background: rgba(255, 255, 255, 0.8);
-    box-shadow: inset 0 -3px 0 rgba(11, 95, 138, 0.12);
+    background: #f4fdff;
 }
 
 .shop-item > img {
-    flex: none;
-    width: 56px;
-    height: 56px;
+    width: 64px;
+    height: 64px;
     object-fit: contain;
 }
 
-.shop-info {
-    flex: 1 1 6em;
-    display: flex;
-    flex-direction: column;
+.shop-name {
+    font-size: 16px;
+    text-align: center;
 }
 
 .shop-item > button {
-    margin-left: auto;
+    margin-top: auto;
+    padding: 4px 10px;
 }
 
-.shop-name {
-    font-size: 18px;
+.owned-badge {
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: #0b5f8a;
+    color: #ffffff;
+    font-size: 13px;
 }
 
-.shop-owned {
+/* Appearing: 0.8x springing to 1x in about 200 ms (docs/visual-style.md「動態」). */
+.pop-in {
+    animation: pop-in 200ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes pop-in {
+    from {
+        transform: scale(0.8);
+    }
+}
+
+.panel-note {
     font-size: 14px;
     color: #4a7d96;
 }

@@ -78,7 +78,7 @@
                     <button id="importButton" class="game-button small-button">匯入</button>
                 </div>
                 <input type="file" id="importFile" accept=".json,application/json" hidden>
-                <p id="saveNote" class="shop-owned" hidden></p>
+                <p id="saveNote" class="panel-note" hidden></p>
                 <button id="restoreButton" class="game-button small-button" hidden>換回匯入前的存檔</button>
             </section>
             <div id="appSection">
@@ -96,9 +96,12 @@
             <h2 id="shopTitle">商店</h2>
             <button class="close-button" aria-label="關閉" data-close></button>
         </header>
-        <div class="shop-tabs" role="tablist">
-            <button role="tab" data-shop-kind="fish" aria-selected="true"><img alt="">魚</button>
-            <button role="tab" data-shop-kind="decor" aria-selected="false"><img alt="">裝飾</button>
+        <div class="shop-bar">
+            <div class="shop-tabs" role="tablist">
+                <button role="tab" data-shop-kind="fish" aria-selected="true"><img alt="">魚</button>
+                <button role="tab" data-shop-kind="decor" aria-selected="false"><img alt="">裝飾</button>
+            </div>
+            <span id="shopCoins" class="coin-plate"></span>
         </div>
         <div id="shopList" class="panel-body"></div>
         <div id="undoBar" class="undo-bar" hidden>
