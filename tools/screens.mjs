@@ -35,9 +35,9 @@ const fish = ['clownfish', 'clownfish', 'hermit_crab', 'sardine'];
 const decor = [{ id: 'seaweed', x: 0.22, flip: false }, { id: 'rock', x: 0.62, flip: false }];
 const midGame = (over = {}) => ({
     version: 1,
-    coins: 300,
-    tanks: [{ theme: 'reef', level: 3, xp: 40, fish, pellets: [], decor, ...over.tank }],
-    currentTank: 0,
+    coins: over.coins ?? 300,
+    tanks: [{ theme: 'reef', level: 3, xp: 40, fish, pellets: [], decor, ...over.tank }, ...(over.moreTanks ?? [])],
+    currentTank: over.currentTank ?? 0,
     // A few of each kind in the drawer, for the arranging screen.
     owned: { clownfish: 2, hermit_crab: 1, sardine: 1, goldfish: 2, octopus: 1 },
     waiting: [],
@@ -97,6 +97,21 @@ const shot = async (page, name) => {
     await page.waitForTimeout(SETTLE_MS);
     await page.screenshot({ path: `${OUT}${name}.png` });
 };
+/** A second tank, freshwater, on screen. */
+const TWO_TANKS = {
+    moreTanks: [{ theme: 'fresh', level: 2, xp: 0, fish: ['goldfish', 'goldfish'], pellets: [], decor: [{ id: 'coral', x: 0.4, flip: false }] }],
+    currentTank: 1,
+};
+
+/**
+ * Where the "+" under a portrait tank is, with one tank: the board takes (width − 40) × 5/6 + 40 px
+ * (at most half the height), the row sits at 95.5% of the tank, and the "+" is the second of two 30 px slots.
+ */
+function newTankPlus({ width, height }) {
+    const tankH = height - Math.min(((width - 40) * 5) / 6 + 40, height / 2);
+    return { x: width / 2 + 15, y: tankH * 0.955 };
+}
+
 const startPlaying = async (page) => {
     await page.locator('#game canvas').click();
     await page.waitForTimeout(SETTLE_MS);
@@ -152,6 +167,18 @@ for (const [suffix, viewport, zoom] of [['', PHONE, false], ['-zoom', SMALL_PHON
     await shot(page, `13-arrange${suffix}`);
     await page.close();
 
+    page = await open(viewport, { progress: midGame(TWO_TANKS), zoom });
+    await startPlaying(page);
+    await shot(page, `14-second-tank${suffix}`);
+    await page.close();
+
+    page = await open(viewport, { progress: midGame({ coins: 3200 }), zoom });
+    await startPlaying(page);
+    const plus = newTankPlus(viewport);
+    await page.mouse.click(plus.x, plus.y);
+    await shot(page, `15-new-tank${suffix}`);
+    await page.close();
+
     page = await open(viewport, { progress: midGame({ tank: NEAR_LEVEL_UP }), zoom });
     await startPlaying(page);
     for (let i = 0; i < 8; i++) {
@@ -161,8 +188,8 @@ for (const [suffix, viewport, zoom] of [['', PHONE, false], ['-zoom', SMALL_PHON
     await page.close();
 }
 
-for (const [name, viewport] of [['14-landscape', LANDSCAPE], ['15-desktop', DESKTOP]]) {
-    const page = await open(viewport, { progress: midGame() });
+for (const [name, viewport] of [['16-landscape', LANDSCAPE], ['17-desktop', DESKTOP]]) {
+    const page = await open(viewport, { progress: midGame(TWO_TANKS) });
     await shot(page, `${name}-title`);
     await startPlaying(page);
     await shot(page, name);

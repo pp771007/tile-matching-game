@@ -119,6 +119,26 @@ test('settings stay reachable with enlarged system text', async ({ page }, testI
     await expectReachable(page, '#shopPage', '.shop-tabs', '.shop-item:last-child button');
 });
 
+/**
+ * The "+" under the tank, drawn in the canvas. On this screen the board takes (360 − 40) × 5/6 + 40 px
+ * of the height, leaving a 313 px tank; the row sits at 95.5% of it, and with one tank the "+" is
+ * the second of two 30 px slots centred on the screen.
+ */
+const NEW_TANK_PLUS = { x: 195, y: 299 };
+
+test('the new-tank window fits with enlarged system text', async ({ page }, testInfo) => {
+    await page.goto('./');
+    await expect(page.locator('#loading')).toHaveCount(0);
+    await zoomText(page);
+    await page.locator('#game canvas').click();
+    // The play buttons come out once the title has faded; the row under the tank answers from then on.
+    await expect(page.locator('#shopButton')).toBeVisible();
+    await page.mouse.click(NEW_TANK_PLUS.x, NEW_TANK_PLUS.y);
+    await expect(page.locator('#tankPage')).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath('new-tank.png') });
+    await expectReachable(page, '#tankPage', '#tankPage h2', '#buyTankButton');
+});
+
 test('the welcome-back window fits with enlarged system text', async ({ page }, testInfo) => {
     await seedAwaySave(page, 3);
     await page.goto('./');

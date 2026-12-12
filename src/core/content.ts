@@ -148,17 +148,23 @@ export function speciesPrice(species: Species): number {
  * public/images/缸/. Fish, feed and decorations go between the sand and the frame.
  */
 export interface TankLook {
+    /** Shown when choosing the theme of a new tank. */
+    name: string;
     back: string;
     sand: string;
     frame: string;
 }
 
 export const TANK_LOOKS = {
-    reef: { back: 'reef-back.webp', sand: 'reef-sand.webp', frame: 'reef-frame.webp' },
+    reef: { name: '珊瑚礁', back: 'reef-back.webp', sand: 'reef-sand.webp', frame: 'reef-frame.webp' },
+    fresh: { name: '熱帶淡水', back: 'fresh-back.webp', sand: 'fresh-sand.webp', frame: 'fresh-frame.webp' },
 } as const satisfies Record<string, TankLook>;
 
 export type TankTheme = keyof typeof TANK_LOOKS;
 export const TANK_THEMES = Object.keys(TANK_LOOKS) as TankTheme[];
+
+/** A theme's picture files, back to front. */
+export const tankLayers = (look: TankLook): string[] => [look.back, look.sand, look.frame];
 
 /**
  * The two pictures that stand for a whole kind, overlapped on its tab in the shop and the drawer

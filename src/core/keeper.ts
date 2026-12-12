@@ -1,8 +1,8 @@
 // Applies the money and growth rules to a player's progress. No drawing and no storage:
 // the scene calls in when something happens on screen and saves `progress` afterwards.
 
-import { decorationById, decorationPrice, speciesPrice, speciesById } from './content';
-import { ECONOMY, addXp, canAfford, coinsPerPortion, fishCapacity, idlePortions, shareIdleFeed } from './economy';
+import { type TankTheme, decorationById, decorationPrice, speciesPrice, speciesById } from './content';
+import { ECONOMY, addXp, canAfford, coinsPerPortion, fishCapacity, idlePortions, nextTankPrice, shareIdleFeed } from './economy';
 import { type PlacedDecor, type Progress, type TankState, decorInDrawer, inDrawer } from './progress';
 
 const MS_PER_MINUTE = 60_000;
@@ -160,6 +160,39 @@ export class Keeper {
 
     markSeen(now: number) {
         this.progress.lastSeen = now;
+    }
+
+    // ---- tanks (docs/core-design.md「缸」) -------------------------------
+
+    /**
+     * Puts another tank on screen. `onScreen` is the feed lying in the one being left: it stays
+     * there as pellets, with the idle feed that had not fallen yet, to be eaten when it is back.
+     */
+    switchTank(index: number, onScreen: readonly number[]) {
+        if (index < 0 || index >= this.progress.tanks.length) throw new Error(`no tank ${index}`);
+        this.syncPellets(onScreen);
+        this.idleBudget = 0;
+        this.progress.currentTank = index;
+    }
+
+    /** What the next tank costs, or null when every tank there can be is owned. */
+    get nextTankPrice(): number | null {
+        return nextTankPrice(this.progress.tanks.length);
+    }
+
+    /**
+     * Buys a new, empty tank of this theme and puts it on screen. Fish waiting for room swim into it.
+     * Returns the new tank's index, or null when it cannot be afforded or there are already as many as can be.
+     */
+    buyTank(theme: TankTheme, onScreen: readonly number[]): number | null {
+        const price = this.nextTankPrice;
+        if (price === null || !canAfford(this.progress.coins, price)) return null;
+        this.progress.coins -= price;
+        const tank: TankState = { theme, level: 1, xp: 0, fish: [], pellets: [], decor: [] };
+        this.progress.tanks.push(tank);
+        this.fillFromDrawer(tank);
+        this.switchTank(this.progress.tanks.length - 1, onScreen);
+        return this.progress.currentTank;
     }
 
     /**

@@ -165,6 +165,35 @@ describe('arranging', () => {
     });
 });
 
+describe('more tanks', () => {
+    it('a new tank costs coins, starts empty and on screen, and fish waiting for room swim in', () => {
+        const k = keeper();
+        k.progress.waiting = ['shark'];
+        k.progress.owned.shark = 1;
+        const price = k.nextTankPrice!;
+        expect(price).toBe(ECONOMY.tankPriceFirst);
+        k.progress.coins = price - 1;
+        expect(k.buyTank('reef', [])).toBeNull();
+        k.progress.coins = price;
+        expect(k.buyTank('reef', [])).toBe(1);
+        expect(k.progress.coins).toBe(0);
+        expect(k.tank).toMatchObject({ level: 1, fish: ['shark'], decor: [] });
+        expect(k.progress.waiting).toEqual([]);
+    });
+
+    it('feed left in a tank stays there, idle feed included, until it is back on screen', () => {
+        const k = keeper();
+        k.progress.tanks.push({ theme: 'reef', level: 1, xp: 0, fish: [], pellets: [], decor: [] });
+        k.accrueIdle(MINUTE);
+        const waiting = k.idleWaiting;
+        k.switchTank(1, [3]);
+        expect(k.progress.tanks[0].pellets).toEqual([3, waiting]);
+        expect(k.idleWaiting).toBe(0);
+        k.switchTank(0, []);
+        expect(k.tank.pellets).toEqual([3, waiting]);
+    });
+});
+
 describe('freeSandSpot', () => {
     it('spreads decorations out instead of piling them up', () => {
         expect(freeSandSpot([])).toBeCloseTo((SAND_LEFT + SAND_RIGHT) / 2);

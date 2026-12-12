@@ -132,8 +132,8 @@ export class Arranger {
         this.tools.setVisible(false);
     }
 
-    /** Pictures load after play starts: an open drawer redraws as each one arrives. */
-    textureReady() {
+    /** Redraws an open drawer: pictures load after play starts and arrive one by one, and the tank on screen can change. */
+    refresh() {
         if (this.active) this.render();
     }
 

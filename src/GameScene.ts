@@ -12,7 +12,7 @@ import {
     fishTextureKey,
 } from './config';
 import { COLOR_COUNT, COLS, ROWS } from './core/board';
-import { DECORATIONS, SPECIES, TANK_LOOKS, rigParts } from './core/content';
+import { DECORATIONS, SPECIES, TANK_LOOKS, TANK_THEMES, rigParts, tankLayers } from './core/content';
 import { feedFromClear, fishCapacity, xpToNextLevel } from './core/economy';
 import { type AwayReport, Keeper, type Purchase } from './core/keeper';
 import { type Progress, VOLUME_MAX, parseProgress, serializeProgress } from './core/progress';
@@ -26,6 +26,7 @@ import { ARRANGE_TOOLS, arrangeToolArt, arrangeToolKey } from './view/arrangeArt
 import { BoardView } from './view/BoardView';
 import { Hud } from './view/Hud';
 import { LevelUp } from './view/LevelUp';
+import { TankSwitcher } from './view/TankSwitcher';
 import { LEVEL_ART, type LevelArtKey, levelArtUrl } from './view/levelUpArt';
 import { COIN_ART, FISH_GLYPH_ART, FISH_GLYPH_KEY } from './view/hudArt';
 import { ORB_ART, ORB_TEXTURE_SIZE, orbTextureKey } from './view/orbArt';
@@ -65,6 +66,7 @@ export class GameScene extends Phaser.Scene {
     private arranger!: Arranger;
     private hud!: Hud;
     private levelUp!: LevelUp;
+    private switcher!: TankSwitcher;
     private ui!: Ui;
     private title: TitleScreen | null = null;
     /** Null when the browser has no Web Audio and Phaser fell back to <audio>. */
@@ -102,7 +104,7 @@ export class GameScene extends Phaser.Scene {
         this.load.svg(COIN_KEY, COIN_ART, { width: HUD_ART_SIZE, height: HUD_ART_SIZE });
         this.load.svg(FISH_GLYPH_KEY, FISH_GLYPH_ART);
         for (const key of Object.keys(LEVEL_ART) as LevelArtKey[]) this.load.svg(key, levelArtUrl(key));
-        for (const file of Object.values(TANK_LOOKS[this.keeper.tank.theme])) this.load.image(tankLayerKey(file), tankLayerUrl(file));
+        for (const file of tankLayers(TANK_LOOKS[this.keeper.tank.theme])) this.load.image(tankLayerKey(file), tankLayerUrl(file));
         this.load.on(Phaser.Loader.Events.PROGRESS, showLoadingProgress);
     }
 
@@ -111,7 +113,7 @@ export class GameScene extends Phaser.Scene {
         this.load.on(Phaser.Loader.Events.FILE_COMPLETE, (key: string) => {
             if (key === FOOD_KEY) this.showSavedPellets();
             else this.aquarium.textureReady();
-            this.arranger.textureReady();
+            this.arranger.refresh();
         });
         for (const s of SPECIES) {
             // Rigged ones also load their whole picture: the drawer shows it.
@@ -119,6 +121,10 @@ export class GameScene extends Phaser.Scene {
             for (const file of files) this.load.image(fishTextureKey(file), `images/水族/${file}`);
         }
         for (const tool of ARRANGE_TOOLS) this.load.svg(arrangeToolKey(tool), arrangeToolArt(tool));
+        // The other themes, for switching tanks and buying one; themes share some pictures.
+        for (const file of new Set(TANK_THEMES.flatMap((t) => tankLayers(TANK_LOOKS[t])))) {
+            if (!this.textures.exists(tankLayerKey(file))) this.load.image(tankLayerKey(file), tankLayerUrl(file));
+        }
         for (const d of DECORATIONS) this.load.image(decorTextureKey(d.id), decorImageUrl(d.file));
         this.load.image(FOOD_KEY, 'images/飼料/1.webp');
         this.load.audio(SWAP_SOUND_KEY, 'sounds/change.mp3');
@@ -167,6 +173,14 @@ export class GameScene extends Phaser.Scene {
         });
         this.hud = new Hud(this);
         this.hud.setVisible(false);
+        this.switcher = new TankSwitcher(this, {
+            show: (index) => this.showTank(index),
+            buy: () => {
+                const price = this.keeper.nextTankPrice;
+                if (price !== null) this.ui.showTankShop(price);
+            },
+        });
+        this.switcher.setVisible(false);
         this.levelUp = new LevelUp(this);
         this.title = new TitleScreen(this);
 
@@ -181,6 +195,7 @@ export class GameScene extends Phaser.Scene {
             if (this.title) {
                 this.title.dismiss(() => {
                     this.hud.setVisible(true);
+                    this.switcher.setVisible(true);
                     showGameControls();
                     this.comeBack();
                     this.playing = true;
@@ -188,6 +203,7 @@ export class GameScene extends Phaser.Scene {
                 this.title = null;
                 return;
             }
+            if (this.switcher.pointerDown(p.x, p.y)) return;
             if (this.arranger.pointerDown(p.x, p.y)) return;
             this.board.pointerDown(p.x, p.y);
         });
@@ -254,6 +270,11 @@ export class GameScene extends Phaser.Scene {
                 this.saveSoon();
             },
             onArrange: () => this.setArranging(true),
+            onBuyTank: (theme) => {
+                if (this.keeper.buyTank(theme, this.feedOnScreen()) === null) return false;
+                this.enterTank();
+                return true;
+            },
             onTankInView: () => this.showWhatWasCovered(),
             onExport: () => this.serialize(),
             onImport: async (text) => {
@@ -268,6 +289,31 @@ export class GameScene extends Phaser.Scene {
             },
             restorable: async () => (await this.store.backups(Date.now()))[0]?.text ?? null,
         });
+    }
+
+    // ---- tanks ---------------------------------------------------------
+
+    /** The feed in the tank on screen, as the save should record it. */
+    private feedOnScreen() {
+        return this.pelletsShown ? this.aquarium.pelletPortions() : [...this.keeper.tank.pellets];
+    }
+
+    private showTank(index: number) {
+        this.keeper.switchTank(index, this.feedOnScreen());
+        this.enterTank();
+    }
+
+    /** Puts the keeper's current tank on screen: its theme, fish, decorations and the feed left in it. */
+    private enterTank() {
+        const t = this.keeper.tank;
+        this.aquarium.setLook(TANK_LOOKS[t.theme]);
+        this.aquarium.clearPellets();
+        if (this.pelletsShown) this.aquarium.restorePellets(t.pellets);
+        this.aquarium.setFish(t.fish);
+        this.aquarium.setDecor(t.decor);
+        this.arranger.refresh();
+        this.showCoinsAndTank();
+        this.saveSoon();
     }
 
     /** Arranging puts the board away for the drawer (docs/core-design.md「布置」); 完成 brings it back. */
@@ -348,6 +394,7 @@ export class GameScene extends Phaser.Scene {
         this.hud.setCoins(this.progress.coins);
         const t = this.keeper.tank;
         this.hud.setTank(t.level, t.xp / xpToNextLevel(t.level), t.fish.length, fishCapacity(t.level));
+        this.switcher.set(this.progress.tanks.length, this.progress.currentTank, this.keeper.nextTankPrice !== null);
         this.ui.refreshShop();
     }
 
@@ -410,6 +457,7 @@ export class GameScene extends Phaser.Scene {
         this.arranger.layout({ x: 0, y: 0, w: tank.w, h: tank.h }, { x: boardX, y: boardY, w: width - boardX, h: height - boardY }, px);
         this.hud.layout(tank.w, tank.h, px);
         this.levelUp.layout(tank.w, tank.h, px);
+        this.switcher.layout(tank.w, tank.h, px);
         this.title?.layout(width, height, tank.w, tank.h, px);
         const edge = 8;
         placeRail((width - tank.w) / px + edge, (height - tank.h) / px + edge);

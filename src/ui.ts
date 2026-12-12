@@ -1,7 +1,18 @@
 // The HTML controls drawn over the canvas: buttons and the windows they open.
 
-import { decorImageUrl } from './config';
-import { DECORATIONS, KIND_ART, SPECIES, decorationById, decorationPrice, speciesById, speciesPrice } from './core/content';
+import { decorImageUrl, tankLayerUrl } from './config';
+import {
+    DECORATIONS,
+    KIND_ART,
+    SPECIES,
+    TANK_LOOKS,
+    TANK_THEMES,
+    type TankTheme,
+    decorationById,
+    decorationPrice,
+    speciesById,
+    speciesPrice,
+} from './core/content';
 import { canAfford } from './core/economy';
 import { formatCoins, formatDuration } from './core/format';
 import type { AwayReport, Purchase, ShopKind } from './core/keeper';
@@ -29,6 +40,8 @@ export interface UiHandlers {
     onUndo(purchase: Purchase): void;
     /** The 布置 button: the board makes way for the drawer. */
     onArrange(): void;
+    /** Buys a new tank of this theme; false when it can't be afforded. */
+    onBuyTank(theme: TankTheme): boolean;
     /** The last open panel closed: the tank is in view again. */
     onTankInView(): void;
     /** The save as text, to download. */
@@ -151,6 +164,9 @@ function bindDialogs(onAllClosed: () => void) {
 export class Ui {
     private readonly shop = byId<HTMLDialogElement>('shopPage');
     private readonly away = byId<HTMLDialogElement>('awayPage');
+    private readonly tankPage = byId<HTMLDialogElement>('tankPage');
+    private tankTheme: TankTheme = TANK_THEMES[0];
+    private tankPrice = 0;
     private undoTimer = 0;
     private shopKind: ShopKind = 'fish';
     /** The shown page's price buttons, enabled while the balance covers them. */
@@ -340,6 +356,50 @@ export class Ui {
     /** Coins changed while the shop is open (fish keep eating): refresh what can be afforded. */
     refreshShop() {
         if (this.shop.open) this.showShopCoins(this.progress().coins);
+        if (this.tankPage.open) this.showTankChoice();
+    }
+
+    // ---- a new tank (docs/core-design.md「缸」: the confirm sheet picks the theme) ----
+
+    showTankShop(price: number) {
+        this.tankPrice = price;
+        const list = byId('themeList');
+        list.replaceChildren(
+            ...TANK_THEMES.map((theme) => {
+                const look = TANK_LOOKS[theme];
+                const card = document.createElement('button');
+                card.className = 'shop-item theme-card';
+                card.setAttribute('role', 'radio');
+                card.dataset.theme = theme;
+                const preview = Object.assign(document.createElement('span'), { className: 'theme-preview' });
+                preview.append(
+                    Object.assign(document.createElement('img'), { src: tankLayerUrl(look.back), alt: '' }),
+                    Object.assign(document.createElement('img'), { src: tankLayerUrl(look.sand), alt: '' }),
+                );
+                card.append(preview, Object.assign(document.createElement('span'), { className: 'shop-name', textContent: look.name }));
+                card.addEventListener('click', () => {
+                    this.tankTheme = theme;
+                    this.showTankChoice();
+                });
+                return card;
+            }),
+        );
+        const buy = byId<HTMLButtonElement>('buyTankButton');
+        buy.replaceChildren(document.createTextNode('買下 '), coinIcon(), ` ${formatCoins(price)}`);
+        buy.onclick = () => {
+            if (this.handlers.onBuyTank(this.tankTheme)) this.tankPage.close();
+        };
+        this.showTankChoice();
+        openPanel(this.tankPage);
+    }
+
+    private showTankChoice() {
+        for (const card of byId('themeList').querySelectorAll<HTMLElement>('.theme-card')) {
+            card.setAttribute('aria-checked', String(card.dataset.theme === this.tankTheme));
+        }
+        const coins = this.progress().coins;
+        byId('tankCoins').replaceChildren(coinIcon(), ` ${formatCoins(coins)}`);
+        byId<HTMLButtonElement>('buyTankButton').disabled = !canAfford(coins, this.tankPrice);
     }
 
     // ---- coming back ---------------------------------------------------

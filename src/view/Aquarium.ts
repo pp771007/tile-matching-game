@@ -187,7 +187,7 @@ export class Aquarium {
 
     constructor(
         private readonly scene: Phaser.Scene,
-        look: TankLook,
+        private look: TankLook,
         private readonly hooks: AquariumHooks,
     ) {
         this.layer = scene.add.container(0, 0);
@@ -345,8 +345,27 @@ export class Aquarium {
         for (const id of ids) this.addFish(id, false);
     }
 
+    /** Another tank's theme; a picture still loading keeps the old one until it arrives. */
+    setLook(look: TankLook) {
+        this.look = look;
+        this.showLook();
+    }
+
+    private showLook() {
+        const layers: [Phaser.GameObjects.Image, string][] = [
+            [this.back, this.look.back],
+            [this.sand, this.look.sand],
+            [this.frame, this.look.frame],
+        ];
+        for (const [picture, file] of layers) {
+            const key = tankLayerKey(file);
+            if (picture.texture.key !== key && this.scene.textures.exists(key)) picture.setTexture(key).setDisplaySize(this.width, this.height);
+        }
+    }
+
     /** Call when a texture finishes loading. */
     textureReady() {
+        this.showLook();
         const waiting = this.waiting;
         this.waiting = [];
         for (const id of waiting) this.addFish(id, false);
