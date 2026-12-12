@@ -12,6 +12,7 @@ import {
     rigParts,
     speciesById,
 } from '../core/content';
+import type { ShopKind } from '../core/keeper';
 import type { PlacedDecor } from '../core/progress';
 
 // How the tank looks and moves (docs/core-design.md「魚的動作」). Purely visual: it reports which
@@ -91,9 +92,6 @@ const DECOR_SQUASH = 0.88;
 /** Crab limbs, in radians: legs swing while walking; claws lift in turn, and snap toward the mouth on a bite. */
 const LEG_SWING = 0.22;
 const LEG_BEAT = 9;
-/** Wing beats per second of a creature seen from above, and how far each beat narrows it. */
-const GLIDE_BEAT = 0.45;
-const GLIDE_SWEEP = 0.14;
 const CLAW_LIFT = 0.28;
 const CLAW_LIFT_RATE = 1.2;
 const CLAW_BITE = 0.5;
@@ -151,6 +149,11 @@ interface Bubble {
 export interface AquariumHooks {
     /** A pellet was eaten at (x, y) in scene coordinates. */
     onEat(portions: number, x: number, y: number): void;
+}
+
+/** A creature in the tank, as arranging sees it. */
+export interface TankFish {
+    readonly species: Species;
 }
 
 /** A decoration in the tank; `img` is null while its art is loading. */
@@ -408,6 +411,71 @@ export class Aquarium {
         }
     }
 
+    // ---- arranging -----------------------------------------------------
+
+    /** The front-most creature under a point in scene coordinates, or null. */
+    fishAt(x: number, y: number): TankFish | null {
+        const lx = x - this.layer.x;
+        const ly = y - this.layer.y;
+        for (let i = this.creatures.length - 1; i >= 0; i--) {
+            const c = this.creatures[i];
+            if (Math.hypot(c.x - lx, c.y - ly) <= this.radius(c)) return c;
+        }
+        return null;
+    }
+
+    /** Lifts a creature out of the water (it is being carried). */
+    takeFish(fish: TankFish) {
+        const c = fish as Creature;
+        c.obj.destroy();
+        this.creatures = this.creatures.filter((o) => o !== c);
+    }
+
+    /** Lets a creature go at a point in scene coordinates, where it was set down. */
+    addFishAt(id: string, x: number, y: number) {
+        this.addFish(id, false);
+        const c = this.creatures.at(-1);
+        if (!c || c.species.id !== id) return;
+        const [lo, hi] = this.swimRange(c);
+        const [top, bottom] = this.band('anywhere');
+        c.x = Phaser.Math.Clamp(x - this.layer.x, lo, hi);
+        c.y = Phaser.Math.Clamp(y - this.layer.y, top, bottom);
+        this.draw(c, 0, 0);
+    }
+
+    /** The front-most decoration under a point in scene coordinates, or null. */
+    decorAt(x: number, y: number): PlacedDecor | null {
+        for (let i = this.decor.length - 1; i >= 0; i--) {
+            const img = this.decor[i].img;
+            if (img?.getBounds().contains(x, y)) return this.decor[i].placed;
+        }
+        return null;
+    }
+
+    /** Moves a decoration's picture while it is dragged along the sand; x in scene coordinates. */
+    showDecorAt(placed: PlacedDecor, x: number) {
+        const d = this.decor.find((o) => o.placed === placed);
+        if (!d?.img) return;
+        const w = d.img.displayWidth;
+        d.img.setX(Phaser.Math.Clamp(x - this.layer.x, this.glass + w / 2, this.width - this.glass - w / 2));
+    }
+
+    /** A decoration's top centre in scene coordinates, where its tools appear. */
+    decorTop(placed: PlacedDecor): { x: number; y: number } | null {
+        const img = this.decor.find((o) => o.placed === placed)?.img;
+        return img ? { x: this.layer.x + img.x, y: this.layer.y + img.y - img.displayHeight } : null;
+    }
+
+    /** How wide a fish or decoration of this size is drawn in this tank. */
+    widthFor(kind: ShopKind, size: number) {
+        return this.width * (kind === 'fish' ? FISH_WIDTH_SHARE : DECOR_WIDTH_SHARE) * size;
+    }
+
+    /** Share of the tank width at a scene x. */
+    shareX(x: number) {
+        return (x - this.layer.x) / this.width;
+    }
+
     /** A creature in parts, centred on its canvas; each limb turns on its joint. */
     private buildRig(rig: Rig): { obj: Phaser.GameObjects.Container; limbs: Limbs } {
         const half = rig.canvas / 2;
@@ -567,15 +635,6 @@ export class Aquarium {
             case 'crawl':
                 o.setPosition(c.x, c.y).setScale(sx, sy).setRotation(Math.sin(c.t * 0.8) * 0.05);
                 return;
-            case 'glide': {
-                // Seen from above, the body looks the same either way it swims: no turning round.
-                // The wings sweep down and up, narrowing the outline, and the body lifts on each beat.
-                c.pulse += dt * GLIDE_BEAT * (0.6 + 0.4 * Math.min(effort, 1.6));
-                const flap = Math.sin(c.pulse * Math.PI * 2);
-                o.setPosition(c.x, c.y - flap * 4 * px).setScale(c.baseScale * (1 - Math.abs(flap) * GLIDE_SWEEP), sy);
-                o.setRotation(Math.sin(c.t * 0.6) * 0.05);
-                return;
-            }
         }
 
         const bend = c.bend!;

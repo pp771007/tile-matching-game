@@ -21,6 +21,8 @@ import { registerServiceWorker } from './pwa';
 import type { SaveStore } from './saveStore';
 import { Ui, hideLoading, placeRail, showGameControls, showLoadingProgress } from './ui';
 import { Aquarium } from './view/Aquarium';
+import { Arranger } from './view/Arranger';
+import { ARRANGE_TOOLS, arrangeToolArt, arrangeToolKey } from './view/arrangeArt';
 import { BoardView } from './view/BoardView';
 import { Hud } from './view/Hud';
 import { LevelUp } from './view/LevelUp';
@@ -60,6 +62,7 @@ export class GameScene extends Phaser.Scene {
     /** The level and fish capacity before level-ups that happened behind a panel; one show covers them all. */
     private unseenLevelUp: { level: number; capacity: number } | null = null;
     private board!: BoardView;
+    private arranger!: Arranger;
     private hud!: Hud;
     private levelUp!: LevelUp;
     private ui!: Ui;
@@ -110,9 +113,11 @@ export class GameScene extends Phaser.Scene {
             else this.aquarium.textureReady();
         });
         for (const s of SPECIES) {
-            const files = s.rig ? rigParts(s.rig).map((p) => p.file) : [s.file];
+            // Rigged ones also load their whole picture: the drawer shows it.
+            const files = s.rig ? [s.file, ...rigParts(s.rig).map((p) => p.file)] : [s.file];
             for (const file of files) this.load.image(fishTextureKey(file), `images/水族/${file}`);
         }
+        for (const tool of ARRANGE_TOOLS) this.load.svg(arrangeToolKey(tool), arrangeToolArt(tool));
         for (const d of DECORATIONS) this.load.image(decorTextureKey(d.id), decorImageUrl(d.file));
         this.load.image(FOOD_KEY, 'images/飼料/1.webp');
         this.load.audio(SWAP_SOUND_KEY, 'sounds/change.mp3');
@@ -152,6 +157,13 @@ export class GameScene extends Phaser.Scene {
             onSwap: () => this.playSound(SWAP_SOUND_KEY),
         });
         this.board.autoPlaySpeed = this.progress.settings.autoPlaySpeed;
+        this.arranger = new Arranger(this, this.keeper, this.aquarium, {
+            changed: () => {
+                this.showCoinsAndTank();
+                this.saveSoon();
+            },
+            done: () => this.setArranging(false),
+        });
         this.hud = new Hud(this);
         this.hud.setVisible(false);
         this.levelUp = new LevelUp(this);
@@ -175,11 +187,19 @@ export class GameScene extends Phaser.Scene {
                 this.title = null;
                 return;
             }
+            if (this.arranger.pointerDown(p.x, p.y)) return;
             this.board.pointerDown(p.x, p.y);
         });
-        this.input.on('pointermove', (p: Phaser.Input.Pointer) => this.board.pointerMove(p.x, p.y));
-        this.input.on('pointerup', () => this.board.pointerUp());
-        this.input.on('pointerupoutside', () => this.board.pointerUp());
+        this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
+            if (this.arranger.active) this.arranger.pointerMove(p.x, p.y);
+            else this.board.pointerMove(p.x, p.y);
+        });
+        const up = (p: Phaser.Input.Pointer) => {
+            if (this.arranger.active) this.arranger.pointerUp(p.x, p.y);
+            else this.board.pointerUp();
+        };
+        this.input.on('pointerup', up);
+        this.input.on('pointerupoutside', up);
 
         // Leaving: write down when, so the time away can be paid. Coming back: pay it.
         document.addEventListener('visibilitychange', () => {
@@ -232,6 +252,7 @@ export class GameScene extends Phaser.Scene {
                 this.showCoinsAndTank();
                 this.saveSoon();
             },
+            onArrange: () => this.setArranging(true),
             onTankInView: () => this.showWhatWasCovered(),
             onExport: () => this.serialize(),
             onImport: async (text) => {
@@ -246,6 +267,13 @@ export class GameScene extends Phaser.Scene {
             },
             restorable: async () => (await this.store.backups(Date.now()))[0]?.text ?? null,
         });
+    }
+
+    /** Arranging puts the board away for the drawer (docs/core-design.md「布置」); 完成 brings it back. */
+    private setArranging(on: boolean) {
+        this.ui.setArranging(on);
+        this.board.setCellsVisible(!on);
+        this.arranger.setActive(on);
     }
 
     // ---- money ---------------------------------------------------------
@@ -378,6 +406,7 @@ export class GameScene extends Phaser.Scene {
 
         this.aquarium.layout(0, 0, tank.w, tank.h, px);
         this.board.layout(boardX, boardY, width - boardX, height - boardY, px);
+        this.arranger.layout({ x: 0, y: 0, w: tank.w, h: tank.h }, { x: boardX, y: boardY, w: width - boardX, h: height - boardY }, px);
         this.hud.layout(tank.w, tank.h, px);
         this.levelUp.layout(tank.w, tank.h, px);
         this.title?.layout(width, height, tank.w, tank.h, px);

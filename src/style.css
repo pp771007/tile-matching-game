@@ -349,6 +349,11 @@ body.title .play-only {
     pointer-events: auto;
 }
 
+/* Arranging takes the whole tank: the drawer's 完成 brings these back. */
+body.arranging #rail {
+    visibility: hidden;
+}
+
 /* The arrows: a navy outline under a white stroke, arrowheads in between. */
 .hud-arc-outline,
 .hud-arc {

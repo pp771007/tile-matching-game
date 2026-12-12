@@ -1,7 +1,7 @@
 // What can be owned. Ids are stable save keys: never rename one, add a new one instead.
 
 /** How a creature moves; purely visual (docs/core-design.md「魚的動作」). */
-export type Motion = 'swim' | 'big' | 'hover' | 'jelly' | 'seahorse' | 'walk' | 'crawl' | 'glide';
+export type Motion = 'swim' | 'big' | 'hover' | 'jelly' | 'seahorse' | 'walk' | 'crawl';
 
 /** Which depth band of the tank a creature keeps to. */
 export type Band = 'top' | 'middle' | 'lower' | 'floor' | 'anywhere';
@@ -112,7 +112,7 @@ export const SPECIES: readonly Species[] = [
     { id: 'dolphin', name: '海豚', file: '海豚.webp', band: 'top', motion: 'big', speed: 1.9, size: 1.2, priceSlot: 29 },
     { id: 'swordfish', name: '劍旗魚', file: '劍旗魚.webp', band: 'middle', motion: 'big', speed: 2, size: 1.5, priceSlot: 30 },
     { id: 'sunfish', name: '翻車魚', file: '翻車魚.webp', band: 'middle', motion: 'big', speed: 0.8, size: 1.2, priceSlot: 31 },
-    { id: 'manta_ray', name: '鬼蝠魟', file: '鬼蝠魟.webp', band: 'top', motion: 'glide', speed: 1.1, size: 1.2, priceSlot: 32 },
+    { id: 'manta_ray', name: '鬼蝠魟', file: '鬼蝠魟.webp', band: 'top', motion: 'big', speed: 1.1, size: 1.2, priceSlot: 32 },
     { id: 'shark', name: '鯊魚', file: '鯊魚.webp', band: 'middle', motion: 'big', speed: 1.9, size: 1.1, priceSlot: 33 },
     { id: 'narwhal', name: '獨角鯨', file: '獨角鯨.webp', band: 'top', motion: 'big', speed: 1.6, size: 1.2, priceSlot: 34 },
     { id: 'whale', name: '鯨魚', file: '鯨魚.webp', band: 'middle', motion: 'big', speed: 1.7, size: 1.2, priceSlot: 35 },
@@ -159,6 +159,15 @@ export const TANK_LOOKS = {
 
 export type TankTheme = keyof typeof TANK_LOOKS;
 export const TANK_THEMES = Object.keys(TANK_LOOKS) as TankTheme[];
+
+/**
+ * The two pictures that stand for a whole kind, overlapped on its tab in the shop and the drawer
+ * (docs/visual-style.md: two illustrations make "a kind", one would read as that one fish).
+ */
+export const KIND_ART = {
+    fish: ['angelfish', 'clownfish'],
+    decor: ['seaweed', 'rock'],
+} as const;
 
 /** What a new game starts with (docs/core-design.md「開局贈送」). */
 export const STARTING_FISH: readonly string[] = ['clownfish', 'hermit_crab', 'starfish'];

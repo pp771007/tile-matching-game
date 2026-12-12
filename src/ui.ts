@@ -1,7 +1,7 @@
 // The HTML controls drawn over the canvas: buttons and the windows they open.
 
 import { decorImageUrl } from './config';
-import { DECORATIONS, SPECIES, decorationById, decorationPrice, speciesById, speciesPrice } from './core/content';
+import { DECORATIONS, KIND_ART, SPECIES, decorationById, decorationPrice, speciesById, speciesPrice } from './core/content';
 import { canAfford } from './core/economy';
 import { formatCoins, formatDuration } from './core/format';
 import type { AwayReport, Purchase, ShopKind } from './core/keeper';
@@ -27,6 +27,8 @@ export interface UiHandlers {
     onSound(channel: SoundChannel, on: boolean, volume: number, settled: boolean): void;
     onBuy(kind: ShopKind, id: string): Purchase | null;
     onUndo(purchase: Purchase): void;
+    /** The 布置 button: the board makes way for the drawer. */
+    onArrange(): void;
     /** The last open panel closed: the tank is in view again. */
     onTankInView(): void;
     /** The save as text, to download. */
@@ -108,9 +110,9 @@ const WARES: Record<ShopKind, (p: Progress) => Ware[]> = {
  * Each tab's picture: two of what it sells, back one first (docs/visual-style.md). Two, so the tab
  * reads as the whole kind rather than as the one species or decoration that is also for sale.
  */
-const TAB_ART: Record<ShopKind, readonly [string, string]> = {
-    fish: [`images/水族/${speciesById('angelfish')!.file}`, `images/水族/${speciesById('clownfish')!.file}`],
-    decor: [decorImageUrl(decorationById('seaweed')!.file), decorImageUrl(decorationById('rock')!.file)],
+const TAB_ART: Record<ShopKind, readonly string[]> = {
+    fish: KIND_ART.fish.map((id) => `images/水族/${speciesById(id)!.file}`),
+    decor: KIND_ART.decor.map((id) => decorImageUrl(decorationById(id)!.file)),
 };
 
 /** An invisible place to wrap: the undo text keeps names whole (word-break: keep-all) but may break here. */
@@ -175,11 +177,21 @@ export class Ui {
             });
         }
         const autoPlay = byId('autoPlayButton');
-        autoPlay.addEventListener('click', () => {
-            const on = autoPlay.classList.toggle('on');
-            autoPlay.setAttribute('aria-pressed', String(on));
-            handlers.onAutoPlay(on);
-        });
+        autoPlay.addEventListener('click', () => this.setAutoPlay(!autoPlay.classList.contains('on')));
+        byId('arrangeButton').addEventListener('click', () => handlers.onArrange());
+    }
+
+    private setAutoPlay(on: boolean) {
+        const autoPlay = byId('autoPlayButton');
+        autoPlay.classList.toggle('on', on);
+        autoPlay.setAttribute('aria-pressed', String(on));
+        this.handlers.onAutoPlay(on);
+    }
+
+    /** Arranging: the buttons beside the tank step aside, and auto-play stops, as the board is put away. */
+    setArranging(on: boolean) {
+        document.body.classList.toggle('arranging', on);
+        if (on && byId('autoPlayButton').classList.contains('on')) this.setAutoPlay(false);
     }
 
     private bindSettings() {

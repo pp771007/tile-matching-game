@@ -95,6 +95,11 @@ export class BoardView {
         return sprite;
     }
 
+    /** While arranging, the drawer takes the tray: the orbs and their checkerboard step aside. */
+    setCellsVisible(on: boolean) {
+        this.layer.setVisible(on);
+    }
+
     /** Room the tray takes around the cells, in CSS px: gap to the region edge, then the rim. */
     static readonly TRAY_INSET = TRAY_MARGIN + TRAY_RING + TRAY_RIM + TRAY_PADDING;
 

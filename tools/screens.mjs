@@ -38,8 +38,10 @@ const midGame = (over = {}) => ({
     coins: 300,
     tanks: [{ theme: 'reef', level: 3, xp: 40, fish, pellets: [], decor, ...over.tank }],
     currentTank: 0,
-    owned: { clownfish: 2, hermit_crab: 1, sardine: 1 },
-    ownedDecor: { seaweed: 1, rock: 1 },
+    // A few of each kind in the drawer, for the arranging screen.
+    owned: { clownfish: 2, hermit_crab: 1, sardine: 1, goldfish: 2, octopus: 1 },
+    waiting: [],
+    ownedDecor: { seaweed: 1, rock: 1, coral: 1, castle: 1 },
     lastSeen: Date.now() - (over.awayMs ?? 0),
 });
 
@@ -144,6 +146,12 @@ for (const [suffix, viewport, zoom] of [['', PHONE, false], ['-zoom', SMALL_PHON
     await shot(page, `11-welcome-back${suffix}`);
     await page.close();
 
+    page = await open(viewport, { progress: midGame(), zoom });
+    await startPlaying(page);
+    await page.locator('#arrangeButton').click();
+    await shot(page, `13-arrange${suffix}`);
+    await page.close();
+
     page = await open(viewport, { progress: midGame({ tank: NEAR_LEVEL_UP }), zoom });
     await startPlaying(page);
     for (let i = 0; i < 8; i++) {
@@ -153,11 +161,13 @@ for (const [suffix, viewport, zoom] of [['', PHONE, false], ['-zoom', SMALL_PHON
     await page.close();
 }
 
-for (const [name, viewport] of [['13-landscape', LANDSCAPE], ['14-desktop', DESKTOP]]) {
+for (const [name, viewport] of [['14-landscape', LANDSCAPE], ['15-desktop', DESKTOP]]) {
     const page = await open(viewport, { progress: midGame() });
     await shot(page, `${name}-title`);
     await startPlaying(page);
     await shot(page, name);
+    await page.locator('#arrangeButton').click();
+    await shot(page, `${name}-arrange`);
     await page.close();
 }
 
