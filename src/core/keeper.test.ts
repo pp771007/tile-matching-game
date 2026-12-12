@@ -1,15 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { ORB } from './board';
-import { decorationById, decorationPrice, speciesById, speciesPrice } from './content';
+import { STARTING_DECOR, STARTING_FISH, decorationById, decorationPrice, speciesById, speciesPrice } from './content';
 import { ECONOMY, fishCapacity, xpToNextLevel } from './economy';
 import { AWAY_REPORT_MIN_MS, Keeper, SAND_LEFT, SAND_RIGHT, freeSandSpot } from './keeper';
-import { newGame } from './progress';
+import { decorInDrawer, newGame } from './progress';
 
 const NOW = 1_700_000_000_000;
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 
-const keeper = () => new Keeper(newGame(NOW));
+/** A player past the tutorial: its gifts in the tank. */
+const keeper = () => {
+    const k = new Keeper(newGame(NOW));
+    k.skipTutorial();
+    return k;
+};
 
 describe('eating', () => {
     it('earns coins and experience in the tank on screen', () => {
@@ -232,6 +237,29 @@ describe('unlocks', () => {
         expect(k.claimUnlocks(NOON)).toEqual([]);
         expect(k.progress.owned.dolphin).toBe(1);
         expect(k.progress.unlocked).toContain('fish:dolphin');
+    });
+});
+
+describe('the tutorial', () => {
+    it('gives each gift once: a fish swims in, a decoration waits in the drawer', () => {
+        const k = new Keeper(newGame(NOW));
+        expect(k.tank.fish).toEqual([]);
+        expect(k.giveStarter('fish', 'clownfish')).toBe(true);
+        expect(k.giveStarter('fish', 'clownfish')).toBe(false);
+        expect(k.giveStarter('decor', 'seaweed')).toBe(true);
+        expect(k.tank.fish).toEqual(['clownfish']);
+        expect(k.tank.decor).toEqual([]);
+        expect(decorInDrawer(k.progress, 'seaweed')).toBe(1);
+    });
+
+    it('skipping hands over every gift that is left, decorations on the sand', () => {
+        const k = new Keeper(newGame(NOW));
+        k.giveStarter('fish', 'clownfish');
+        k.skipTutorial();
+        expect([...k.tank.fish].sort()).toEqual([...STARTING_FISH].sort());
+        expect(k.tank.decor.map((d) => d.id).sort()).toEqual([...STARTING_DECOR].sort());
+        expect(k.progress.owned.clownfish).toBe(1);
+        expect(k.progress.tutorial).toBe('done');
     });
 });
 

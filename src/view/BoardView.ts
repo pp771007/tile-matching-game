@@ -11,7 +11,7 @@ import {
     findMatchGroups,
     refill,
 } from '../core/board';
-import { solve } from '../core/solver';
+import { type SolverOptions, solve } from '../core/solver';
 import { TIMING } from '../config';
 import { orbTextureKey } from './orbArt';
 
@@ -30,6 +30,9 @@ export interface BoardHooks {
 type State = 'idle' | 'dragging' | 'resolving' | 'autoMoving';
 
 type Sprite = Phaser.GameObjects.Image;
+
+/** The tutorial's demo drag: a few steps, so a new player can follow it. */
+const DEMO_SOLVER: SolverOptions = { maxSteps: 3, beamWidth: 120 };
 
 // The tray matches the windows (src/style.css .panel): navy ring, white rim, light aqua face.
 const TRAY_MARGIN = 6;
@@ -83,6 +86,17 @@ export class BoardView {
 
     get container() {
         return this.layer;
+    }
+
+    /** The cells, in scene px. */
+    get cellsRect() {
+        return { x: this.layer.x, y: this.layer.y, w: this.cell * COLS, h: this.cell * ROWS };
+    }
+
+    /** A short drag that clears something, as cell centres in scene px, for the tutorial's hand; empty while orbs move. */
+    demoPath(): { x: number; y: number }[] {
+        if (this.state !== 'idle') return [];
+        return solve(this.board, DEMO_SOLVER).map((p) => ({ x: this.layer.x + this.center(p.col), y: this.layer.y + this.center(p.row) }));
     }
 
     private center(index: number) {

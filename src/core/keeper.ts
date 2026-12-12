@@ -1,7 +1,7 @@
 // Applies the money and growth rules to a player's progress. No drawing and no storage:
 // the scene calls in when something happens on screen and saves `progress` afterwards.
 
-import { type ShopKind, type TankTheme, decorationById, decorationPrice, speciesPrice, speciesById } from './content';
+import { STARTING_DECOR, STARTING_FISH, type ShopKind, type TankTheme, decorationById, decorationPrice, speciesPrice, speciesById } from './content';
 import { ECONOMY, addXp, canAfford, coinsPerPortion, fishCapacity, idlePortions, nextTankPrice, shareIdleFeed } from './economy';
 import type { Color } from './board';
 import { type PlacedDecor, type Progress, type TankState, decorInDrawer, inDrawer, itemKey } from './progress';
@@ -215,6 +215,33 @@ export class Keeper {
     /** The shop was opened: what unlocked has been seen. */
     seeUnlocks() {
         this.progress.unseen = [];
+    }
+
+    // ---- the new-player tutorial (docs/core-design.md「新手教學」) ----------
+
+    /** A gift of the tutorial, given once: a fish swims into the tank, a decoration waits in the drawer to be placed. */
+    giveStarter(kind: ShopKind, id: string): boolean {
+        const p = this.progress;
+        const owned = kind === 'fish' ? p.owned : p.ownedDecor;
+        if ((owned[id] ?? 0) > 0) return false;
+        owned[id] = 1;
+        if (kind === 'fish') {
+            if (this.hasRoom(this.tank)) this.tank.fish.push(id);
+            else p.waiting.push(id);
+        }
+        return true;
+    }
+
+    /** Skipping hands over every gift, the decorations already standing on the sand. */
+    skipTutorial() {
+        for (const id of STARTING_FISH) this.giveStarter('fish', id);
+        for (const id of STARTING_DECOR) {
+            this.giveStarter('decor', id);
+            if (decorInDrawer(this.progress, id) > 0) {
+                insertBySize(this.tank.decor, { id, x: freeSandSpot(this.tank.decor.map((d) => d.x)), flip: false });
+            }
+        }
+        this.progress.tutorial = 'done';
     }
 
     // ---- tanks (docs/core-design.md「缸」) -------------------------------

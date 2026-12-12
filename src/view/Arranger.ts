@@ -141,6 +141,23 @@ export class Arranger {
         return this.layer.visible;
     }
 
+    /** Opens the drawer on this tab. */
+    showKind(kind: ShopKind) {
+        this.kind = kind;
+        this.scroll = 0;
+        if (this.active) this.render();
+    }
+
+    /** The "完成" button, in scene px. */
+    get doneButton(): Rect {
+        return this.doneRect;
+    }
+
+    /** The first card in the open drawer, in scene px, or null when the drawer is empty. */
+    get firstCell(): Rect | null {
+        return this.items.length > 0 ? this.cellRect(0) : null;
+    }
+
     setActive(on: boolean) {
         this.layer.setVisible(on);
         this.hideTools();

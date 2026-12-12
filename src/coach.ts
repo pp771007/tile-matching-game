@@ -1,0 +1,171 @@
+// The tutorial's coach marks (docs/core-design.md「新手教學」): the page dims except one spot, a hand
+// shows what to do there, one line says it, and "略過" waits top right. Works like driver.js: the shade
+// is an SVG path with a hole cut out (even-odd fill), so taps on the dimmed part stop at the shade and
+// taps in the hole reach whatever is under it, canvas or button alike. Everything here is CSS px.
+
+export interface Point {
+    x: number;
+    y: number;
+}
+
+export interface Spot extends Point {
+    w: number;
+    h: number;
+}
+
+/** What the hand does: taps one point, or drags along a path that is asked for again on every loop. */
+export type HandMove = { kind: 'tap'; at: Point } | { kind: 'drag'; path: () => Point[] };
+
+export interface CoachMark {
+    /** The lit part; null dims nothing, for a step that uses the whole screen. */
+    spot: Spot | null;
+    line: string;
+    hand: HandMove | null;
+}
+
+/** Room around the spot, and its corners. */
+const SPOT_PAD = 6;
+const SPOT_RADIUS = 18;
+/** Gap between the spot and the line of text. */
+const LINE_GAP = 14;
+/** Where the fingertip is in the hand picture, as shares of its width and height. */
+const TIP = { x: 13.4 / 64, y: 7.1 / 72 };
+/** Hand timeline, ms. */
+const TAP_MS = 1100;
+const DRAG_STEP_MS = 380;
+const DRAG_HOLD_MS = 260;
+const DRAG_REST_MS = 700;
+
+const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+
+export class Coach {
+    private readonly root = byId('coach');
+    private readonly shade = document.getElementById('coachShadePath') as unknown as SVGPathElement;
+    private readonly ring = byId('coachRing');
+    private readonly hand = byId('coachHand');
+    private readonly line = byId('coachLine');
+    private mark: CoachMark | null = null;
+    private loop: Animation | null = null;
+
+    constructor(onSkip: () => void) {
+        byId('coachSkip').addEventListener('click', onSkip);
+        window.addEventListener('resize', () => this.mark && this.show(this.mark));
+    }
+
+    show(mark: CoachMark) {
+        this.mark = mark;
+        this.root.hidden = false;
+        this.root.classList.toggle('open', mark.spot !== null);
+        const { innerWidth: w, innerHeight: h } = window;
+        const s = mark.spot && padded(mark.spot);
+        this.shade.setAttribute('d', s ? `M0 0H${w}V${h}H0Z${roundedRect(s)}` : '');
+        Object.assign(this.ring.style, s ? { display: 'block', left: `${s.x}px`, top: `${s.y}px`, width: `${s.w}px`, height: `${s.h}px` } : { display: 'none' });
+
+        this.line.textContent = mark.line;
+        this.line.hidden = mark.line === '';
+        this.placeLine(s);
+        this.home();
+        this.play(mark.hand);
+    }
+
+    hide() {
+        this.mark = null;
+        this.stop();
+        this.home();
+        this.root.hidden = true;
+    }
+
+    /**
+     * The hand taps a button inside an open window, which sits above the page's own layers: it moves into
+     * the card that holds the button, so it scrolls with it.
+     */
+    tapInside(card: HTMLElement, button: HTMLElement) {
+        this.mark = null;
+        this.root.hidden = true;
+        card.append(this.hand);
+        this.hand.classList.add('in-card');
+        const c = card.getBoundingClientRect();
+        const b = button.getBoundingClientRect();
+        this.play({ kind: 'tap', at: { x: b.left - c.left + b.width * 0.6, y: b.top - c.top + b.height * 0.55 } });
+    }
+
+    /** A point of the hand's own layer on the screen: it may sit in a card. */
+    private screenX(x: number) {
+        return this.hand.parentElement === this.root ? x : x + this.hand.parentElement!.getBoundingClientRect().left;
+    }
+
+    private home() {
+        if (this.hand.parentElement !== this.root) this.root.append(this.hand);
+        this.hand.classList.remove('in-card');
+    }
+
+    /** Above the spot when it is in the lower half, below it otherwise; mid screen with no spot. */
+    private placeLine(s: Spot | null) {
+        const st = this.line.style;
+        st.top = st.bottom = '';
+        if (!s) st.top = '40%';
+        else if (s.y + s.h / 2 > window.innerHeight / 2) st.bottom = `${window.innerHeight - s.y + LINE_GAP}px`;
+        else st.top = `${s.y + s.h + LINE_GAP}px`;
+    }
+
+    private stop() {
+        this.loop?.cancel();
+        this.loop = null;
+    }
+
+    private play(move: HandMove | null) {
+        this.stop();
+        this.hand.hidden = move === null;
+        if (!move) return;
+        const w = this.hand.offsetWidth;
+        const h = this.hand.offsetHeight;
+        // The hand reaches in from the side with more room, so it is never cut off at the screen's edge.
+        const first = move.kind === 'tap' ? move.at : move.path()[0];
+        const flip = first !== undefined && this.screenX(first.x) > window.innerWidth / 2;
+        this.hand.classList.toggle('flip', flip);
+        const tipX = flip ? 1 - TIP.x : TIP.x;
+        const at = (p: Point, scale = 1) => `translate(${p.x - tipX * w}px, ${p.y - TIP.y * h}px) scale(${scale})`;
+        this.hand.style.transformOrigin = `${tipX * 100}% ${TIP.y * 100}%`;
+        if (move.kind === 'tap') {
+            const off = { x: move.at.x + (flip ? -1 : 1) * w * 0.25, y: move.at.y + h * 0.3 };
+            this.loop = this.hand.animate(
+                [
+                    { transform: at(off), opacity: 1 },
+                    { transform: at(move.at), offset: 0.35 },
+                    { transform: at(move.at, 0.86), offset: 0.5 },
+                    { transform: at(move.at), offset: 0.62 },
+                    { transform: at(off), opacity: 1 },
+                ],
+                { duration: TAP_MS, iterations: Infinity, easing: 'ease-in-out' },
+            );
+            return;
+        }
+        // One pass along the path, then a new path: the board changes after every move.
+        const path = move.path();
+        if (path.length < 2) {
+            this.hand.hidden = true;
+            this.loop = this.hand.animate([{ opacity: 0 }, { opacity: 0 }], { duration: DRAG_REST_MS });
+            this.loop.onfinish = () => this.play(move);
+            return;
+        }
+        const travel = (path.length - 1) * DRAG_STEP_MS;
+        const total = DRAG_HOLD_MS * 2 + travel + DRAG_REST_MS;
+        const frames: Keyframe[] = [
+            { transform: at(path[0]), opacity: 0, offset: 0 },
+            { transform: at(path[0]), opacity: 1, offset: (DRAG_HOLD_MS * 0.5) / total },
+            { transform: at(path[0], 0.86), opacity: 1, offset: DRAG_HOLD_MS / total },
+            ...path.slice(1).map((p, i) => ({ transform: at(p, 0.86), opacity: 1, offset: (DRAG_HOLD_MS + (i + 1) * DRAG_STEP_MS) / total })),
+            { transform: at(path.at(-1)!), opacity: 1, offset: (DRAG_HOLD_MS * 2 + travel) / total },
+            { transform: at(path.at(-1)!), opacity: 0, offset: 1 },
+        ];
+        this.loop = this.hand.animate(frames, { duration: total, easing: 'linear' });
+        this.loop.onfinish = () => this.play(move);
+    }
+}
+
+const padded = (s: Spot): Spot => ({ x: s.x - SPOT_PAD, y: s.y - SPOT_PAD, w: s.w + 2 * SPOT_PAD, h: s.h + 2 * SPOT_PAD });
+
+function roundedRect({ x, y, w, h }: Spot) {
+    const r = Math.min(SPOT_RADIUS, w / 2, h / 2);
+    return `M${x + r} ${y}H${x + w - r}A${r} ${r} 0 0 1 ${x + w} ${y + r}V${y + h - r}A${r} ${r} 0 0 1 ${x + w - r} ${y + h}H${x + r}A${r} ${r} 0 0 1 ${x} ${y + h - r}V${y + r}A${r} ${r} 0 0 1 ${x + r} ${y}Z`;
+}

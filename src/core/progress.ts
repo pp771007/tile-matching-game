@@ -3,7 +3,7 @@
 
 import { ECONOMY, fishCapacity } from './economy';
 import { COLOR_COUNT } from './board';
-import { STARTING_COINS, STARTING_DECOR, STARTING_FISH, type ShopKind, TANK_THEMES, type TankTheme, decorationById, speciesById } from './content';
+import { STARTING_COINS, STARTING_DECOR, type ShopKind, TANK_THEMES, type TankTheme, decorationById, speciesById } from './content';
 
 export const PROGRESS_VERSION = 1;
 
@@ -64,7 +64,16 @@ export interface Progress {
     unlocked: string[];
     /** Unlocked since the shop was last opened: the shop button's red dot. */
     unseen: string[];
+    /** Where the new-player tutorial is (docs/core-design.md「新手教學」). */
+    tutorial: TutorialStep;
 }
+
+/**
+ * The tutorial's steps in order: drag orbs; the first feed falls and the first fish comes to eat it;
+ * more gifts; place a decoration; open the shop.
+ */
+export const TUTORIAL_STEPS = ['drag', 'feed', 'decor', 'arrange', 'shop', 'done'] as const;
+export type TutorialStep = (typeof TUTORIAL_STEPS)[number];
 
 export interface Feats {
     /** Longest combo of a move made by hand. */
@@ -103,20 +112,22 @@ const countIds = (ids: readonly string[]) => {
     return counts;
 };
 
+/** An empty tank: the tutorial hands out the first fish and decorations as it goes. */
 export function newGame(now: number): Progress {
     return {
         version: PROGRESS_VERSION,
         coins: STARTING_COINS,
-        tanks: [{ theme: 'reef', level: 1, xp: 0, fish: [...STARTING_FISH], pellets: [], decor: startingDecor() }],
+        tanks: [{ theme: 'reef', level: 1, xp: 0, fish: [], pellets: [], decor: [] }],
         currentTank: 0,
-        owned: countIds(STARTING_FISH),
+        owned: {},
         waiting: [],
-        ownedDecor: countIds(STARTING_DECOR),
+        ownedDecor: {},
         lastSeen: now,
         settings: { ...DEFAULT_SETTINGS },
         feats: newFeats(),
         unlocked: [],
         unseen: [],
+        tutorial: TUTORIAL_STEPS[0],
     };
 }
 
@@ -233,6 +244,8 @@ export function sanitizeProgress(raw: unknown, now: number): Progress | null {
         feats: sanitizeFeats(raw.feats),
         unlocked: itemKeys(raw.unlocked),
         unseen: itemKeys(raw.unseen),
+        // Saves from before the tutorial already started with the gifts.
+        tutorial: TUTORIAL_STEPS.find((s) => s === raw.tutorial) ?? 'done',
     };
 }
 

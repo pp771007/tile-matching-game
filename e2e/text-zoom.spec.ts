@@ -87,8 +87,14 @@ test('settings stay reachable with enlarged system text', async ({ page }, testI
     // Play controls wait for the game to start: buying from the title screen would skip it.
     await expect(page.locator('#shopButton')).toBeHidden();
 
-    // The first tap leaves the title screen and brings out the game's buttons.
+    // The first tap leaves the title screen and a new game starts with the tutorial.
     await page.locator('#game canvas').click();
+    await expect(page.locator('#coachLine')).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath('tutorial.png') });
+    expectInside(await box(page, '#coachLine'), SCREEN);
+    expectInside(await box(page, '#coachSkip'), SCREEN);
+    await page.locator('#coachSkip').click();
+    await expect(page.locator('#coach')).toBeHidden();
     await expect(page.locator('#settingsButton')).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath('main.png') });
 
@@ -134,6 +140,7 @@ test('the new-tank window fits with enlarged system text', async ({ page }, test
     await page.locator('#game canvas').click();
     // The play buttons come out once the title has faded; the row under the tank answers from then on.
     await expect(page.locator('#shopButton')).toBeVisible();
+    await page.locator('#coachSkip').click();
     await page.mouse.click(NEW_TANK_PLUS.x, NEW_TANK_PLUS.y);
     await expect(page.locator('#tankPage')).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath('new-tank.png') });

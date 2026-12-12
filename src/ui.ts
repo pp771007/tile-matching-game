@@ -194,9 +194,9 @@ export class Ui {
         byId('shopButton').addEventListener('click', () => {
             // What unlocked since the last visit keeps its mark for this whole visit.
             this.freshInShop = new Set(this.progress().unseen);
-            this.handlers.onShopOpened();
             this.renderShop();
             openPanel(this.shop);
+            this.handlers.onShopOpened();
         });
         this.shop.addEventListener('close', () => this.hideUndo());
         for (const tab of this.shop.querySelectorAll<HTMLButtonElement>('[data-shop-kind]')) {
@@ -376,6 +376,12 @@ export class Ui {
     /** A panel covers the tank, so what happens in it would go unseen. */
     get tankCovered() {
         return panels().some((d) => d.open);
+    }
+
+    /** The cheapest thing on the open shop page that can be bought now, and its card: the tutorial points at it. */
+    firstAffordable() {
+        const button = byId('shopList').querySelector<HTMLElement>('.shop-item button:not([disabled])');
+        return button ? { card: button.closest<HTMLElement>('.shop-item')!, button } : null;
     }
 
     /** The shop button's red dot: only for something newly unlocked (docs/core-design.md「介面」). */

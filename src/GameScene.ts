@@ -28,6 +28,7 @@ import { Hud } from './view/Hud';
 import { LevelUp } from './view/LevelUp';
 import { TankSwitcher } from './view/TankSwitcher';
 import { UNLOCK_GAP_MS, UnlockBanner } from './view/UnlockBanner';
+import { Tutorial } from './tutorial';
 import { LEVEL_ART, type LevelArtKey, levelArtUrl } from './view/levelUpArt';
 import { COIN_ART, FISH_GLYPH_ART, FISH_GLYPH_KEY } from './view/hudArt';
 import { ORB_ART, ORB_TEXTURE_SIZE, orbTextureKey } from './view/orbArt';
@@ -37,6 +38,8 @@ import { TitleScreen } from './view/TitleScreen';
 const TANK_MIN_WIDTH_SHARE = 0.75;
 /** Portrait: the board takes at most this share of the screen height. */
 const BOARD_MAX_HEIGHT_SHARE = 0.5;
+/** Feed the tutorial puts in the tank when the first fish would find none (after a reload mid-step). */
+const TUTORIAL_FEED = 6;
 /** How often to look for unlocks that need no action, such as night falling. */
 const UNLOCK_CHECK_MS = 60_000;
 /** Saves are gathered for this long so a burst of coins is one write. */
@@ -66,6 +69,7 @@ export class GameScene extends Phaser.Scene {
     /** Unlocked while the tank was covered or before play began: celebrated once it is in view. */
     private gifts: Gift[] = [];
     private unlockBanner!: UnlockBanner;
+    private tutorial!: Tutorial;
     private tankSize = { w: 1, h: 1 };
     /** The level and fish capacity before level-ups that happened behind a panel; one show covers them all. */
     private unseenLevelUp: { level: number; capacity: number } | null = null;
@@ -170,6 +174,7 @@ export class GameScene extends Phaser.Scene {
                 this.aquarium.dropFeed(feedFromClear(orbs, combo));
                 this.keeper.recordClear(combo, orbs, color);
                 this.checkUnlocks();
+                this.tutorial.cleared();
             },
             onSwap: () => this.playSound(SWAP_SOUND_KEY),
         });
@@ -179,6 +184,7 @@ export class GameScene extends Phaser.Scene {
                 this.checkUnlocks();
                 this.showCoinsAndTank();
                 this.saveSoon();
+                this.tutorial.arranged();
             },
             done: () => this.setArranging(false),
         });
@@ -203,6 +209,7 @@ export class GameScene extends Phaser.Scene {
         }
         this.applySound();
         this.bindUi();
+        this.tutorial = this.createTutorial();
 
         this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
             if (this.title) {
@@ -213,6 +220,7 @@ export class GameScene extends Phaser.Scene {
                     this.playing = true;
                     this.comeBack();
                     this.showGifts(0);
+                    this.tutorial.start();
                 });
                 this.title = null;
                 return;
@@ -276,6 +284,7 @@ export class GameScene extends Phaser.Scene {
                 this.checkUnlocks();
                 this.showCoinsAndTank();
                 this.saveSoon();
+                this.tutorial.shopDone();
                 return purchase;
             },
             onUndo: (purchase) => {
@@ -290,13 +299,17 @@ export class GameScene extends Phaser.Scene {
                 this.keeper.seeUnlocks();
                 this.ui.setShopNew(false);
                 this.saveSoon();
+                this.tutorial.shopOpened();
             },
             onBuyTank: (theme) => {
                 if (this.keeper.buyTank(theme, this.feedOnScreen()) === null) return false;
                 this.enterTank();
                 return true;
             },
-            onTankInView: () => this.showWhatWasCovered(),
+            onTankInView: () => {
+                this.showWhatWasCovered();
+                this.tutorial.shopDone();
+            },
             onExport: () => this.serialize(),
             onImport: async (text) => {
                 const now = Date.now();
@@ -342,6 +355,57 @@ export class GameScene extends Phaser.Scene {
         this.ui.setArranging(on);
         this.board.setCellsVisible(!on);
         this.arranger.setActive(on);
+        this.tutorial.arrangingChanged();
+    }
+
+    // ---- the new-player tutorial (docs/core-design.md「新手教學」) ----------
+
+    private createTutorial() {
+        const css = (r: { x: number; y: number; w: number; h: number }) => {
+            const px = 1 / this.scale.zoom;
+            return { x: r.x / px, y: r.y / px, w: r.w / px, h: r.h / px };
+        };
+        return new Tutorial({
+            keeper: this.keeper,
+            cells: () => css(this.board.cellsRect),
+            tank: () => css({ x: 0, y: 0, ...this.tankSize }),
+            demoPath: () => this.board.demoPath().map((p) => ({ x: p.x * this.scale.zoom, y: p.y * this.scale.zoom })),
+            arranging: () => this.arranger.active,
+            decorDrawerCell: () => {
+                this.arranger.showKind('decor');
+                const cell = this.arranger.firstCell;
+                return cell && css(cell);
+            },
+            arrangeDone: () => css(this.arranger.doneButton),
+            feedTank: () => {
+                if (this.aquarium.pelletPortions().length === 0) this.aquarium.dropFeed(TUTORIAL_FEED);
+            },
+            welcome: (gifts, then) => {
+                gifts.forEach((g, i) => this.time.delayedCall(i * UNLOCK_GAP_MS, () => this.welcomeStarter(g.kind, g.id)));
+                this.time.delayedCall(gifts.length * UNLOCK_GAP_MS, then);
+            },
+            refresh: () => {
+                this.aquarium.setFish(this.keeper.tank.fish);
+                this.aquarium.setDecor(this.keeper.tank.decor);
+                this.showCoinsAndTank();
+            },
+            affordable: () => this.ui.firstAffordable(),
+            finished: () => this.checkUnlocks(),
+            save: () => this.saveSoon(),
+        });
+    }
+
+    /** A tutorial gift arrives: a fish swims into the tank, a decoration goes into the drawer behind "布置". */
+    private welcomeStarter(kind: 'fish' | 'decor', id: string) {
+        if (kind === 'fish') {
+            this.celebrate({ kind, id, placedIn: this.progress.tanks[this.progress.currentTank].fish.includes(id) ? this.progress.currentTank : null });
+            return;
+        }
+        const decoration = decorationById(id)!;
+        const button = document.getElementById('arrangeButton')!.getBoundingClientRect();
+        const px = 1 / this.scale.zoom;
+        const at = { x: (button.left + button.width / 2) * px, y: (button.top + button.height / 2) * px };
+        this.unlockBanner.play(decorTextureKey(id), '新裝飾！', decoration.name, at, button.width * px * 0.6, () => undefined);
     }
 
     // ---- money ---------------------------------------------------------
@@ -351,6 +415,7 @@ export class GameScene extends Phaser.Scene {
         const capacityBefore = fishCapacity(before);
         const result = this.keeper.eat(portions);
         this.hud.earn(result.coins, x, y);
+        this.tutorial.earned();
         this.joining.push(...result.joined);
         if (result.levelsGained > 0 && !this.unseenLevelUp) {
             this.hud.holdLevel(before, capacityBefore);
@@ -392,6 +457,8 @@ export class GameScene extends Phaser.Scene {
 
     /** Hands out what has come true; the celebration waits until the tank is in view. */
     private checkUnlocks() {
+        // The tutorial hands out its own gifts; others wait until it is over.
+        if (this.tutorial?.active) return;
         const gifts = this.keeper.claimUnlocks(new Date());
         if (gifts.length === 0) return;
         this.gifts.push(...gifts);
@@ -541,6 +608,7 @@ export class GameScene extends Phaser.Scene {
         this.levelUp.layout(tank.w, tank.h, px);
         this.unlockBanner.layout(tank.w, tank.h, px);
         this.tankSize = tank;
+        this.tutorial?.relayout();
         this.switcher.layout(tank.w, tank.h, px);
         this.title?.layout(width, height, tank.w, tank.h, px);
         const edge = 8;

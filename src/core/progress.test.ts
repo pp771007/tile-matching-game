@@ -1,18 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import { fishCapacity } from './economy';
-import { STARTING_COINS, STARTING_DECOR, STARTING_FISH } from './content';
+import { STARTING_COINS, STARTING_DECOR } from './content';
 import { DEFAULT_SETTINGS, inDrawer, newGame, parseProgress, sanitizeProgress, serializeProgress } from './progress';
 
 const NOW = 1_700_000_000_000;
 
 describe('newGame', () => {
-    it('starts with the gift fish in one tank and the gift coins', () => {
+    it('starts with an empty tank, the gift coins and the tutorial ahead', () => {
         const p = newGame(NOW);
         expect(p.coins).toBe(STARTING_COINS);
         expect(p.tanks).toHaveLength(1);
-        expect(p.tanks[0].fish).toEqual(STARTING_FISH);
-        expect(p.tanks[0].decor.map((d) => d.id).sort()).toEqual([...STARTING_DECOR].sort());
+        expect(p.tanks[0].fish).toEqual([]);
+        expect(p.tanks[0].decor).toEqual([]);
+        expect(p.tutorial).toBe('drag');
         expect(p.lastSeen).toBe(NOW);
+    });
+
+    it('does not put saves from before the tutorial through it', () => {
+        const p = sanitizeProgress({ version: 1, tanks: [{ level: 1, fish: ['clownfish'] }], owned: { clownfish: 1 } }, NOW)!;
+        expect(p.tutorial).toBe('done');
     });
 });
 

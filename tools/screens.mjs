@@ -132,7 +132,21 @@ for (const [suffix, viewport, zoom] of [['', PHONE, false], ['-zoom', SMALL_PHON
     page = await open(viewport, { zoom });
     await shot(page, `02-title-new-game${suffix}`);
     await startPlaying(page);
+    await shot(page, `03-tutorial-drag${suffix}`);
+    await page.locator('#coachSkip').click();
     await shot(page, `03-main-new-game${suffix}`);
+    await page.close();
+
+    // The tutorial's later steps, from a save part way through: the gifts are in, a decoration is placed.
+    page = await open(viewport, { progress: { ...midGame({ coins: 70, tank: { level: 1, fish: ['clownfish', 'hermit_crab', 'starfish'], decor: [] } }), tutorial: 'arrange' }, zoom });
+    await startPlaying(page);
+    await shot(page, `03-tutorial-arrange${suffix}`);
+    await page.close();
+    page = await open(viewport, { progress: { ...midGame({ coins: 70, tank: { level: 1, fish: ['clownfish', 'hermit_crab', 'starfish'] } }), tutorial: 'shop' }, zoom });
+    await startPlaying(page);
+    await shot(page, `03-tutorial-shop${suffix}`);
+    await page.locator('#shopButton').click();
+    await shot(page, `03-tutorial-shop-open${suffix}`);
     await page.close();
 
     page = await open(viewport, { progress: midGame(), zoom });
