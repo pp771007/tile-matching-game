@@ -24,6 +24,11 @@ const SPLASH_ART = [...readFileSync(new URL('../index.html', import.meta.url), '
 const LOADING_SHOT_MS = 1500;
 const SETTLE_MS = 700;
 const HOUR_MS = 3_600_000;
+/**
+ * Every page starts at noon on a fixed day and its clock runs on from there, so the shots are the same
+ * whenever this runs: no night-only gift popping up over another screen, and saves are "last seen" right then.
+ */
+const NOON = new Date(2026, 5, 1, 12).getTime();
 /** Lv.1 needs 200 portions (docs/core-design.md); this tank is a few bites short and has feed waiting. */
 const NEAR_LEVEL_UP = { level: 1, xp: 196, pellets: [6, 6] };
 
@@ -42,7 +47,7 @@ const midGame = (over = {}) => ({
     owned: { clownfish: 2, hermit_crab: 1, sardine: 1, goldfish: 2, octopus: 1 },
     waiting: [],
     ownedDecor: { seaweed: 1, rock: 1, coral: 1, castle: 1 },
-    lastSeen: Date.now() - (over.awayMs ?? 0),
+    lastSeen: NOON - (over.awayMs ?? 0),
 });
 
 async function seed(page, progress) {
@@ -79,6 +84,7 @@ const browser = await chromium.launch();
 
 async function open(viewport, { progress, zoom = false, slowArt = false } = {}) {
     const page = await browser.newPage({ viewport, deviceScaleFactor: 2 });
+    await page.clock.install({ time: NOON });
     if (progress) await seed(page, progress);
     if (slowArt) {
         await page.route('**/images/**', async (route) => {
@@ -122,6 +128,46 @@ const startPlaying = async (page) => {
     await page.locator('#game canvas').click();
     await page.waitForTimeout(SETTLE_MS);
 };
+
+/**
+ * The drawer's 改裝 tab, drawn in the canvas (view/Arranger.ts): the third of three tabs that share the
+ * width 完成 leaves, along the top of the board's tray.
+ */
+const MODS_TAB = { [PHONE.width]: { x: 222, y: 471 }, [SMALL_PHONE.width]: { x: 220, y: 360 } };
+/**
+ * The middle of plot i on the hall's lot (view/HallScene.ts): the canvas is the page less a 5 px border,
+ * 72 px are kept at the top and 8 px round the edge; the plots snake up from the bottom, two across on
+ * a phone and five on a wide screen, the building in the upper part of each.
+ */
+function hallPlot({ width, height }, i) {
+    const w = width - 10;
+    const h = height - 10;
+    const cols = w > h ? 5 : 2;
+    const cw = (w - 16) / cols;
+    const ch = (h - 80) / (10 / cols);
+    const row = Math.floor(i / cols);
+    const col = row % 2 === 0 ? i % cols : cols - 1 - (i % cols);
+    return { x: 5 + 8 + col * cw + cw / 2, y: 5 + h - 8 - (row + 1) * ch + ch * 0.4 };
+}
+/** Four parts built and coins in the fifth; a collection that fills some windows and not others. */
+const halfHall = () => ({
+    ...midGame({ coins: 60000 }),
+    owned: { clownfish: 2, hermit_crab: 1, sardine: 1, goldfish: 2, octopus: 1, shark: 1, sea_turtle: 1, whale: 1 },
+    hall: { built: 4, paid: 30000 },
+});
+/**
+ * Every part built: two songs to choose, the hall's themes and lights in the drawer. Its gifts were handed
+ * out long ago, so no "new friend" pops up over the screen being shot.
+ */
+const fullHall = () => ({
+    ...midGame(),
+    hall: { built: 10, paid: 0 },
+    mods: ['kelp'],
+    unlocked: ['fish:winged_whale', 'decor:hall_sign', 'decor:giant_shell', 'decor:teacup_house'],
+});
+
+/** A tank wearing a backboard and the neon light, with more mods owned for the drawer. */
+const MODDED = { mods: ['kelp', 'deep', 'whiteSand', 'gold', 'neon', 'moon', 'warm'], tank: { mods: { back: 'kelp', light: 'neon', frame: 'gold' } } };
 
 for (const [suffix, viewport, zoom] of [['', PHONE, false], ['-zoom', SMALL_PHONE, true]]) {
     let page = await open(viewport, { slowArt: true });
@@ -212,6 +258,75 @@ for (const [suffix, viewport, zoom] of [['', PHONE, false], ['-zoom', SMALL_PHON
     await shot(page, `19-shop-unlocked${suffix}`);
     await page.close();
 
+    // Special feed: the shop page, the window of what's left, and moonlight over the tank.
+    page = await open(viewport, { progress: { ...midGame({ coins: 2400 }), feeds: { star: 3, moon: 1 } }, zoom });
+    await startPlaying(page);
+    await page.locator('#shopButton').click();
+    await page.locator('[data-shop-kind="feed"]').click();
+    await shot(page, `20-shop-feed${suffix}`);
+    await page.locator('#shopPage [data-close]').click();
+    await page.locator('#feedButton').click();
+    await shot(page, `21-feed-window${suffix}`);
+    await page.locator('#feedList .feed-card').last().click();
+    await page.waitForTimeout(3500);
+    await shot(page, `22-moonlight${suffix}`);
+    await page.close();
+
+    // Orb skins: the look page, the confirm sheet, the board in the new skin, and settings to switch back.
+    page = await open(viewport, { progress: midGame({ coins: 5000 }), zoom });
+    await startPlaying(page);
+    await page.locator('#shopButton').click();
+    await page.locator('[data-shop-kind="look"]').click();
+    await shot(page, `23-shop-look${suffix}`);
+    await page.locator('#shopList .look-section:last-child .shop-item button').first().click();
+    await shot(page, `24-skin-sheet${suffix}`);
+    await page.locator('#buySkinButton').click();
+    await shot(page, `25-skin-bought${suffix}`);
+    await page.locator('#shopPage [data-close]').click();
+    await page.waitForTimeout(800);
+    await shot(page, `26-board-jelly${suffix}`);
+    await page.locator('#settingsButton').click();
+    await shot(page, `27-settings-skins${suffix}`);
+    await page.close();
+
+    // Tank mods: a tank wearing some, and the drawer's 改裝 page to switch them.
+    page = await open(viewport, { progress: { ...midGame({ tank: MODDED.tank }), mods: MODDED.mods }, zoom });
+    await startPlaying(page);
+    await shot(page, `28-modded-tank${suffix}`);
+    await page.locator('#arrangeButton').click();
+    await page.waitForTimeout(SETTLE_MS);
+    await page.mouse.click(MODS_TAB[viewport.width].x, MODS_TAB[viewport.width].y);
+    await shot(page, `29-drawer-mods${suffix}`);
+    await page.close();
+
+    // The aquarium hall: the lot half built, the sheet for the next part, a hall's windows, the lot finished.
+    page = await open(viewport, { progress: halfHall(), zoom });
+    await startPlaying(page);
+    await page.locator('#hallButton').click();
+    await shot(page, `30-hall${suffix}`);
+    let at = hallPlot(viewport, 4);
+    await page.mouse.click(at.x, at.y);
+    await shot(page, `31-hall-sheet${suffix}`);
+    await page.locator('#hallPage [data-close]').click();
+    at = hallPlot(viewport, 1);
+    await page.mouse.click(at.x, at.y);
+    await shot(page, `32-hall-tunnel${suffix}`);
+    await page.close();
+
+    page = await open(viewport, { progress: fullHall(), zoom });
+    await startPlaying(page);
+    await page.locator('#hallButton').click();
+    await shot(page, `33-hall-finished${suffix}`);
+    await page.locator('#hallBack').click();
+    await page.locator('#settingsButton').click();
+    await shot(page, `34-settings-songs${suffix}`);
+    await page.locator('#settingsPage [data-close]').click();
+    await page.locator('#arrangeButton').click();
+    await page.waitForTimeout(SETTLE_MS);
+    await page.mouse.click(MODS_TAB[viewport.width].x, MODS_TAB[viewport.width].y);
+    await shot(page, `35-drawer-themes${suffix}`);
+    await page.close();
+
     page = await open(viewport, { progress: midGame({ tank: NEAR_LEVEL_UP }), zoom });
     await startPlaying(page);
     for (let i = 0; i < 8; i++) {
@@ -229,6 +344,15 @@ for (const [name, viewport] of [['16-landscape', LANDSCAPE], ['17-desktop', DESK
     await page.locator('#arrangeButton').click();
     await shot(page, `${name}-arrange`);
     await page.close();
+
+    const hall = await open(viewport, { progress: halfHall() });
+    await startPlaying(hall);
+    await hall.locator('#hallButton').click();
+    await shot(hall, `${name}-hall`);
+    const at = hallPlot(viewport, 1);
+    await hall.mouse.click(at.x, at.y);
+    await shot(hall, `${name}-hall-tunnel`);
+    await hall.close();
 }
 
 await browser.close();

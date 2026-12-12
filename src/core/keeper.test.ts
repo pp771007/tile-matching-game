@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { ORB } from './board';
-import { STARTING_DECOR, STARTING_FISH, decorationById, decorationPrice, speciesById, speciesPrice } from './content';
+import { DEFAULT_SKIN, FEED_PACK, STARTING_DECOR, SOLD_MODS, modPrice, STARTING_FISH, decorationById, decorationPrice, feedById, skinPrice, speciesById, speciesPrice } from './content';
 import { ECONOMY, fishCapacity, xpToNextLevel } from './economy';
+import { HALL_PARTS, hallPartPrice, partIndex } from './hall';
 import { AWAY_REPORT_MIN_MS, Keeper, SAND_LEFT, SAND_RIGHT, freeSandSpot } from './keeper';
-import { decorInDrawer, newGame } from './progress';
+import { decorInDrawer, newGame, sanitizeProgress } from './progress';
 
 const NOW = 1_700_000_000_000;
 const MINUTE = 60_000;
@@ -47,7 +48,7 @@ describe('idle feed while open', () => {
 
     it('keeps the other tanks’ share as feed to eat later', () => {
         const k = keeper();
-        k.progress.tanks.push({ theme: 'reef', level: 1, xp: 0, fish: ['shark'], pellets: [], decor: [] });
+        k.progress.tanks.push({ theme: 'reef', level: 1, xp: 0, fish: ['shark'], pellets: [], decor: [], mods: {} });
         k.accrueIdle(MINUTE);
         expect(k.takeIdle()).toBeCloseTo(ECONOMY.idlePerMinute / 2);
         expect(k.progress.tanks[1].pellets).toEqual([ECONOMY.idlePerMinute / 2]);
@@ -189,7 +190,7 @@ describe('more tanks', () => {
 
     it('feed left in a tank stays there, idle feed included, until it is back on screen', () => {
         const k = keeper();
-        k.progress.tanks.push({ theme: 'reef', level: 1, xp: 0, fish: [], pellets: [], decor: [] });
+        k.progress.tanks.push({ theme: 'reef', level: 1, xp: 0, fish: [], pellets: [], decor: [], mods: {} });
         k.accrueIdle(MINUTE);
         const waiting = k.idleWaiting;
         k.switchTank(1, [3]);
@@ -200,8 +201,9 @@ describe('more tanks', () => {
     });
 });
 
+const NOON = new Date(2026, 0, 1, 12);
+
 describe('unlocks', () => {
-    const NOON = new Date(2026, 0, 1, 12);
     const EVENING = new Date(2026, 0, 1, 20);
 
     it('a feat by hand brings the creature: the first one swims in free, once, and it joins the shop', () => {
@@ -237,6 +239,140 @@ describe('unlocks', () => {
         expect(k.claimUnlocks(NOON)).toEqual([]);
         expect(k.progress.owned.dolphin).toBe(1);
         expect(k.progress.unlocked).toContain('fish:dolphin');
+    });
+});
+
+describe('special feed', () => {
+    it('comes in packs, is scattered a pellet at a time, and undo takes the pack back', () => {
+        const k = keeper();
+        k.progress.coins = 1000;
+        const pack = k.buyFeed('star')!;
+        expect(k.progress.feeds.star).toBe(FEED_PACK);
+        expect(k.useFeed('star')).toBe(true);
+        expect(k.progress.feeds.star).toBe(FEED_PACK - 1);
+        k.undo(pack);
+        expect(k.progress.coins).toBe(1000);
+        expect(k.progress.feeds.star).toBe(0);
+        expect(k.useFeed('star')).toBe(false);
+    });
+
+    it('moon feed brings the anglerfish', () => {
+        const k = keeper();
+        k.progress.coins = feedById('moon')!.price;
+        k.buyFeed('moon');
+        expect(k.claimUnlocks(NOON).map((g) => g.id)).toEqual([]);
+        k.useFeed('moon');
+        expect(k.claimUnlocks(NOON).map((g) => g.id)).toEqual(['anglerfish']);
+    });
+});
+
+describe('orb skins', () => {
+    it('are bought once, worn at once, and survive a reload', () => {
+        const k = keeper();
+        k.progress.coins = skinPrice('jelly');
+        expect(k.buySkin('jelly')).toBe(true);
+        expect(k.progress.coins).toBe(0);
+        expect(k.progress.settings.orbSkin).toBe('jelly');
+        expect(k.buySkin('jelly')).toBe(false);
+        expect(k.buySkin(DEFAULT_SKIN)).toBe(false);
+        const back = sanitizeProgress(JSON.parse(JSON.stringify(k.progress)), NOW)!;
+        expect(back.skins).toEqual(['jelly']);
+        expect(back.settings.orbSkin).toBe('jelly');
+    });
+
+    it('a skin in use that is not owned falls back to the default', () => {
+        const k = keeper();
+        const raw = { ...JSON.parse(JSON.stringify(k.progress)), settings: { ...k.progress.settings, orbSkin: 'gem' } };
+        expect(sanitizeProgress(raw, NOW)!.settings.orbSkin).toBe(DEFAULT_SKIN);
+    });
+});
+
+describe('tank mods', () => {
+    it('go on the tank on screen, can be worn on another tank, and undo puts the old one back', () => {
+        const k = keeper();
+        k.progress.coins = 100_000;
+        k.buyMod('whiteSand');
+        const second = k.buyMod('pinkSand')!;
+        expect(k.tank.mods.sand).toBe('pinkSand');
+        k.undo(second);
+        expect(k.tank.mods.sand).toBe('whiteSand');
+        expect(k.progress.mods).toEqual(['whiteSand']);
+        expect(k.wearMod('sand', 'pinkSand')).toBe(false);
+        expect(k.wearMod('back', 'whiteSand')).toBe(false);
+        expect(k.wearMod('sand', null)).toBe(true);
+        expect(k.tank.mods.sand).toBeUndefined();
+    });
+
+    it('a mod on a tank that is not owned comes off on load', () => {
+        const k = keeper();
+        k.tank.mods.back = 'kelp';
+        expect(sanitizeProgress(JSON.parse(JSON.stringify(k.progress)), NOW)!.tanks[0].mods).toEqual({});
+    });
+
+    it('cost 300 × 1.5^i in order', () => {
+        expect(SOLD_MODS.map(modPrice).slice(0, 3)).toEqual([300, 450, 680]);
+    });
+});
+
+describe('the aquarium hall', () => {
+    /** A keeper with the first `parts` parts built. */
+    const built = (parts: number) => {
+        const k = keeper();
+        k.progress.hall = { built: parts, paid: 0 };
+        return k;
+    };
+
+    it('parts cost 20,000 × 1.6^i, rounded like every price', () => {
+        expect([0, 1, 2].map(hallPartPrice)).toEqual([20000, 32000, 51000]);
+    });
+
+    it('takes any amount; a full part is built and the rest runs on into the next', () => {
+        const k = keeper();
+        k.progress.coins = 30000;
+        expect(k.investInHall(5000)).toEqual([]);
+        expect(k.progress.hall).toEqual({ built: 0, paid: 5000 });
+        expect(k.investInHall(25000).map((p) => p.id)).toEqual(['entrance']);
+        expect(k.progress.hall).toEqual({ built: 1, paid: 10000 });
+        expect(k.progress.coins).toBe(0);
+    });
+
+    it('never takes more than the player has, nor anything once every part is built', () => {
+        const k = keeper();
+        k.progress.coins = 100;
+        k.investInHall(5000);
+        expect(k.progress.hall.paid).toBe(100);
+        const done = built(HALL_PARTS.length);
+        done.progress.coins = 5000;
+        expect(done.investInHall(5000)).toEqual([]);
+        expect(done.progress.coins).toBe(5000);
+    });
+
+    it('a built part gives its keepsake, its theme, its light; the last one brings the winged whale', () => {
+        const k = keeper();
+        k.progress.coins = 1_000_000;
+        expect(k.buyTank('jelly', [])).toBeNull();
+        expect(k.wearMod('light', 'abyss')).toBe(false);
+        k.progress.hall = { built: partIndex('dome') + 1, paid: 0 };
+        expect(k.claimUnlocks(new Date(NOW)).map((g) => g.id)).toEqual(expect.arrayContaining(['hall_sign', 'giant_shell']));
+        expect(k.wearMod('light', 'abyss')).toBe(true);
+        expect(k.buyTank('jelly', [])).not.toBeNull();
+        expect(k.progress.owned.winged_whale).toBeUndefined();
+        k.progress.hall = { built: HALL_PARTS.length, paid: 0 };
+        k.claimUnlocks(new Date(NOW));
+        expect(k.progress.owned.winged_whale).toBe(1);
+    });
+
+    it('a theme, light or song the hall has not given yet comes off on load', () => {
+        const k = built(HALL_PARTS.length);
+        k.tank.theme = 'sunset';
+        k.tank.mods.light = 'show';
+        k.progress.settings.song = 'theater';
+        const raw = JSON.parse(JSON.stringify(k.progress));
+        raw.hall = { built: 0, paid: 0 };
+        const loaded = sanitizeProgress(raw, NOW)!;
+        expect(loaded.tanks[0].theme).toBe('reef');
+        expect(loaded.tanks[0].mods).toEqual({});
+        expect(loaded.settings.song).toBe('harbor');
     });
 });
 

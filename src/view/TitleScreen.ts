@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { UI_FONT } from '../config';
 import { COLOR_COUNT } from '../core/board';
 import { orbTextureKey } from './orbArt';
+import type { OrbSkin } from '../core/content';
 
 const TITLE = '轉珠水族箱';
 const START_LABEL = '開始遊戲';
@@ -79,13 +80,16 @@ export class TitleScreen {
     private orbSize = 0;
     private buttonScale = 1;
 
-    constructor(private readonly scene: Phaser.Scene) {
+    constructor(
+        private readonly scene: Phaser.Scene,
+        skin: OrbSkin,
+    ) {
         paintButton(scene);
         this.shade = scene.add.rectangle(0, 0, 1, 1, SHADE_COLOR, SHADE_ALPHA).setOrigin(0, 0);
         const titleStyle = { fontFamily: UI_FONT, color: '#ffffff' };
         this.titleBack = scene.add.text(0, 0, TITLE, titleStyle).setOrigin(0.5);
         this.titleFront = scene.add.text(0, 0, TITLE, titleStyle).setOrigin(0.5);
-        this.orbs = Array.from({ length: COLOR_COUNT }, (_, color) => scene.add.image(0, 0, orbTextureKey(color)));
+        this.orbs = Array.from({ length: COLOR_COUNT }, (_, color) => scene.add.image(0, 0, orbTextureKey(skin, color)));
         this.button = scene.add.image(0, 0, BUTTON_KEY);
         this.label = scene.add.text(0, 0, START_LABEL, { fontFamily: UI_FONT, color: '#ffffff' }).setOrigin(0.5);
         this.root = scene.add.container(0, 0, [

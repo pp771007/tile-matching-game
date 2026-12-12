@@ -1,14 +1,31 @@
 // The HTML controls drawn over the canvas: buttons and the windows they open.
 
-import { decorImageUrl, tankLayerUrl } from './config';
+import { decorImageUrl, hallImageUrl, tankLayerUrl } from './config';
 import {
     DECORATIONS,
     KIND_ART,
     SPECIES,
     TANK_LOOKS,
-    TANK_THEMES,
     type TankTheme,
     type Unlock,
+    SONG_ART,
+    SONG_NAMES,
+    type Song,
+    DEFAULT_SKIN,
+    MOD_SLOTS,
+    type ModSlot,
+    SOLD_MODS,
+    modById,
+    modPrice,
+    ORB_SKINS,
+    type OrbSkin,
+    SKIN_NAMES,
+    skinPrice,
+    type FeedId,
+    SPECIAL_FEEDS,
+    FEED_TAB_ART,
+    feedById,
+    feedImageUrl,
     decorationById,
     decorationPrice,
     speciesById,
@@ -16,10 +33,12 @@ import {
 } from './core/content';
 import { canAfford } from './core/economy';
 import { formatCoins, formatDuration } from './core/format';
-import type { AwayReport, Purchase, ShopKind } from './core/keeper';
+import { type HallPart, hallPartPrice, openSongs, openThemes } from './core/hall';
+import type { AwayReport, ModPurchase, Purchase, ShopKind } from './core/keeper';
 import { type Progress, type Settings, itemKey } from './core/progress';
 import { inShop } from './core/unlocks';
 import { COIN_ART } from './view/hudArt';
+import { skinPreviewUrl, skinRowUrl } from './view/orbArt';
 
 export type SoundChannel = 'music' | 'sfx';
 
@@ -32,13 +51,36 @@ const SOUND_CONTROLS = {
 /** How long a purchase can be taken back (docs/core-design.md「介面」). */
 const UNDO_MS = 5000;
 const EXPORT_FILE = 'aquarium-save.json';
+/** The hall's amount slider moves in about this many steps from nothing to everything. */
+const HALL_SLIDER_STEPS = 50;
 
 export interface UiHandlers {
     onAutoPlaySpeed(speed: number): void;
     onAutoPlay(on: boolean): void;
     /** `settled`: the switch was flipped or the slider let go (save it); otherwise the slider is being dragged. */
     onSound(channel: SoundChannel, on: boolean, volume: number, settled: boolean): void;
-    onBuy(kind: ShopKind, id: string): Purchase | null;
+    onBuy(page: WarePage, id: string): Purchase | null;
+    /** Scatters one special feed pellet into the tank on screen. */
+    onScatter(id: FeedId): void;
+    /** Puts the board in an owned orb skin. */
+    onSkin(skin: OrbSkin): void;
+    /** Plays one of the songs the hall has given. */
+    onSong(song: Song): void;
+    onOpenHall(): void;
+    /** The back button in the hall. */
+    onHallBack(): void;
+    /** Coins put into the part being built. */
+    onInvest(coins: number): void;
+    /** Buys a tank mod and puts it on the tank on screen. */
+    onBuyMod(id: string): ModPurchase | null;
+    /** Puts an owned mod on the tank on screen. */
+    onWearMod(slot: ModSlot, id: string): void;
+    /** The tank on screen with this slot changed, as an image URL; null while its pictures load. */
+    modPreview(slot: ModSlot, id: string | null): string | null;
+    /** The 改裝 tab's two pictures, each null while loading. */
+    lookArt(): (string | null)[];
+    /** Buys an orb skin and puts it on; false when it can't be afforded. */
+    onBuySkin(skin: OrbSkin): boolean;
     onUndo(purchase: Purchase): void;
     /** The 布置 button: the board makes way for the drawer. */
     onArrange(): void;
@@ -94,6 +136,15 @@ export function placeRail(right: number, bottom: number) {
 
 const coinIcon = () => Object.assign(document.createElement('img'), { src: COIN_ART, alt: '', className: 'coin-icon' });
 
+/** A titled group of cards on the look page. */
+function lookSection(title: string, cards: HTMLElement[]) {
+    const section = Object.assign(document.createElement('section'), { className: 'look-section' });
+    const grid = Object.assign(document.createElement('div'), { className: 'look-grid' });
+    grid.append(...cards);
+    section.append(Object.assign(document.createElement('h3'), { textContent: title }), grid);
+    return section;
+}
+
 /** One row of the shop, whatever is sold in it. */
 interface Ware {
     id: string;
@@ -108,8 +159,13 @@ interface Ware {
 const hintFor = (p: Progress, kind: ShopKind, id: string, unlock: Unlock | undefined) =>
     unlock && !inShop(p, kind, id) ? unlock.hint : null;
 
+/** The shop pages that list things to buy by the piece: what tanks hold, and special feed. */
+type WarePage = ShopKind | 'feed';
+/** All the shop's pages: those, and changes of look (orb skins), bought once each. */
+type ShopPage = WarePage | 'look';
+
 /** What each shop page sells, cheapest first: the next thing to save up for is near the top. */
-const WARES: Record<ShopKind, (p: Progress) => Ware[]> = {
+const WARES: Record<WarePage, (p: Progress) => Ware[]> = {
     fish: (p) =>
         SPECIES.map((s) => ({
             id: s.id,
@@ -128,25 +184,63 @@ const WARES: Record<ShopKind, (p: Progress) => Ware[]> = {
             owned: p.ownedDecor[d.id] ?? 0,
             hint: hintFor(p, 'decor', d.id, d.unlock),
         })).sort((a, b) => a.price - b.price),
+    feed: (p) =>
+        SPECIAL_FEEDS.map((f) => ({
+            id: f.id,
+            name: f.name,
+            image: feedImageUrl(f.file),
+            price: f.price,
+            owned: p.feeds[f.id] ?? 0,
+            hint: null,
+        })),
 };
+
+/** The look page's heading for each kind of tank mod. */
+const SLOT_TITLES: Record<ModSlot, string> = { back: '背板', sand: '沙子', light: '燈光', frame: '缸框' };
+
+/** The skins for sale, in price order. */
+const SKINS_FOR_SALE = ORB_SKINS.filter((s) => s !== DEFAULT_SKIN);
+
+const ownsSkin = (p: Progress, skin: OrbSkin) => skin === DEFAULT_SKIN || p.skins.includes(skin);
 
 /**
  * Each tab's picture: two of what it sells, back one first (docs/visual-style.md). Two, so the tab
  * reads as the whole kind rather than as the one species or decoration that is also for sale.
  */
-const TAB_ART: Record<ShopKind, readonly string[]> = {
+/** The pages' tab pictures; 改裝's are drawn from the tank pictures once they load (handlers.lookArt). */
+const TAB_ART: Record<WarePage, readonly string[]> = {
     fish: KIND_ART.fish.map((id) => `images/水族/${speciesById(id)!.file}`),
     decor: KIND_ART.decor.map((id) => decorImageUrl(decorationById(id)!.file)),
+    feed: FEED_TAB_ART.map((id) => feedImageUrl(feedById(id)!.file)),
 };
 
 /** An invisible place to wrap: the undo text keeps names whole (word-break: keep-all) but may break here. */
 const NAME_BREAK = '\u200b';
 
-const purchaseName = (purchase: Purchase) =>
-    purchase.kind === 'fish' ? speciesById(purchase.id)!.name : decorationById(purchase.id)!.name;
+const purchaseName = (purchase: Purchase) => {
+    switch (purchase.kind) {
+        case 'fish':
+            return speciesById(purchase.id)!.name;
+        case 'decor':
+            return decorationById(purchase.id)!.name;
+        case 'feed':
+            return feedById(purchase.id)!.name;
+        case 'mod':
+            return modById(purchase.id)!.name;
+    }
+};
 
-const purchaseImage = (purchase: Purchase) =>
-    purchase.kind === 'fish' ? `images/水族/${speciesById(purchase.id)!.file}` : decorImageUrl(decorationById(purchase.id)!.file);
+/** The picture of what was bought; a mod's is drawn from the tank (UI.purchaseImage). */
+const purchaseImage = (purchase: Exclude<Purchase, ModPurchase>) => {
+    switch (purchase.kind) {
+        case 'fish':
+            return `images/水族/${speciesById(purchase.id)!.file}`;
+        case 'decor':
+            return decorImageUrl(decorationById(purchase.id)!.file);
+        case 'feed':
+            return feedImageUrl(feedById(purchase.id)!.file);
+    }
+};
 
 const panels = () => [...document.querySelectorAll<HTMLDialogElement>('dialog.panel')];
 
@@ -176,11 +270,12 @@ export class Ui {
     private readonly shop = byId<HTMLDialogElement>('shopPage');
     private readonly away = byId<HTMLDialogElement>('awayPage');
     private readonly tankPage = byId<HTMLDialogElement>('tankPage');
-    private tankTheme: TankTheme = TANK_THEMES[0];
+    private tankTheme: TankTheme = 'reef';
     private tankPrice = 0;
     private undoTimer = 0;
     private freshInShop = new Set<string>();
-    private shopKind: ShopKind = 'fish';
+    private shopKind: ShopPage = 'fish';
+    private readonly feedPage = byId<HTMLDialogElement>('feedPage');
     /** The shown page's price buttons, enabled while the balance covers them. */
     private priceButtons: { button: HTMLButtonElement; price: number }[] = [];
 
@@ -188,22 +283,31 @@ export class Ui {
         private readonly progress: () => Progress,
         private readonly handlers: UiHandlers,
     ) {
-        bindDialogs(() => this.handlers.onTankInView());
+        bindDialogs(() => {
+            if (!this.tankCovered) this.handlers.onTankInView();
+        });
         this.bindSettings();
         this.bindSave();
+        byId('feedButton').addEventListener('click', () => this.openFeeds());
+        byId('hallButton').addEventListener('click', () => this.handlers.onOpenHall());
+        byId('hallBack').addEventListener('click', () => this.handlers.onHallBack());
         byId('shopButton').addEventListener('click', () => {
             // What unlocked since the last visit keeps its mark for this whole visit.
             this.freshInShop = new Set(this.progress().unseen);
+            const lookArt = this.handlers.lookArt();
+            this.shop.querySelectorAll<HTMLImageElement>('[data-shop-kind="look"] img').forEach((img, i) => {
+                if (lookArt[i]) img.src = lookArt[i];
+            });
             this.renderShop();
             openPanel(this.shop);
             this.handlers.onShopOpened();
         });
         this.shop.addEventListener('close', () => this.hideUndo());
         for (const tab of this.shop.querySelectorAll<HTMLButtonElement>('[data-shop-kind]')) {
-            const art = TAB_ART[tab.dataset.shopKind as ShopKind];
-            tab.querySelectorAll('img').forEach((img, i) => (img.src = art[i]));
+            const page = tab.dataset.shopKind as ShopPage;
+            if (page !== 'look') tab.querySelectorAll('img').forEach((img, i) => (img.src = TAB_ART[page][i]));
             tab.addEventListener('click', () => {
-                this.shopKind = tab.dataset.shopKind as ShopKind;
+                this.shopKind = tab.dataset.shopKind as ShopPage;
                 this.renderShop();
             });
         }
@@ -228,7 +332,11 @@ export class Ui {
     private bindSettings() {
         const settings = this.progress().settings;
         const page = byId<HTMLDialogElement>('settingsPage');
-        byId('settingsButton').addEventListener('click', () => openPanel(page));
+        byId('settingsButton').addEventListener('click', () => {
+            this.renderSkinSettings();
+            this.renderSongSettings();
+            openPanel(page);
+        });
 
         const speed = byId<HTMLInputElement>('autoPlaySpeed');
         const speedValue = byId('autoPlaySpeedValue');
@@ -300,6 +408,10 @@ export class Ui {
             tab.setAttribute('aria-selected', String(tab.dataset.shopKind === kind));
         }
         this.priceButtons = [];
+        if (kind === 'look') {
+            this.renderLook(bought);
+            return;
+        }
         const items = WARES[kind](p).map((w) => {
             const item = document.createElement('div');
             item.className = 'shop-item';
@@ -333,11 +445,167 @@ export class Ui {
                 if (w.id === bought) badge.classList.add('pop-in');
                 item.append(badge);
             }
-            if (this.freshInShop.has(itemKey(kind, w.id))) item.append(Object.assign(document.createElement('span'), { className: 'new-badge', textContent: '新' }));
+            if (kind !== 'feed' && this.freshInShop.has(itemKey(kind, w.id))) {
+                item.append(Object.assign(document.createElement('span'), { className: 'new-badge', textContent: '新' }));
+            }
             return item;
         });
         byId('shopList').replaceChildren(...items);
         this.showShopCoins(p.coins);
+    }
+
+    /** The look page: one-time things in sections; owned ones are put on instead of bought. */
+    private renderLook(bought?: string) {
+        const p = this.progress();
+        const tank = p.tanks[p.currentTank];
+        const mods = MOD_SLOTS.map((slot) =>
+            lookSection(
+                SLOT_TITLES[slot],
+                SOLD_MODS.filter((m) => m.slot === slot).map((mod) => {
+                    const item = document.createElement('div');
+                    item.className = 'shop-item';
+                    item.append(
+                        this.modPicture(slot, mod.id),
+                        Object.assign(document.createElement('span'), { className: 'shop-name', textContent: mod.name }),
+                    );
+                    if (!p.mods.includes(mod.id)) {
+                        const price = modPrice(mod);
+                        const buy = document.createElement('button');
+                        buy.className = 'game-button small-button go';
+                        buy.setAttribute('aria-label', `買${mod.name}，${price} 金幣`);
+                        buy.append(coinIcon(), ` ${formatCoins(price)}`);
+                        buy.addEventListener('click', () => {
+                            const purchase = this.handlers.onBuyMod(mod.id);
+                            if (!purchase) return;
+                            this.renderShop(mod.id);
+                            this.showUndo(purchase);
+                        });
+                        this.priceButtons.push({ button: buy, price });
+                        item.append(buy);
+                    } else {
+                        item.append(this.wearButton(tank.mods[slot] === mod.id, mod.id === bought, () => this.handlers.onWearMod(slot, mod.id)));
+                    }
+                    return item;
+                }),
+            ),
+        );
+        const skins = SKINS_FOR_SALE.map((skin) => {
+            const item = document.createElement('div');
+            item.className = 'shop-item';
+            item.append(
+                Object.assign(document.createElement('img'), { src: skinPreviewUrl(skin), alt: '', className: 'wide-art' }),
+                Object.assign(document.createElement('span'), { className: 'shop-name', textContent: SKIN_NAMES[skin] }),
+            );
+            if (!ownsSkin(p, skin)) {
+                const price = skinPrice(skin);
+                const buy = document.createElement('button');
+                buy.className = 'game-button small-button go';
+                buy.setAttribute('aria-label', `買${SKIN_NAMES[skin]}珠子，${price} 金幣`);
+                buy.append(coinIcon(), ` ${formatCoins(price)}`);
+                buy.addEventListener('click', () => this.showSkinSheet(skin));
+                this.priceButtons.push({ button: buy, price });
+                item.append(buy);
+            } else item.append(this.wearButton(p.settings.orbSkin === skin, skin === bought, () => this.handlers.onSkin(skin)));
+            return item;
+        });
+        byId('shopList').replaceChildren(...mods, lookSection('珠子造型', skins));
+        this.showShopCoins(p.coins);
+    }
+
+    /** The tank on screen as it would look with this mod on (or, with null, with the slot back to its own). */
+    private modPicture(slot: ModSlot, id: string | null) {
+        const img = Object.assign(document.createElement('img'), { alt: '', className: 'wide-art tank-art' });
+        const url = this.handlers.modPreview(slot, id);
+        if (url) img.src = url;
+        return img;
+    }
+
+    private purchaseImage(purchase: Purchase) {
+        if (purchase.kind !== 'mod') return purchaseImage(purchase);
+        return this.handlers.modPreview(modById(purchase.id)!.slot, purchase.id) ?? '';
+    }
+
+    /** On an owned one-time thing: "使用中" when it is in use, otherwise a button to put it on. */
+    private wearButton(inUse: boolean, justBought: boolean, wear: () => void) {
+        if (inUse) {
+            const badge = Object.assign(document.createElement('span'), { className: 'in-use', textContent: '使用中' });
+            if (justBought) badge.classList.add('pop-in');
+            return badge;
+        }
+        const button = Object.assign(document.createElement('button'), { className: 'game-button small-button', textContent: '換上' });
+        button.addEventListener('click', () => {
+            wear();
+            this.renderShop();
+        });
+        return button;
+    }
+
+    /** The confirm sheet for an orb skin (docs/core-design.md「介面」: big one-time purchases are confirmed). */
+    private showSkinSheet(skin: OrbSkin) {
+        const page = byId<HTMLDialogElement>('skinPage');
+        const price = skinPrice(skin);
+        byId<HTMLImageElement>('skinPreview').src = skinRowUrl(skin);
+        byId('skinName').textContent = SKIN_NAMES[skin];
+        const coins = this.progress().coins;
+        byId('skinCoins').replaceChildren(coinIcon(), ` ${formatCoins(coins)}`);
+        const buy = byId<HTMLButtonElement>('buySkinButton');
+        buy.replaceChildren(document.createTextNode('買下 '), coinIcon(), ` ${formatCoins(price)}`);
+        buy.disabled = !canAfford(coins, price);
+        buy.onclick = () => {
+            if (!this.handlers.onBuySkin(skin)) return;
+            page.close();
+            this.renderShop(skin);
+        };
+        openPanel(page);
+    }
+
+    /** Settings: the owned skins to choose from, shown once there is more than one. */
+    private renderSkinSettings() {
+        const p = this.progress();
+        const owned = ORB_SKINS.filter((s) => ownsSkin(p, s));
+        byId('skinSection').hidden = owned.length < 2;
+        byId('skinList').replaceChildren(
+            ...owned.map((skin) => {
+                const card = document.createElement('button');
+                card.className = 'shop-item theme-card';
+                card.setAttribute('role', 'radio');
+                card.setAttribute('aria-checked', String(p.settings.orbSkin === skin));
+                card.append(
+                    Object.assign(document.createElement('img'), { src: skinPreviewUrl(skin), alt: '', className: 'wide-art' }),
+                    Object.assign(document.createElement('span'), { className: 'shop-name', textContent: SKIN_NAMES[skin] }),
+                );
+                card.addEventListener('click', () => {
+                    this.handlers.onSkin(skin);
+                    this.renderSkinSettings();
+                });
+                return card;
+            }),
+        );
+    }
+
+    /** The songs the hall has given, once there is more than the first one to choose from. */
+    private renderSongSettings() {
+        const p = this.progress();
+        const songs = openSongs(p.hall);
+        const list = byId('songList');
+        list.hidden = songs.length < 2;
+        list.replaceChildren(
+            ...songs.map((song) => {
+                const card = document.createElement('button');
+                card.className = 'shop-item theme-card';
+                card.setAttribute('role', 'radio');
+                card.setAttribute('aria-checked', String(p.settings.song === song));
+                card.append(
+                    Object.assign(document.createElement('img'), { src: hallImageUrl(SONG_ART[song]), alt: '', className: 'wide-art' }),
+                    Object.assign(document.createElement('span'), { className: 'shop-name', textContent: SONG_NAMES[song] }),
+                );
+                card.addEventListener('click', () => {
+                    this.handlers.onSong(song);
+                    this.renderSongSettings();
+                });
+                return card;
+            }),
+        );
     }
 
     /** The balance and what it affords; the cards themselves stay, so a badge mid-pop isn't cut off. */
@@ -348,7 +616,7 @@ export class Ui {
 
     private showUndo(purchase: Purchase) {
         const bar = byId('undoBar');
-        byId<HTMLImageElement>('undoImage').src = purchaseImage(purchase);
+        byId<HTMLImageElement>('undoImage').src = this.purchaseImage(purchase);
         // The picture beside it already says which one; the tank-full line stays short enough for one line.
         byId('undoText').textContent = purchase.kind === 'fish' && purchase.placedIn === null ? '缸滿了，先收進抽屜' : `買了${NAME_BREAK}${purchaseName(purchase)}`;
         // Restart the countdown line.
@@ -373,9 +641,88 @@ export class Ui {
         byId('undoBar').hidden = true;
     }
 
-    /** A panel covers the tank, so what happens in it would go unseen. */
+    /** A panel or the hall covers the tank, so what happens in it would go unseen. */
     get tankCovered() {
-        return panels().some((d) => d.open);
+        return document.body.classList.contains('in-hall') || panels().some((d) => d.open);
+    }
+
+    // ---- the aquarium hall (docs/core-design.md「海洋館」) -------------------
+
+    /** The hall opens once the tutorial is over: it is a long-term goal, not a first step. */
+    showHallButton(on: boolean) {
+        byId('hallButton').hidden = !on;
+    }
+
+    /** In the hall the tank's buttons give way to the back button. */
+    setInHall(on: boolean) {
+        document.body.classList.toggle('in-hall', on);
+    }
+
+    /** The sheet for the part being built: how far it is, what it gives, and a slider for how much to put in. */
+    showHallSheet(part: HallPart) {
+        const page = byId<HTMLDialogElement>('hallPage');
+        const p = this.progress();
+        const price = hallPartPrice(p.hall.built);
+        const need = price - p.hall.paid;
+        byId('hallPartName').textContent = part.name;
+        byId<HTMLImageElement>('hallPicture').src = hallImageUrl(part.file);
+        byId('hallFill').style.width = `${(100 * p.hall.paid) / price}%`;
+        byId('hallPaid').replaceChildren(coinIcon(), ` ${formatCoins(p.hall.paid)} / ${formatCoins(price)}`);
+        byId('hallGift').textContent = `蓋好送：${part.gives}`;
+        byId('hallCoins').replaceChildren(coinIcon(), ` ${formatCoins(p.coins)}`);
+        const most = Math.min(Math.floor(p.coins), need);
+        const amount = byId<HTMLInputElement>('hallAmount');
+        amount.max = String(most);
+        amount.step = String(Math.max(1, Math.round(most / HALL_SLIDER_STEPS)));
+        amount.value = String(most);
+        amount.disabled = most <= 0;
+        const invest = byId<HTMLButtonElement>('investButton');
+        const label = () => invest.replaceChildren(document.createTextNode('投入 '), coinIcon(), ` ${formatCoins(Number(amount.value))}`);
+        // The step can leave the far end short of everything: the last stretch snaps to all of it.
+        amount.oninput = () => {
+            if (Number(amount.value) > most - Number(amount.step)) amount.value = String(most);
+            showFill(amount);
+            label();
+            invest.disabled = Number(amount.value) <= 0;
+        };
+        if (most > 0) showFill(amount);
+        label();
+        invest.disabled = most <= 0;
+        invest.onclick = () => {
+            page.close();
+            this.handlers.onInvest(Number(amount.value));
+        };
+        openPanel(page);
+    }
+
+    // ---- special feed ----------------------------------------------------
+
+    /** The rail's feed button shows while there is special feed to scatter. */
+    showFeeds() {
+        const p = this.progress();
+        byId('feedButton').hidden = !SPECIAL_FEEDS.some((f) => (p.feeds[f.id] ?? 0) > 0);
+    }
+
+    private openFeeds() {
+        const p = this.progress();
+        const cards = SPECIAL_FEEDS.filter((f) => (p.feeds[f.id] ?? 0) > 0).map((f) => {
+            const card = document.createElement('button');
+            card.className = 'shop-item feed-card';
+            card.setAttribute('aria-label', `撒${f.name}`);
+            card.append(
+                Object.assign(document.createElement('img'), { src: feedImageUrl(f.file), alt: '' }),
+                Object.assign(document.createElement('span'), { className: 'shop-name', textContent: f.name }),
+                Object.assign(document.createElement('span'), { className: 'owned-badge', textContent: `×${p.feeds[f.id]}` }),
+            );
+            // Closes first: the pellet falls into the tank, which the window would hide.
+            card.addEventListener('click', () => {
+                this.feedPage.close();
+                this.handlers.onScatter(f.id);
+            });
+            return card;
+        });
+        byId('feedList').replaceChildren(...cards);
+        openPanel(this.feedPage);
     }
 
     /** The cheapest thing on the open shop page that can be bought now, and its card: the tutorial points at it. */
@@ -401,7 +748,7 @@ export class Ui {
         this.tankPrice = price;
         const list = byId('themeList');
         list.replaceChildren(
-            ...TANK_THEMES.map((theme) => {
+            ...openThemes(this.progress().hall).map((theme) => {
                 const look = TANK_LOOKS[theme];
                 const card = document.createElement('button');
                 card.className = 'shop-item theme-card';

@@ -88,6 +88,7 @@
                     <input type="range" id="sfxVolume" class="game-slider" min="0" max="100">
                     <input type="checkbox" id="sfxOn" class="switch" role="switch" aria-label="音效開關">
                 </div>
+                <div id="songList" class="theme-list" role="radiogroup" aria-label="背景音樂" hidden></div>
             </section>
             <section class="panel-section">
                 <div class="panel-row">
@@ -95,6 +96,10 @@
                     <output id="autoPlaySpeedValue" for="autoPlaySpeed"></output>
                 </div>
                 <input type="range" id="autoPlaySpeed" class="game-slider" min="1" max="30" value="3">
+            </section>
+            <section id="skinSection" class="panel-section" hidden>
+                <h3>珠子造型</h3>
+                <div id="skinList" class="theme-list" role="radiogroup" aria-label="珠子造型"></div>
             </section>
             <section class="panel-section">
                 <h3>存檔</h3>
@@ -125,6 +130,8 @@
             <div class="shop-tabs" role="tablist">
                 <button role="tab" data-shop-kind="fish" aria-selected="true"><span class="tab-art"><img alt=""><img alt=""></span>魚</button>
                 <button role="tab" data-shop-kind="decor" aria-selected="false"><span class="tab-art"><img alt=""><img alt=""></span>裝飾</button>
+                <button role="tab" data-shop-kind="feed" aria-selected="false"><span class="tab-art"><img alt=""><img alt=""></span>飼料</button>
+                <button role="tab" data-shop-kind="look" aria-selected="false"><span class="tab-art"><img alt=""><img alt=""></span>改裝</button>
             </div>
             <span id="shopCoins" class="coin-plate"></span>
         </div>
@@ -149,6 +156,31 @@
                 <button id="buyTankButton" class="game-button go"></button>
             </div>
         </div>
+    </dialog>
+    <dialog id="skinPage" class="panel" aria-labelledby="skinTitle" tabindex="-1">
+        <header class="panel-head">
+            <h2 id="skinTitle">珠子造型</h2>
+            <button class="close-button" aria-label="關閉" data-close></button>
+        </header>
+        <div class="shop-bar">
+            <span id="skinCoins" class="coin-plate"></span>
+        </div>
+        <div class="panel-body">
+            <div class="skin-show">
+                <img id="skinPreview" alt="">
+                <span id="skinName" class="shop-name"></span>
+            </div>
+            <div class="button-row">
+                <button id="buySkinButton" class="game-button go"></button>
+            </div>
+        </div>
+    </dialog>
+    <dialog id="feedPage" class="panel" aria-labelledby="feedTitle" tabindex="-1">
+        <header class="panel-head">
+            <h2 id="feedTitle">特別飼料</h2>
+            <button class="close-button" aria-label="關閉" data-close></button>
+        </header>
+        <div id="feedList" class="panel-body feed-list"></div>
     </dialog>
     <dialog id="awayPage" class="panel" aria-labelledby="awayTitle" tabindex="-1">
         <header class="panel-head">
@@ -196,6 +228,55 @@
         </div>
         <button id="coachSkip" class="game-button small-button">略過</button>
     </div>
+    <button id="hallButton" class="hud-button play-only" aria-label="海洋館" hidden>
+        <svg viewBox="0 0 64 64" aria-hidden="true">
+            <circle cx="32" cy="32" r="30" class="hud-ring" />
+            <circle cx="32" cy="32" r="27" class="hud-rim" />
+            <circle cx="32" cy="32" r="23.5" class="hud-face" />
+            <ellipse cx="32" cy="19" rx="14" ry="6.5" class="hud-gloss" />
+            <!-- The hall's gate, as its entrance is drawn: an arch with a big fish sitting on top. -->
+            <path class="hud-glyph" d="M17 48V35Q17 29 23 29H41Q47 29 47 35V48Z" />
+            <path class="hud-hole" d="M26.5 48V41Q26.5 36.5 32 36.5Q37.5 36.5 37.5 41V48Z" />
+            <path class="hud-glyph" d="M18.5 20.5Q22.5 13 31 13.5Q37 14 40 18.5L46 14.5V26.5L40 22.5Q37 27 31 27.5Q22.5 28 18.5 20.5Z" />
+            <circle class="hud-hole" cx="24.5" cy="19.5" r="2" />
+        </svg>
+        <span>海洋館</span>
+    </button>
+    <button id="hallBack" class="hud-button hall-only" aria-label="返回">
+        <svg viewBox="0 0 64 64" aria-hidden="true">
+            <circle cx="32" cy="32" r="30" class="hud-ring" />
+            <circle cx="32" cy="32" r="27" class="hud-rim" />
+            <circle cx="32" cy="32" r="23.5" class="hud-face" />
+            <ellipse cx="32" cy="19" rx="14" ry="6.5" class="hud-gloss" />
+            <!-- An arrow pointing back. -->
+            <path class="hud-glyph" d="M34 16.5L18.5 32L34 47.5V39H46V25H34Z" />
+        </svg>
+        <span>返回</span>
+    </button>
+    <dialog id="hallPage" class="panel" aria-labelledby="hallTitle" tabindex="-1">
+        <header class="panel-head">
+            <h2 id="hallTitle">海洋館</h2>
+            <button class="close-button" aria-label="關閉" data-close></button>
+        </header>
+        <div class="shop-bar">
+            <span id="hallCoins" class="coin-plate"></span>
+        </div>
+        <div class="panel-body">
+            <div class="hall-show">
+                <img id="hallPicture" alt="">
+                <span id="hallPartName" class="shop-name"></span>
+                <div class="hall-progress">
+                    <div class="hall-bar"><i id="hallFill"></i></div>
+                    <span id="hallPaid" class="coin-plate"></span>
+                </div>
+                <span id="hallGift" class="shop-name"></span>
+            </div>
+            <input type="range" id="hallAmount" class="game-slider" min="0" aria-label="投入金額">
+            <div class="button-row">
+                <button id="investButton" class="game-button go"></button>
+            </div>
+        </div>
+    </dialog>
     <div id="rail" class="play-only">
     <button id="shopButton" class="hud-button" aria-label="商店">
         <svg viewBox="0 0 64 64" aria-hidden="true">
@@ -224,6 +305,26 @@
             <path class="hud-glyph" d="M32 13L40 21H35.5V28.5H43V24L51 32L43 40V35.5H35.5V43H40L32 51L24 43H28.5V35.5H21V40L13 32L21 24V28.5H28.5V21H24Z" />
         </svg>
         <span>布置</span>
+    </button>
+    <button id="feedButton" class="hud-button" aria-label="特別飼料" hidden>
+        <svg viewBox="0 0 64 64" aria-hidden="true">
+            <circle cx="32" cy="32" r="30" class="hud-ring" />
+            <circle cx="32" cy="32" r="27" class="hud-rim" />
+            <circle cx="32" cy="32" r="23.5" class="hud-face" />
+            <ellipse cx="32" cy="19" rx="14" ry="6.5" class="hud-gloss" />
+            <!-- A shaker tipped over, gold pellets falling from its holes: scatter feed by hand. -->
+            <g transform="rotate(-35 30 28)">
+                <path class="hud-glyph" d="M22 22H38V41Q38 45 34 45H26Q22 45 22 41Z" />
+                <path class="hud-glyph" d="M20.5 15.5Q20.5 13 23 13H37Q39.5 13 39.5 15.5V20.5H20.5Z" />
+                <circle class="hud-hole" cx="26" cy="17" r="1.6" />
+                <circle class="hud-hole" cx="30" cy="17" r="1.6" />
+                <circle class="hud-hole" cx="34" cy="17" r="1.6" />
+            </g>
+            <circle class="hud-pellet" cx="20" cy="38" r="3.6" />
+            <circle class="hud-pellet" cx="15.5" cy="45" r="3" />
+            <circle class="hud-pellet" cx="24" cy="46.5" r="3.2" />
+        </svg>
+        <span>飼料</span>
     </button>
     <button id="autoPlayButton" class="hud-button" aria-label="自動轉珠" aria-pressed="false">
         <svg viewBox="0 0 64 64" aria-hidden="true">

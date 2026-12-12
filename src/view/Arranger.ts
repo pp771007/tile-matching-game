@@ -1,10 +1,32 @@
 // Arranging the tank (docs/core-design.md「布置」): the board's tray turns into a drawer of what is owned
 // but not placed. Drag from the drawer into the tank to place, drag from the tank onto the drawer to put
-// away, drag a decoration along the sand to move it, tap one for its tools.
+// away, drag a decoration along the sand to move it, tap one for its tools. The 改裝 page lists the open
+// themes and the mods owned, each group starting a column of its own; a tap puts one on, a tap on the mod
+// that is on takes it off.
 
 import Phaser from 'phaser';
 import { UI_FONT, decorTextureKey, fishTextureKey } from '../config';
-import { DECORATIONS, KIND_ART, SPECIES, decorationById, speciesById } from '../core/content';
+import {
+    DECORATIONS,
+    KIND_ART,
+    MOD_SLOTS,
+    type ModSlot,
+    SPECIES,
+    TANK_LOOKS,
+    TANK_MODS,
+    type Light,
+    type TankLook,
+    type TankTheme,
+    decorationById,
+    dressedLook,
+    modById,
+    modsWith,
+    speciesById,
+    tankLight,
+} from '../core/content';
+import { openThemes, ownsMod } from '../core/hall';
+import { lookArtTextures } from './lookArt';
+import { tankPreviewTexture } from './tankPreview';
 import { type Keeper, type ShopKind, freeSandSpot } from '../core/keeper';
 import { type PlacedDecor, decorInDrawer, inDrawer } from '../core/progress';
 import type { Aquarium, TankFish } from './Aquarium';
@@ -23,11 +45,14 @@ export interface ArrangerHooks {
 const DRAWER_W = 350;
 const DRAWER_H = 290;
 const HEADER_H = 50;
-const TAB_W = 92;
+/** The widest a tab gets; on a narrow phone the tabs share what 完成 leaves. */
+const TAB_W = 84;
 const TAB_H = 42;
-const TAB_GAP = 8;
+const TAB_GAP = 6;
 const TAB_ART = 30;
-const DONE_W = 88;
+/** Space between a tab's edge and its picture or word. */
+const TAB_PAD = 6;
+const DONE_W = 70;
 const DONE_H = 40;
 const LIP = 4;
 const CELL = 72;
@@ -36,6 +61,10 @@ const CELL_RADIUS = 14;
 const CELL_ART_SHARE = 0.78;
 const LABEL_SIZE = 18;
 const BADGE_SIZE = 14;
+const CAPTION_SIZE = 13;
+/** A mod card's preview, as shares of the card: a tank is wider than tall. */
+const PREVIEW_W_SHARE = 0.86;
+const PREVIEW_H_SHARE = 0.6;
 const HINT_SIZE = 17;
 const TOOL_CHIP = 54;
 const TOOL_GAP = 8;
@@ -58,16 +87,26 @@ const TAB_FACE_ON = 0x1f9fd0;
 const GREEN_FACE = 0x3cbf5a;
 const GREEN_LIP = 0x1d7a37;
 const DROP_GLOW = 0xffd166;
+/** The ring round the mod that is on. */
+const IN_USE = 0xffc928;
 
 const TOOL_LABELS: Record<ArrangeTool, string> = { flip: '翻面', back: '往後', forward: '往前', store: '收回' };
-const KIND_LABELS: Record<ShopKind, string> = { fish: '魚', decor: '裝飾' };
-const KINDS: readonly ShopKind[] = ['fish', 'decor'];
+/** The drawer's pages: what goes into a tank, and the mods. */
+type Page = ShopKind | 'mods';
+const PAGE_LABELS: Record<Page, string> = { fish: '魚', decor: '裝飾', mods: '改裝' };
+const PAGES: readonly Page[] = ['fish', 'decor', 'mods'];
 
-interface Item {
-    kind: ShopKind;
-    id: string;
-    count: number;
+/** Where a card of the 改裝 page sits: its group's columns run on from the group before. */
+interface Spot {
+    col: number;
+    row: number;
 }
+
+/** A card in the drawer: some of a fish or decoration, or on the 改裝 page a theme or a mod. */
+type Item =
+    | { kind: ShopKind; id: string; count: number }
+    | ({ kind: 'theme'; theme: TankTheme } & Spot)
+    | ({ kind: 'mod'; slot: ModSlot; id: string } & Spot);
 
 interface Rect {
     x: number;
@@ -97,7 +136,7 @@ export class Arranger {
     private readonly doneLabel: Phaser.GameObjects.Text;
     private readonly tools: Phaser.GameObjects.Container;
     private toolFor: PlacedDecor | null = null;
-    private kind: ShopKind = 'fish';
+    private kind: Page = 'fish';
     private scroll = 0;
     private gesture: Gesture = { kind: 'none' };
     private px = 1;
@@ -123,8 +162,8 @@ export class Arranger {
         this.cells.enableFilters();
         this.cells.filters!.external.addMask(this.cellClip);
         this.hint = text('#0b5f8a');
-        this.tabLabels = KINDS.map((k) => text().setText(KIND_LABELS[k]));
-        this.tabArt = KINDS.map((k) => KIND_ART[k].map(() => scene.add.image(0, 0, '__DEFAULT')));
+        this.tabLabels = PAGES.map((k) => text().setText(PAGE_LABELS[k]));
+        this.tabArt = PAGES.map(() => [0, 1].map(() => scene.add.image(0, 0, '__DEFAULT')));
         this.doneLabel = text().setText('完成');
         this.tools = scene.add.container(0, 0);
         this.layer = scene.add.container(0, 0, [this.chrome, ...this.tabArt.flat(), ...this.tabLabels, this.doneLabel, this.cells, this.hint]);
@@ -142,7 +181,7 @@ export class Arranger {
     }
 
     /** Opens the drawer on this tab. */
-    showKind(kind: ShopKind) {
+    showKind(kind: Page) {
         this.kind = kind;
         this.scroll = 0;
         if (this.active) this.render();
@@ -175,7 +214,8 @@ export class Arranger {
         this.px = px;
         const header = HEADER_H * px;
         this.grid = { x: inner.x, y: inner.y + header, w: inner.w, h: inner.h - header };
-        this.tabRects = KINDS.map((_, i) => ({ x: inner.x + i * (TAB_W + TAB_GAP) * px, y: inner.y, w: TAB_W * px, h: TAB_H * px }));
+        const tabW = Math.min(TAB_W * px, (inner.w - (DONE_W + PAGES.length * TAB_GAP) * px) / PAGES.length);
+        this.tabRects = PAGES.map((_, i) => ({ x: inner.x + i * (tabW + TAB_GAP * px), y: inner.y, w: tabW, h: TAB_H * px }));
         this.doneRect = { x: inner.x + inner.w - DONE_W * px, y: inner.y, w: DONE_W * px, h: DONE_H * px };
         this.cellClip.setPosition(this.grid.x, this.grid.y).setSize(this.grid.w, this.grid.h);
         this.hint.setFontSize(HINT_SIZE * px).setWordWrapWidth(this.grid.w * 0.9);
@@ -195,14 +235,20 @@ export class Arranger {
     /** How to use the drawer, where there is room for it: alone when it is empty, under the cells when they leave space. */
     private showHint() {
         const cx = this.grid.x + this.grid.w / 2;
+        const mods = this.kind === 'mods';
         if (this.items.length === 0) {
-            this.hint.setText('缸裡的東西拖到這裡收起來').setOrigin(0.5).setPosition(cx, this.grid.y + this.grid.h / 2).setVisible(true);
+            this.hint
+                .setText(mods ? '在商店「改裝」買' : '缸裡的東西拖到這裡收起來')
+                .setOrigin(0.5)
+                .setPosition(cx, this.grid.y + this.grid.h / 2)
+                .setVisible(true);
             return;
         }
-        const last = this.cellRect(this.items.length - 1);
-        const room = this.grid.y + this.grid.h - (last.y + last.h + LIP * this.px);
+        // The lowest card: on the mods page the last one may sit at the top of its column.
+        const bottom = Math.max(...this.items.map((_, i) => this.cellRect(i)).map((r) => r.y + r.h));
+        const room = this.grid.y + this.grid.h - (bottom + LIP * this.px);
         this.hint
-            .setText('拖進缸裡擺放，拖回這裡收起來')
+            .setText(mods ? '點一下換上，再點一下拿掉' : '拖進缸裡擺放，拖回這裡收起來')
             .setOrigin(0.5, 1)
             .setPosition(cx, this.grid.y + this.grid.h - 4 * this.px)
             .setVisible(this.fits() && room > HINT_SIZE * this.px * 2);
@@ -212,6 +258,21 @@ export class Arranger {
         const p = this.keeper.progress;
         if (this.kind === 'fish') {
             return SPECIES.map((s) => ({ kind: 'fish' as const, id: s.id, count: inDrawer(p, s.id) })).filter((i) => i.count > 0);
+        }
+        if (this.kind === 'mods') {
+            // Themes, then each layer with a mod owned. A group starts a new column and fills it down before
+            // the next, so a layer's choices stay together; more columns than fit scroll sideways.
+            const rows = this.rows();
+            const groups = [
+                openThemes(p.hall).map((theme) => ({ kind: 'theme' as const, theme })),
+                ...MOD_SLOTS.map((slot) => TANK_MODS.filter((m) => m.slot === slot && ownsMod(p.mods, p.hall, m)).map((m) => ({ kind: 'mod' as const, slot, id: m.id }))),
+            ];
+            let col = 0;
+            return groups.flatMap((group) => {
+                const placed = group.map((item, i) => ({ ...item, col: col + Math.floor(i / rows), row: i % rows }));
+                col += Math.ceil(group.length / rows);
+                return placed;
+            });
         }
         return DECORATIONS.map((d) => ({ kind: 'decor' as const, id: d.id, count: decorInDrawer(p, d.id) })).filter((i) => i.count > 0);
     }
@@ -227,16 +288,22 @@ export class Arranger {
         return Math.max(1, Math.floor((this.grid.w + CELL_GAP * this.px) / step));
     }
 
+    /** Columns the cards take when they scroll sideways. */
+    private usedColumns() {
+        const placed = this.items.flatMap((item) => ('col' in item ? [item.col] : []));
+        return placed.length > 0 ? Math.max(...placed) + 1 : Math.ceil(this.items.length / this.rows());
+    }
+
     /** Everything fits on one screen: it reads left to right, top to bottom. More than that scrolls sideways, column by column. */
     private fits() {
+        if (this.kind === 'mods') return this.usedColumns() <= this.columns();
         return this.items.length <= this.rows() * this.columns();
     }
 
     private maxScroll() {
         if (this.fits()) return 0;
         const step = (CELL + CELL_GAP) * this.px;
-        const cols = Math.ceil(this.items.length / this.rows());
-        return Math.max(0, cols * step - CELL_GAP * this.px - this.grid.w);
+        return Math.max(0, this.usedColumns() * step - CELL_GAP * this.px - this.grid.w);
     }
 
     private cellRect(index: number): Rect {
@@ -244,7 +311,13 @@ export class Arranger {
         const rows = this.rows();
         const used = rows * step - CELL_GAP * this.px;
         const top = this.grid.y + Math.max(0, (this.grid.h - used) / 2);
-        const [col, row] = this.fits() ? [index % this.columns(), Math.floor(index / this.columns())] : [Math.floor(index / rows), index % rows];
+        const item = this.items[index];
+        const [col, row] =
+            'col' in item
+                ? [item.col, item.row]
+                : this.fits()
+                  ? [index % this.columns(), Math.floor(index / this.columns())]
+                  : [Math.floor(index / rows), index % rows];
         return { x: this.grid.x + col * step - this.scroll, y: top + row * step, w: CELL * this.px, h: CELL * this.px };
     }
 
@@ -260,26 +333,31 @@ export class Arranger {
     private drawChrome() {
         const g = this.chrome.clear();
         const px = this.px;
-        KINDS.forEach((k, i) => {
+        const lookArt = lookArtTextures(this.scene.textures);
+        PAGES.forEach((k, i) => {
             const r = this.tabRects[i];
             const on = k === this.kind;
             this.card(g, r, on ? TAB_FACE_ON : TAB_FACE, NAVY, NAVY, 12 * px, on);
             const sink = on ? (LIP - 1) * px : 0;
-            const artX = r.x + 10 * px + TAB_ART * px * 0.5;
+            // A tab narrowed for a small phone shrinks what is on it alike, so the picture and word don't touch.
+            const fit = r.w / (TAB_W * px);
+            const artX = r.x + TAB_PAD * px + TAB_ART * px * fit * 0.5;
             const cy = r.y + r.h / 2 + sink;
             this.tabArt[i].forEach((img, j) => {
-                const key = k === 'fish' ? fishTextureKey(speciesById(KIND_ART.fish[j])!.file) : decorTextureKey(KIND_ART.decor[j]);
-                if (!this.scene.textures.exists(key)) return img.setVisible(false);
+                const key =
+                    k === 'fish' ? fishTextureKey(speciesById(KIND_ART.fish[j])!.file) : k === 'decor' ? decorTextureKey(KIND_ART.decor[j]) : lookArt[j];
+                if (!key || !this.scene.textures.exists(key)) return img.setVisible(false);
                 img.setTexture(key).setVisible(true);
-                const size = TAB_ART * px * 0.75;
+                const size = TAB_ART * px * fit * 0.75;
                 img.setScale(size / Math.max(img.frame.width, img.frame.height));
-                img.setPosition(artX + (j === 0 ? -5 : 5) * px, cy + (j === 0 ? -5 : 5) * px);
+                img.setPosition(artX + (j === 0 ? -5 : 5) * px * fit, cy + (j === 0 ? -5 : 5) * px);
             });
             this.tabLabels[i]
-                .setFontSize(LABEL_SIZE * px)
+                .setFontSize(LABEL_SIZE * px * fit)
                 .setStroke(OUTLINE, on ? 4 * px : 0)
                 .setColor(on ? '#ffffff' : '#0b5f8a')
-                .setPosition(r.x + r.w - 26 * px, cy);
+                .setOrigin(1, 0.5)
+                .setPosition(r.x + r.w - TAB_PAD * px, cy);
         });
         const d = this.doneRect;
         this.card(g, d, GREEN_FACE, 0xffffff, GREEN_LIP, d.h / 2);
@@ -294,8 +372,19 @@ export class Arranger {
             const r = this.cellRect(i);
             if (r.x + r.w < this.grid.x || r.x > this.grid.x + this.grid.w) return;
             const g = this.scene.add.graphics();
-            this.card(g, r, CARD_FACE, CARD_BORDER, CARD_LIP, CELL_RADIUS * px);
             this.cells.add(g);
+            if (item.kind === 'mod') {
+                const tank = this.keeper.tank;
+                const mods = modsWith(tank.mods, item.slot, item.id);
+                this.drawLookCell(g, r, dressedLook(tank.theme, mods), tankLight(mods), modById(item.id)!.name, tank.mods[item.slot] === item.id);
+                return;
+            }
+            if (item.kind === 'theme') {
+                const tank = this.keeper.tank;
+                this.drawLookCell(g, r, dressedLook(item.theme, tank.mods), tankLight(tank.mods), TANK_LOOKS[item.theme].name, tank.theme === item.theme);
+                return;
+            }
+            this.card(g, r, CARD_FACE, CARD_BORDER, CARD_LIP, CELL_RADIUS * px);
             const key = this.textureOf(item.kind, item.id);
             if (this.scene.textures.exists(key)) {
                 const img = this.scene.add.image(r.x + r.w / 2, r.y + r.h / 2, key);
@@ -309,6 +398,39 @@ export class Arranger {
                 .setPadding(5 * px, 1 * px, 5 * px, 1 * px);
             this.cells.add(badge);
         });
+    }
+
+    /** The tank on screen as it would look with this one on, its name under it, and a ring when it is on. */
+    private drawLookCell(g: Phaser.GameObjects.Graphics, r: Rect, look: TankLook, light: Light | null, name: string, on: boolean) {
+        const px = this.px;
+        this.card(g, r, CARD_FACE, on ? IN_USE : CARD_BORDER, on ? IN_USE : CARD_LIP, CELL_RADIUS * px);
+        if (on) g.lineStyle(3 * px, IN_USE).strokeRoundedRect(r.x - 2 * px, r.y - 2 * px, r.w + 4 * px, r.h + 4 * px, (CELL_RADIUS + 2) * px);
+        const key = tankPreviewTexture(this.scene.textures, look, light);
+        const pw = r.w * PREVIEW_W_SHARE;
+        const ph = r.h * PREVIEW_H_SHARE;
+        if (key) this.cells.add(this.scene.add.image(r.x + r.w / 2, r.y + 5 * px + ph / 2, key).setDisplaySize(pw, ph));
+        this.cells.add(
+            this.scene.add
+                .text(r.x + r.w / 2, r.y + r.h - 5 * px, name, { fontFamily: UI_FONT, color: '#0b5f8a' })
+                .setOrigin(0.5, 1)
+                .setFontSize(CAPTION_SIZE * px),
+        );
+    }
+
+    /** Puts a mod on the tank on screen, or takes it off when it is already on (the layer goes back to its own). */
+    private toggleMod(slot: ModSlot, id: string) {
+        if (this.keeper.wearMod(slot, this.keeper.tank.mods[slot] === id ? null : id)) this.showLook();
+    }
+
+    private chooseTheme(theme: TankTheme) {
+        if (this.keeper.setTheme(theme)) this.showLook();
+    }
+
+    private showLook() {
+        const tank = this.keeper.tank;
+        this.aquarium.setLook(dressedLook(tank.theme, tank.mods));
+        this.aquarium.setLight(tankLight(tank.mods));
+        this.afterChange();
     }
 
     /** The whole-creature picture (crabs move in parts in the tank, but show whole here). */
@@ -382,7 +504,7 @@ export class Arranger {
         }
         const tab = this.tabRects.findIndex((r) => inside(r, x, y));
         if (tab >= 0) {
-            this.kind = KINDS[tab];
+            this.kind = PAGES[tab];
             this.scroll = 0;
             this.render();
             return true;
@@ -412,7 +534,7 @@ export class Arranger {
             if (Math.abs(dx) > DRAG_START * this.px && Math.abs(dx) > Math.abs(dy)) {
                 this.gesture = { kind: 'scroll', x: g.x, scroll: this.scroll };
                 this.pointerMove(x, y);
-            } else if (-dy > DRAG_START * this.px) {
+            } else if (-dy > DRAG_START * this.px && (g.item.kind === 'fish' || g.item.kind === 'decor')) {
                 this.carry(g.item.kind, g.item.id, x, y, false);
             }
         } else if (g.kind === 'scroll') {
@@ -437,7 +559,9 @@ export class Arranger {
         const k = this.keeper;
         if (g.kind === 'cell') {
             // A tap puts it straight in, as a drag to the middle of the tank would.
-            this.place(g.item.kind, g.item.id, null);
+            if (g.item.kind === 'mod') this.toggleMod(g.item.slot, g.item.id);
+            else if (g.item.kind === 'theme') this.chooseTheme(g.item.theme);
+            else this.place(g.item.kind, g.item.id, null);
         } else if (g.kind === 'carry') {
             g.ghost.destroy();
             if (inside(this.drawer, x, y) || !inside(this.tank, x, y)) {

@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { GameScene } from './GameScene';
+import { HallScene } from './view/HallScene';
 import { UI_FONT } from './config';
 import { newGame, parseProgress } from './core/progress';
 import { SaveStore } from './saveStore';
@@ -41,7 +42,8 @@ const game = new Phaser.Game({
     width: initial.width * dpr,
     height: initial.height * dpr,
     scale: { mode: Phaser.Scale.NONE, zoom: 1 / dpr },
-    scene: [new GameScene(store, progress)],
+    // Only the first scene starts; the hall is launched over it when opened.
+    scene: [new GameScene(store, progress), new HallScene()],
 });
 
 window.addEventListener('resize', () => {

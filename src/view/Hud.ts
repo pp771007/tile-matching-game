@@ -62,6 +62,27 @@ interface CoinBurst {
 }
 
 /** The gold celebration lettering (COMBO, a new friend): `size` in CSS px. */
+/** The navy-ringed aqua pill that numbers sit on (docs/visual-style.md「數字放進數字牌」). */
+export function drawPill(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number, px: number) {
+    const ring = PILL_RING * px;
+    const inner = ring + PILL_RIM * px;
+    const faceH = h - 2 * inner;
+    const glossInset = inner + faceH * 0.4;
+    return g
+        .clear()
+        .fillStyle(RING_COLOR)
+        .fillRoundedRect(x, y, w, h, h / 2)
+        .fillStyle(RIM_COLOR)
+        .fillRoundedRect(x + ring, y + ring, w - 2 * ring, h - 2 * ring, h / 2 - ring)
+        .fillStyle(FACE_COLOR)
+        .fillRoundedRect(x + inner, y + inner, w - 2 * inner, faceH, faceH / 2)
+        .fillStyle(0xffffff, 0.25)
+        .fillRoundedRect(x + glossInset, y + inner + faceH * 0.1, w - 2 * glossInset, faceH * 0.35, (faceH * 0.35) / 2);
+}
+
+/** The coin counter's sizes, for other screens that show the balance the same way. */
+export const COIN_PILL = { height: PILL_HEIGHT, padding: PILL_PADDING, gap: PILL_GAP, minWidth: PILL_MIN_WIDTH, icon: COIN_ICON, value: VALUE_SIZE, outline: OUTLINE };
+
 export function goldText(text: Phaser.GameObjects.Text, size: number, px: number) {
     text.setFontSize(size * px)
         .setStroke(GOLD_OUTLINE, (size / 5) * px)
@@ -149,22 +170,8 @@ export class Hud {
     }
 
     private drawPill(pill: Pill, x: number, y: number, w: number, h: number) {
-        const px = this.px;
-        const ring = PILL_RING * px;
-        const inner = ring + PILL_RIM * px;
-        const faceH = h - 2 * inner;
-        const glossInset = inner + faceH * 0.4;
         Object.assign(pill, { x, y, w, h });
-        pill.g
-            .clear()
-            .fillStyle(RING_COLOR)
-            .fillRoundedRect(x, y, w, h, h / 2)
-            .fillStyle(RIM_COLOR)
-            .fillRoundedRect(x + ring, y + ring, w - 2 * ring, h - 2 * ring, h / 2 - ring)
-            .fillStyle(FACE_COLOR)
-            .fillRoundedRect(x + inner, y + inner, w - 2 * inner, faceH, faceH / 2)
-            .fillStyle(0xffffff, 0.25)
-            .fillRoundedRect(x + glossInset, y + inner + faceH * 0.1, w - 2 * glossInset, faceH * 0.35, (faceH * 0.35) / 2);
+        drawPill(pill.g, x, y, w, h, this.px);
     }
 
     // ---- coins ---------------------------------------------------------

@@ -2,6 +2,7 @@
 // Pure rules: the keeper records the feats and hands out the gifts.
 
 import { DECORATIONS, SPECIES, type ShopKind, type Unlock } from './content';
+import { partBuilt } from './hall';
 import { type Progress, itemKey } from './progress';
 
 /** Local hours the night lasts: from NIGHT_FROM o'clock until NIGHT_UNTIL o'clock the next morning. */
@@ -41,6 +42,10 @@ export function conditionMet(u: Unlock, p: Progress, now: Date): boolean {
             return (f.taps[itemKey('fish', u.species)] ?? 0) >= u.taps;
         case 'tapDecor':
             return (f.taps[itemKey('decor', u.decor)] ?? 0) >= u.taps;
+        case 'feed':
+            return (f.fed[u.feed] ?? 0) > 0;
+        case 'hall':
+            return partBuilt(p.hall, u.part);
     }
 }
 

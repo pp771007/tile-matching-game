@@ -287,8 +287,10 @@ body.title .play-only {
     transform: translateY(2px) scale(0.95);
 }
 
+/* A label is one word: with enlarged text it grows past the button's sides rather than breaking. */
 .hud-button span {
     margin-top: -4px;
+    white-space: nowrap;
     font-size: 13px;
     color: #ffffff;
     -webkit-text-stroke: 4px #0b4f75;
@@ -330,6 +332,69 @@ body.title .play-only {
     position: absolute;
     top: 8px;
     left: 8px;
+}
+
+/* The hall: under the settings button on the tank's left. */
+#hallButton {
+    position: absolute;
+    top: 76px;
+    left: 8px;
+}
+
+/* In the hall only its back button stays; the tank's buttons wait underneath. */
+#hallBack {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+}
+
+body:not(.in-hall) .hall-only,
+body.in-hall .play-only,
+body.in-hall #settingsButton {
+    display: none !important;
+}
+
+/* The hall's sheet: the building, its progress as a sunk track with a green fill, and what it gives. */
+.hall-show {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+}
+
+#hallPicture {
+    width: 46%;
+    max-width: 170px;
+    height: auto;
+}
+
+.hall-progress {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 6px 10px;
+    width: 100%;
+}
+
+.hall-bar {
+    flex: 1 1 8em;
+    max-width: 220px;
+    height: 16px;
+    border: 2px solid #ffffff;
+    border-radius: 8px;
+    background: #0b4f75;
+    box-shadow:
+        inset 0 3px 3px rgba(0, 0, 0, 0.3),
+        0 0 0 2px #7d98a6;
+    overflow: hidden;
+}
+
+.hall-bar i {
+    display: block;
+    height: 100%;
+    background: linear-gradient(180deg, #b6f08f 0%, #4fbf3a 100%);
 }
 
 /* The tank's right side, below the level ring; GameScene sets where the tank ends.
@@ -580,14 +645,16 @@ body.arranging #rail {
     flex-wrap: wrap;
     align-items: center;
     justify-content: flex-end;
-    gap: 8px 10px;
-    margin: 0 14px 10px;
+    gap: 6px 10px;
+    margin: 0 14px 6px;
 }
 
 /* The shop's pages: each tab shows what it sells (docs/visual-style.md: the fish glyph, a decoration). */
+/* A row of its own, the balance under it; with large text the four tabs wrap into two rows rather than run off the side. */
 .shop-tabs {
-    flex: 1 1 auto;
-    display: flex;
+    flex: 1 1 100%;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(4em, 1fr));
     gap: 8px;
 }
 
@@ -613,15 +680,15 @@ body.arranging #rail {
 .shop-tabs button {
     background: linear-gradient(180deg, #ffffff 0%, #dff4fb 100%);
     box-shadow: 0 4px 0 #0b5f8a;
-    flex: 1 1 0;
+    min-width: 0;
     display: flex;
     flex-wrap: wrap;
     white-space: nowrap;
     align-items: center;
     justify-content: center;
-    gap: 6px;
+    gap: 2px 4px;
     min-height: 44px;
-    padding: 4px 8px;
+    padding: 2px 4px;
     border: 3px solid #0b5f8a;
     border-radius: 16px;
     background: #ffffff;
@@ -816,6 +883,101 @@ body.arranging #rail {
 /* Buying is one tap; a mistake is undone from the bar at the bottom. */
 /* A plate like the number plates: blue face, white rim, deep-sea ring, outlined white text. */
 /* Enlarged text: the undo button drops to its own line rather than squeezing the text to a column. */
+/* The look page: a heading per kind of change, its cards under it, across the whole shop list. */
+.look-section {
+    grid-column: 1 / -1;
+}
+
+.look-section + .look-section {
+    margin-top: 14px;
+}
+
+.look-section h3 {
+    margin: 0 0 8px;
+    font-size: 17px;
+    color: #0b5f8a;
+}
+
+/* Wider cards than the fish page's: a row of orbs is wider than one fish. */
+.look-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(8em, 1fr));
+    gap: 8px;
+}
+
+/* A row of orbs is wider than tall: it fills the card's width instead of a square. */
+.shop-item img.wide-art,
+.theme-card img.wide-art {
+    width: 100%;
+    max-width: 150px;
+    height: auto;
+    aspect-ratio: 132 / 74;
+    object-fit: contain;
+}
+
+/* A tank wearing a mod: a tank's shape, rounded like the cards. */
+.shop-item img.tank-art {
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    border-radius: 10px;
+}
+
+/* An owned one-time thing that is in use: a plate where the button would be. */
+.in-use {
+    padding: 6px 14px;
+    border: 3px solid #ffffff;
+    border-radius: 999px;
+    background: #0b5f8a;
+    color: #ffffff;
+    font-size: 15px;
+}
+
+/* The skin confirm sheet: every orb of the skin, big, and its name. */
+.skin-show {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 14px;
+}
+
+.skin-show img {
+    width: 100%;
+    max-width: 320px;
+    height: auto;
+}
+
+/* The feed button's pellets: the one gold part of the glyph (docs/visual-style.md). */
+.hud-pellet {
+    fill: #ffd166;
+    stroke: #8a4b00;
+    stroke-width: 2.5;
+    paint-order: stroke fill;
+}
+
+/* The special feed window: the shop's cards, tapped to scatter one. */
+.feed-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+    gap: 10px;
+    align-content: start;
+}
+
+button.feed-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+button.feed-card:active {
+    transform: translateY(3px);
+    box-shadow: 0 1px 0 #9fd3e6;
+}
+
 /* ---- the tutorial's coach marks (src/coach.ts) ---- */
 
 #coach {
@@ -916,7 +1078,7 @@ body.arranging #rail {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 10px;
+    gap: 4px 10px;
     margin: 0 13px 13px;
     padding: 6px 8px;
     border: 3px solid #ffffff;
@@ -1046,6 +1208,8 @@ body.arranging #rail {
 .game-slider {
     appearance: none;
     display: block;
+    /* The border inside the width: a full-width slider would otherwise stick out 4px and make its window scroll sideways. */
+    box-sizing: border-box;
     width: 100%;
     min-width: 0;
     height: 14px;

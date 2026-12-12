@@ -5,6 +5,48 @@ import { type Color, ORB } from './board';
 /** The two kinds of things the shop sells and tanks hold. */
 export type ShopKind = 'fish' | 'decor';
 
+// ---- special feed (docs/core-design.md「其他花金幣的地方」) ---------------
+
+export const FEED_IDS = ['star', 'bubble', 'rainbow', 'moon'] as const;
+export type FeedId = (typeof FEED_IDS)[number];
+
+/** Scattered by hand, a pellet at a time: the fish that eats it does something special. No extra coins. */
+export interface SpecialFeed {
+    id: FeedId;
+    name: string;
+    file: string;
+    /** For one pack of FEED_PACK pellets. */
+    price: number;
+}
+
+export const SPECIAL_FEEDS: readonly SpecialFeed[] = [
+    { id: 'star', name: '星星飼料', file: 'star.webp', price: 200 },
+    { id: 'bubble', name: '泡泡飼料', file: 'bubble.webp', price: 400 },
+    { id: 'rainbow', name: '彩虹飼料', file: 'rainbow.webp', price: 600 },
+    { id: 'moon', name: '月光飼料', file: 'moon.webp', price: 1000 },
+];
+
+/** Pellets in one pack. */
+export const FEED_PACK = 5;
+
+// ---- orb skins (docs/core-design.md「珠子」) --------------------------------
+
+export const ORB_SKINS = ['glass', 'jelly', 'pearl', 'gem', 'metal'] as const;
+export type OrbSkin = (typeof ORB_SKINS)[number];
+/** Everyone has this one. */
+export const DEFAULT_SKIN: OrbSkin = 'glass';
+
+/** In the order they are sold; the first is the default, not sold. */
+export const SKIN_NAMES: Record<OrbSkin, string> = { glass: '玻璃', jelly: '果凍', pearl: '珍珠', gem: '寶石', metal: '金屬' };
+
+/** One-time, the i-th skin for sale costs 2,000 × 2.2^i (docs/core-design.md「起始數值」). */
+export const skinPrice = (skin: OrbSkin) => roundPrice(2000 * 2.2 ** (ORB_SKINS.indexOf(skin) - 1));
+
+export const feedById = (id: string) => SPECIAL_FEEDS.find((f) => f.id === id);
+/** The shop's feed tab shows two of them (docs/visual-style.md: a tab for a kind is two of its pictures). */
+export const FEED_TAB_ART: readonly FeedId[] = ['star', 'moon'];
+export const feedImageUrl = (file: string) => `images/飼料/${file}`;
+
 /** How a creature moves; purely visual (docs/core-design.md「魚的動作」). */
 export type Motion = 'swim' | 'big' | 'hover' | 'jelly' | 'seahorse' | 'walk' | 'crawl';
 
@@ -76,7 +118,15 @@ export type Unlock = { hint: string } & (
     | { kind: 'night' }
     | { kind: 'tapFish'; species: string; taps: number }
     | { kind: 'tapDecor'; decor: string; taps: number }
+    | { kind: 'feed'; feed: FeedId }
+    | { kind: 'hall'; part: HallPartId }
 );
+
+// ---- the aquarium hall's parts (docs/core-design.md「海洋館」; the rest is in core/hall.ts) ----
+
+/** In the order they are built. */
+export const HALL_PART_IDS = ['entrance', 'tunnel', 'jelly', 'touch', 'dome', 'theater', 'cafe', 'show', 'shop', 'tower'] as const;
+export type HallPartId = (typeof HALL_PART_IDS)[number];
 
 export interface Species {
     id: string;
@@ -129,7 +179,7 @@ export const SPECIES: readonly Species[] = [
     { id: 'nautilus', name: '鸚鵡螺', file: '鸚鵡螺.webp', band: 'middle', motion: 'hover', speed: 0.8, size: 0.95, priceSlot: 25 },
     // Drawn upright like the seahorse, so it sways the same way.
     { id: 'moray_eel', unlock: { kind: 'decorInTank', decor: 'shipwreck', hint: '好像喜歡沉船' }, name: '海鰻', file: '海鰻.webp', band: 'lower', motion: 'seahorse', speed: 0.6, size: 1, priceSlot: 26 },
-    { id: 'anglerfish', name: '鮟鱇魚', file: '鮟鱇魚.webp', band: 'lower', motion: 'swim', speed: 0.9, size: 1.05, priceSlot: 27 },
+    { id: 'anglerfish', unlock: { kind: 'feed', feed: 'moon', hint: '撒了月光飼料牠才會來' }, name: '鮟鱇魚', file: '鮟鱇魚.webp', band: 'lower', motion: 'swim', speed: 0.9, size: 1.05, priceSlot: 27 },
     { id: 'sea_turtle', name: '海龜', file: '海龜.webp', band: 'middle', motion: 'big', speed: 1, size: 1.15, priceSlot: 28 },
     { id: 'dolphin', unlock: { kind: 'tankLevel', level: 6, hint: '缸到 Lv6 才住得下' }, name: '海豚', file: '海豚.webp', band: 'top', motion: 'big', speed: 1.9, size: 1.2, priceSlot: 29 },
     { id: 'swordfish', name: '劍旗魚', file: '劍旗魚.webp', band: 'middle', motion: 'big', speed: 2, size: 1.5, priceSlot: 30 },
@@ -138,6 +188,8 @@ export const SPECIES: readonly Species[] = [
     { id: 'shark', name: '鯊魚', file: '鯊魚.webp', band: 'middle', motion: 'big', speed: 1.9, size: 1.1, priceSlot: 33 },
     { id: 'narwhal', name: '獨角鯨', file: '獨角鯨.webp', band: 'top', motion: 'big', speed: 1.6, size: 1.2, priceSlot: 34 },
     { id: 'whale', unlock: { kind: 'tankLevel', level: 10, hint: '缸到 Lv10 才住得下' }, name: '鯨魚', file: '鯨魚.webp', band: 'middle', motion: 'big', speed: 1.7, size: 1.2, priceSlot: 35 },
+    // The rare guest only the finished hall brings (docs/core-design.md「海洋館」).
+    { id: 'winged_whale', unlock: { kind: 'hall', part: 'tower', hint: '海洋館蓋好那天會飛來' }, name: '飛鯨', file: '飛鯨.webp', band: 'top', motion: 'big', speed: 1.4, size: 1.2, priceSlot: 36 },
 ];
 
 const SPECIES_BY_ID = new Map(SPECIES.map((s) => [s.id, s]));
@@ -177,16 +229,116 @@ export interface TankLook {
     frame: string;
 }
 
+/** Every picture a tank can show: the themes' and the picture mods'. */
+export const allTankPictures = (): string[] => [
+    ...new Set([...TANK_THEMES.flatMap((t) => tankLayers(TANK_LOOKS[t])), ...TANK_MODS.flatMap((m) => ('file' in m ? [m.file] : []))]),
+];
+
 export const TANK_LOOKS = {
     reef: { name: '珊瑚礁', back: 'reef-back.webp', sand: 'reef-sand.webp', frame: 'reef-frame.webp' },
     fresh: { name: '熱帶淡水', back: 'fresh-back.webp', sand: 'fresh-sand.webp', frame: 'fresh-frame.webp' },
+    jelly: { name: '水母燈', back: 'jelly-back.webp', sand: 'jelly-sand.webp', frame: 'jelly-frame.webp' },
+    sunset: { name: '夕陽淺灘', back: 'sunset-back.webp', sand: 'sunset-sand.webp', frame: 'sunset-frame.webp' },
 } as const satisfies Record<string, TankLook>;
 
 export type TankTheme = keyof typeof TANK_LOOKS;
 export const TANK_THEMES = Object.keys(TANK_LOOKS) as TankTheme[];
 
+/** Themes the hall gives: open once that part is built. The rest are open from the start. */
+export const THEME_FROM_HALL: Partial<Record<TankTheme, HallPartId>> = { jelly: 'jelly', sunset: 'shop' };
+
 /** A theme's picture files, back to front. */
 export const tankLayers = (look: TankLook): string[] => [look.back, look.sand, look.frame];
+
+// ---- tank mods (docs/core-design.md「其他花金幣的地方」: one layer of a tank swapped) ----
+
+/** The layers a mod can swap, back to front; the light sits over the water, under the glass. */
+export const MOD_SLOTS = ['back', 'sand', 'light', 'frame'] as const;
+export type ModSlot = (typeof MOD_SLOTS)[number];
+/** Slots whose mods are pictures; a light is drawn. */
+export type PictureSlot = Exclude<ModSlot, 'light'>;
+
+export const LIGHTS = ['warm', 'moon', 'neon', 'abyss', 'show'] as const;
+export type Light = (typeof LIGHTS)[number];
+
+interface PictureMod {
+    id: string;
+    slot: PictureSlot;
+    name: string;
+    file: string;
+    hall?: undefined;
+}
+interface LightMod {
+    id: Light;
+    slot: 'light';
+    name: string;
+    /** Not sold: the hall gives it once this part is built. */
+    hall?: HallPartId;
+}
+export type TankMod = PictureMod | LightMod;
+
+/**
+ * In price order (docs/core-design.md「起始數值」: the i-th costs 300 × 1.5^i). The slots take turns, so
+ * every kind has a cheap first one.
+ */
+export const TANK_MODS: readonly TankMod[] = [
+    { id: 'whiteSand', slot: 'sand', name: '白沙', file: 'white-sand.webp' },
+    { id: 'warm', slot: 'light', name: '暖光' },
+    { id: 'wood', slot: 'frame', name: '木框', file: 'wood-frame.webp' },
+    { id: 'kelp', slot: 'back', name: '海帶林', file: 'kelp-back.webp' },
+    { id: 'pinkSand', slot: 'sand', name: '粉紅沙', file: 'pink-sand.webp' },
+    { id: 'moon', slot: 'light', name: '月光' },
+    { id: 'gold', slot: 'frame', name: '金框', file: 'gold-frame.webp' },
+    { id: 'deep', slot: 'back', name: '深海', file: 'deep-back.webp' },
+    { id: 'blackSand', slot: 'sand', name: '黑沙', file: 'black-sand.webp' },
+    { id: 'neon', slot: 'light', name: '霓虹' },
+    { id: 'coral', slot: 'frame', name: '珊瑚框', file: 'coral-frame.webp' },
+    { id: 'ruins', slot: 'back', name: '遺跡', file: 'ruins-back.webp' },
+    { id: 'abyss', slot: 'light', name: '深海藍光', hall: 'dome' },
+    { id: 'show', slot: 'light', name: '燈光秀', hall: 'show' },
+];
+
+/** The mods the shop sells, in price order. */
+export const SOLD_MODS = TANK_MODS.filter((m) => !m.hall);
+
+export const modById = (id: string) => TANK_MODS.find((m) => m.id === id);
+
+export const modPrice = (mod: TankMod) => roundPrice(300 * 1.5 ** SOLD_MODS.indexOf(mod));
+
+// ---- background music (docs/core-design.md「海洋館」: some parts give a new piece) ----
+
+export const SONGS = ['harbor', 'tunnel', 'theater'] as const;
+export type Song = (typeof SONGS)[number];
+export const DEFAULT_SONG: Song = 'harbor';
+export const SONG_NAMES: Record<Song, string> = { harbor: '港邊午後', tunnel: '海底隧道', theater: '珊瑚劇場' };
+/** public/images/海洋館/<file>: the picture of where each song comes from. */
+export const SONG_ART: Record<Song, string> = { harbor: 'lot.webp', tunnel: 'tunnel.webp', theater: 'theater.webp' };
+/** Songs the hall gives, by the part that brings each. */
+export const SONG_FROM_HALL: Partial<Record<Song, HallPartId>> = { tunnel: 'tunnel', theater: 'theater' };
+
+/** A tank's mods: per slot, the id of the mod on it. */
+export type TankMods = Partial<Record<ModSlot, string>>;
+
+/** The pictures a tank shows: its theme's, with any picture mod in place of the theme's own. */
+export function dressedLook(theme: TankTheme, mods: TankMods): TankLook {
+    const look: TankLook = { ...TANK_LOOKS[theme] };
+    for (const slot of ['back', 'sand', 'frame'] as const) {
+        const mod = mods[slot] ? modById(mods[slot]) : undefined;
+        if (mod && mod.slot === slot) look[slot] = mod.file;
+    }
+    return look;
+}
+
+/** A tank's mods with one slot changed: to a mod, or with null back to the theme's own. */
+export function modsWith(mods: TankMods, slot: ModSlot, id: string | null): TankMods {
+    const next = { ...mods };
+    if (id === null) delete next[slot];
+    else next[slot] = id;
+    return next;
+}
+
+/** The light a tank's mods put on it, if any. */
+export const tankLight = (mods: TankMods): Light | null => LIGHTS.find((l) => l === mods.light) ?? null;
 
 /**
  * The two pictures that stand for a whole kind, overlapped on its tab in the shop and the drawer
@@ -232,6 +384,10 @@ export const DECORATIONS: readonly Decoration[] = [
     { id: 'treasure_chest', name: '寶箱', file: 'treasure_chest.webp', size: 1.2, priceSlot: 12 },
     { id: 'castle', name: '城堡', file: 'castle.webp', size: 1.5, priceSlot: 13 },
     { id: 'shipwreck', name: '沉船', file: 'shipwreck.webp', size: 1.8, priceSlot: 14 },
+    // Keepsakes from the hall's parts (docs/core-design.md「海洋館」).
+    { id: 'hall_sign', unlock: { kind: 'hall', part: 'entrance', hint: '海洋館的入口蓋好就送' }, name: '海洋館招牌', file: 'hall_sign.webp', size: 1.1, priceSlot: 15 },
+    { id: 'giant_shell', unlock: { kind: 'hall', part: 'touch', hint: '觸摸池蓋好就送' }, name: '貝殼椅', file: 'giant_shell.webp', size: 1.3, priceSlot: 16 },
+    { id: 'teacup_house', unlock: { kind: 'hall', part: 'cafe', hint: '咖啡廳蓋好就送' }, name: '茶杯屋', file: 'teacup_house.webp', size: 1.3, priceSlot: 17 },
 ];
 
 const DECORATION_BY_ID = new Map(DECORATIONS.map((d) => [d.id, d]));

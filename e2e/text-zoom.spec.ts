@@ -42,6 +42,8 @@ function expectInside(inner: { x: number; y: number; width: number; height: numb
 }
 
 const SCREEN = { x: 0, y: 0, width: 360, height: 620 };
+/** A day-time start for the page's clock (core/unlocks.ts: night brings a fish of its own). */
+const NOON = new Date(2026, 0, 1, 12);
 
 /** The window fits the screen, never scrolls sideways, and its first and last rows can be reached. */
 async function expectReachable(page: Page, dialog: string, first: string, last: string) {
@@ -56,10 +58,11 @@ async function expectReachable(page: Page, dialog: string, first: string, last: 
 }
 
 /** Starts from a save whose last visit was `hoursAgo` ago, so the game opens with the "welcome back" window. */
-async function seedAwaySave(page: Page, hoursAgo: number) {
+/** A save last seen `hoursAgo`, with `over` laid on top of a one-fish tank. */
+async function seedSave(page: Page, hoursAgo: number, over: object = {}) {
     // Written from a page of the same site without the game, so nothing saves over it.
     await page.goto('./favicon.ico');
-    await page.evaluate(async (ms) => {
+    await page.evaluate(async ({ ms, over }) => {
         const db = await new Promise<IDBDatabase>((resolve, reject) => {
             const request = indexedDB.open('tile-matching-aquarium', 1);
             request.onupgradeneeded = () => request.result.createObjectStore('save');
@@ -68,18 +71,19 @@ async function seedAwaySave(page: Page, hoursAgo: number) {
         });
         const now = Date.now();
         const tank = { theme: 'reef', level: 1, xp: 0, fish: ['clownfish'], pellets: [] };
-        const progress = { version: 1, coins: 0, tanks: [tank], currentTank: 0, owned: { clownfish: 1 }, lastSeen: now - ms };
+        const progress = { version: 1, coins: 0, tanks: [tank], currentTank: 0, owned: { clownfish: 1 }, lastSeen: now - ms, ...over };
         await new Promise((resolve) => {
             const put = db.transaction('save', 'readwrite').objectStore('save').put(JSON.stringify(progress), 'progress');
             put.onsuccess = resolve;
         });
         db.close();
-    }, hoursAgo * 3_600_000);
+    }, { ms: hoursAgo * 3_600_000, over });
 }
 
 test('settings stay reachable with enlarged system text', async ({ page }, testInfo) => {
-    // The page's own clock, so the undo bar's countdown can be held while it is measured.
-    await page.clock.install();
+    // The page's own clock, so the undo bar's countdown can be held while it is measured. It starts at
+    // noon: at night the night-only fish arrives mid-test and fills the tank, which changes what the shop shows.
+    await page.clock.install({ time: NOON });
     await page.goto('./');
     await expect(page.locator('#loading')).toHaveCount(0);
     await zoomText(page);
@@ -117,13 +121,13 @@ test('settings stay reachable with enlarged system text', async ({ page }, testI
     await page.clock.pauseAt(pauseTime);
     await page.screenshot({ path: testInfo.outputPath('shop.png') });
     // The whole last card: the dearest items unlock later and show a hint where the button goes.
-    await expectReachable(page, '#shopPage', '#shopPage h2', '.shop-item:last-child');
+    await expectReachable(page, '#shopPage', '#shopPage h2', '#shopList .shop-item:last-child');
     expectInside(await box(page, '#undoButton'), await box(page, '#shopPage'));
 
     await page.locator('[data-shop-kind="decor"]').click();
     await expect(page.locator('[data-shop-kind="decor"]')).toHaveAttribute('aria-selected', 'true');
     await page.screenshot({ path: testInfo.outputPath('shop-decor.png') });
-    await expectReachable(page, '#shopPage', '.shop-tabs', '.shop-item:last-child');
+    await expectReachable(page, '#shopPage', '.shop-tabs', '#shopList .shop-item:last-child');
 });
 
 /**
@@ -147,8 +151,54 @@ test('the new-tank window fits with enlarged system text', async ({ page }, test
     await expectReachable(page, '#tankPage', '#tankPage h2', '#buyTankButton');
 });
 
+test('the feed and look pages and their windows fit with enlarged system text', async ({ page }, testInfo) => {
+    await seedSave(page, 0, { coins: 5000, feeds: { star: 3, moon: 1 } });
+    await page.goto('./');
+    await expect(page.locator('#loading')).toHaveCount(0);
+    await zoomText(page);
+    await page.locator('#game canvas').click();
+    await expect(page.locator('#feedButton')).toBeVisible();
+
+    await page.locator('#shopButton').click();
+    await page.locator('[data-shop-kind="feed"]').click();
+    await page.screenshot({ path: testInfo.outputPath('shop-feed.png') });
+    await expectReachable(page, '#shopPage', '.shop-tabs', '#shopList .shop-item:last-child');
+    await page.locator('[data-shop-kind="look"]').click();
+    await page.screenshot({ path: testInfo.outputPath('shop-look.png') });
+    await expectReachable(page, '#shopPage', '.shop-tabs', '#shopList .look-section:last-child .shop-item:last-child');
+    await page.locator('#shopList .look-section:last-child .shop-item button').first().click();
+    await expect(page.locator('#skinPage')).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath('skin-sheet.png') });
+    await expectReachable(page, '#skinPage', '#skinPage h2', '#buySkinButton');
+    await page.locator('#skinPage [data-close]').click();
+    await page.locator('#shopPage [data-close]').click();
+
+    await page.locator('#feedButton').click();
+    await expect(page.locator('#feedPage')).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath('feed.png') });
+    await expectReachable(page, '#feedPage', '#feedPage h2', '.feed-card:last-child');
+});
+
+test('the aquarium hall and its sheet fit with enlarged system text', async ({ page }, testInfo) => {
+    await seedSave(page, 0, { coins: 30000, tutorial: 'done' });
+    await page.goto('./');
+    await expect(page.locator('#loading')).toHaveCount(0);
+    await zoomText(page);
+    await page.locator('#game canvas').click();
+    await page.locator('#hallButton').click();
+    await expect(page.locator('#hallBack')).toBeVisible();
+    expectInside(await box(page, '#hallBack'), SCREEN);
+    // The first plot, bottom left of the lot (view/HallScene.ts): the canvas sits 5 px in, 8 px kept at the edge.
+    const plotW = (SCREEN.width - 10 - 16) / 2;
+    const plotH = (SCREEN.height - 10 - 80) / 5;
+    await page.mouse.click(5 + 8 + plotW / 2, SCREEN.height - 5 - 8 - plotH * 0.6);
+    await expect(page.locator('#hallPage')).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath('hall-sheet.png') });
+    await expectReachable(page, '#hallPage', '#hallPage h2', '#investButton');
+});
+
 test('the welcome-back window fits with enlarged system text', async ({ page }, testInfo) => {
-    await seedAwaySave(page, 3);
+    await seedSave(page, 3);
     await page.goto('./');
     await expect(page.locator('#loading')).toHaveCount(0);
     await zoomText(page);

@@ -1,7 +1,26 @@
 // Applies the money and growth rules to a player's progress. No drawing and no storage:
 // the scene calls in when something happens on screen and saves `progress` afterwards.
 
-import { STARTING_DECOR, STARTING_FISH, type ShopKind, type TankTheme, decorationById, decorationPrice, speciesPrice, speciesById } from './content';
+import {
+    DEFAULT_SKIN,
+    FEED_PACK,
+    type FeedId,
+    type ModSlot,
+    type OrbSkin,
+    modById,
+    modPrice,
+    skinPrice,
+    STARTING_DECOR,
+    STARTING_FISH,
+    type ShopKind,
+    type TankTheme,
+    decorationById,
+    decorationPrice,
+    feedById,
+    speciesPrice,
+    speciesById,
+} from './content';
+import { type HallPart, invest, openThemes, ownsMod } from './hall';
 import { ECONOMY, addXp, canAfford, coinsPerPortion, fishCapacity, idlePortions, nextTankPrice, shareIdleFeed } from './economy';
 import type { Color } from './board';
 import { type PlacedDecor, type Progress, type TankState, decorInDrawer, inDrawer, itemKey } from './progress';
@@ -31,7 +50,21 @@ export type Gift =
     | { kind: 'fish'; id: string; placedIn: number | null }
     | { kind: 'decor'; id: string; placed: PlacedDecor };
 
-export type Purchase =
+/** Anything the shop sells piece by piece: what goes into a tank, a pack of special feed, or a tank mod. */
+export type Purchase = TankPurchase | { kind: 'feed'; id: FeedId; price: number } | ModPurchase;
+
+/** A tank mod, put straight on the tank on screen. */
+export interface ModPurchase {
+    kind: 'mod';
+    id: string;
+    price: number;
+    tank: number;
+    /** What the slot had before, put back by undo. */
+    was: string | undefined;
+}
+
+/** A fish or a decoration: it goes into a tank. */
+export type TankPurchase =
     | {
           kind: 'fish';
           id: string;
@@ -268,9 +301,9 @@ export class Keeper {
      */
     buyTank(theme: TankTheme, onScreen: readonly number[]): number | null {
         const price = this.nextTankPrice;
-        if (price === null || !canAfford(this.progress.coins, price)) return null;
+        if (price === null || !canAfford(this.progress.coins, price) || !openThemes(this.progress.hall).includes(theme)) return null;
         this.progress.coins -= price;
-        const tank: TankState = { theme, level: 1, xp: 0, fish: [], pellets: [], decor: [] };
+        const tank: TankState = { theme, level: 1, xp: 0, fish: [], pellets: [], decor: [], mods: {} };
         this.progress.tanks.push(tank);
         this.fillFromDrawer(tank);
         this.switchTank(this.progress.tanks.length - 1, onScreen);
@@ -281,12 +314,12 @@ export class Keeper {
      * Buys one fish or decoration, into the tank on screen: a fish swims in (or waits in the
      * drawer when the tank is full), a decoration stands on the emptiest stretch of sand.
      */
-    buy(kind: ShopKind, id: string): Purchase | null {
+    buy(kind: ShopKind, id: string): TankPurchase | null {
         if (!inShop(this.progress, kind, id)) return null;
         return kind === 'fish' ? this.buyFish(id) : this.buyDecor(id);
     }
 
-    private buyFish(id: string): Purchase | null {
+    private buyFish(id: string): TankPurchase | null {
         const species = speciesById(id);
         if (!species) throw new Error(`unknown species ${id}`);
         const price = speciesPrice(species);
@@ -304,7 +337,7 @@ export class Keeper {
         return tank.fish.length < fishCapacity(tank.level);
     }
 
-    private buyDecor(id: string): Purchase | null {
+    private buyDecor(id: string): TankPurchase | null {
         const decoration = decorationById(id);
         if (!decoration) throw new Error(`unknown decoration ${id}`);
         const price = decorationPrice(decoration);
@@ -316,9 +349,94 @@ export class Keeper {
         return { kind: 'decor', id, price, placedIn: this.progress.currentTank, placed };
     }
 
-    /** Takes a purchase back: the coins return and the fish or decoration leaves. */
+    /** An orb skin, for good, put on the board at once. No undo: the confirm sheet came first. */
+    buySkin(skin: OrbSkin): boolean {
+        const p = this.progress;
+        const price = skinPrice(skin);
+        if (skin === DEFAULT_SKIN || p.skins.includes(skin) || !canAfford(p.coins, price)) return false;
+        p.coins -= price;
+        p.skins.push(skin);
+        p.settings.orbSkin = skin;
+        return true;
+    }
+
+    /** A tank mod, for good, put on the tank on screen at once. */
+    buyMod(id: string): ModPurchase | null {
+        const mod = modById(id);
+        if (!mod) throw new Error(`unknown mod ${id}`);
+        const p = this.progress;
+        const price = modPrice(mod);
+        if (mod.hall || p.mods.includes(id) || !canAfford(p.coins, price)) return null;
+        p.coins -= price;
+        p.mods.push(id);
+        const was = this.tank.mods[mod.slot];
+        this.tank.mods[mod.slot] = id;
+        return { kind: 'mod', id, price, tank: p.currentTank, was };
+    }
+
+    /** Puts an owned mod on the tank on screen, or with null takes the slot back to the theme's own. */
+    wearMod(slot: ModSlot, id: string | null): boolean {
+        if (id === null) {
+            delete this.tank.mods[slot];
+            return true;
+        }
+        const mod = modById(id);
+        if (!mod || mod.slot !== slot || !ownsMod(this.progress.mods, this.progress.hall, mod)) return false;
+        this.tank.mods[slot] = id;
+        return true;
+    }
+
+    /** Gives the tank on screen another open theme: its own pictures, with its mods still on top. */
+    setTheme(theme: TankTheme): boolean {
+        if (!openThemes(this.progress.hall).includes(theme)) return false;
+        this.tank.theme = theme;
+        return true;
+    }
+
+    // ---- the aquarium hall (docs/core-design.md「海洋館」) ---------------
+
+    /** Puts coins into the hall; returns the parts that this finished. Their gifts come with claimUnlocks. */
+    investInHall(coins: number): HallPart[] {
+        const p = this.progress;
+        const { taken, finished } = invest(p.hall, Math.min(coins, p.coins));
+        p.coins -= taken;
+        return finished;
+    }
+
+    /** A pack of special feed. */
+    buyFeed(id: FeedId): Purchase | null {
+        const feed = feedById(id);
+        if (!feed) throw new Error(`unknown feed ${id}`);
+        if (!canAfford(this.progress.coins, feed.price)) return null;
+        this.progress.coins -= feed.price;
+        this.progress.feeds[id] = (this.progress.feeds[id] ?? 0) + FEED_PACK;
+        return { kind: 'feed', id, price: feed.price };
+    }
+
+    /** Scatters one special pellet; false when none is left. */
+    useFeed(id: FeedId): boolean {
+        const p = this.progress;
+        if ((p.feeds[id] ?? 0) <= 0) return false;
+        p.feeds[id]!--;
+        p.feats.fed[id] = (p.feats.fed[id] ?? 0) + 1;
+        return true;
+    }
+
+    /** Takes a purchase back: the coins return and the fish, decoration or feed leaves. */
     undo(purchase: Purchase) {
         this.progress.coins += purchase.price;
+        if (purchase.kind === 'feed') {
+            this.progress.feeds[purchase.id] = Math.max(0, (this.progress.feeds[purchase.id] ?? 0) - FEED_PACK);
+            return;
+        }
+        if (purchase.kind === 'mod') {
+            removeLast(this.progress.mods, purchase.id);
+            const slot = modById(purchase.id)!.slot;
+            const mods = this.progress.tanks[purchase.tank].mods;
+            if (purchase.was) mods[slot] = purchase.was;
+            else delete mods[slot];
+            return;
+        }
         if (purchase.kind === 'decor') {
             this.progress.ownedDecor[purchase.id]--;
             const decor = this.progress.tanks[purchase.placedIn].decor;

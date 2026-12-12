@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
-import { FOOD_KEY, decorTextureKey, fishTextureKey, tankLayerKey } from '../config';
+import { FOOD_KEY, decorTextureKey, feedTextureKey, fishTextureKey, tankLayerKey } from '../config';
+import type { FeedId, Light } from '../core/content';
+import { GLOW_TEXTURE_SIZE, LIGHT_LOOKS, lightTextureKey, paintGlows } from './lightArt';
 import {
     type Band,
     type Decoration,
@@ -85,6 +87,27 @@ const PELLET_MAX_GROWTH = 2;
 const PELLET_FALL_SHARE = 0.1;
 /** Decorations stand this far below the sand line (share of the tank height), so they sit in the sand, not on it. */
 const DECOR_SINK_SHARE = 0.025;
+/** Special feed tricks (docs/core-design.md「其他花金幣的地方」), seconds. */
+const TRICK_SECONDS: Record<FeedId, number> = { star: 0.9, bubble: 2.2, rainbow: 3.2, moon: 3.2 };
+/** A star spin: this many turns. */
+const SPIN_TURNS = 1;
+/** A leap rushes up at this many times cruise speed. */
+const LEAP_SPEED = 3.2;
+/** Rainbow: hue turns per second, and a sparkle this often. */
+const RAINBOW_HUE_RATE = 0.9;
+const RAINBOW_SPARKLE_SECONDS = 0.12;
+/** Moonlight over the whole tank after moon feed is scattered: how dark, and how long, seconds. */
+/** A breathing light dims to this share of its glow at the bottom of a breath. */
+const LIGHT_PULSE_LOW = 0.55;
+const MOON_SHADE = 0.42;
+const MOON_COLOR = 0x23306e;
+const MOON_SECONDS = 9;
+const MOON_FADE_SECONDS = 1.4;
+const MOON_MOTES = 26;
+/** A moon-fed fish glows this pale blue. */
+const MOON_GLOW = 0xd8ecff;
+/** A special pellet is drawn this much bigger than a plain one of the same size, so it reads. */
+const SPECIAL_PELLET_SCALE = 1.5;
 /** A tapped creature darts off at this many times its cruise speed. */
 const POKE_DART = 2.5;
 /** A tapped decoration rocks this far either way, twice, over this long. */
@@ -135,12 +158,35 @@ interface Creature {
     /** 1 at a bite, easing to 0: the quick squash. */
     lunge: number;
     pulse: number;
+    trick: Trick | null;
+}
+
+/** Tints a creature, a rigged one part by part; null takes the tint off. */
+function tintBody(obj: Body, color: number | null) {
+    const parts = obj instanceof Phaser.GameObjects.Container ? obj.list : [obj];
+    for (const part of parts) {
+        if (part instanceof Phaser.GameObjects.Rope) part.setColors(color ?? undefined);
+        else if (part instanceof Phaser.GameObjects.Image) {
+            if (color === null) part.clearTint();
+            else part.setTint(color);
+        }
+    }
 }
 
 interface Pellet {
     sprite: Phaser.GameObjects.Image;
     portions: number;
     eaten: boolean;
+    /** A special feed pellet: the fish that eats it does its trick. */
+    feed: FeedId | null;
+}
+
+/** What a fish does after eating a special pellet, and how far along (seconds). */
+interface Trick {
+    feed: FeedId;
+    t: number;
+    /** Leaping: reached the surface and splashed. */
+    splashed: boolean;
 }
 
 interface Bubble {
@@ -185,6 +231,17 @@ export class Aquarium {
     private waiting: string[] = [];
     private readonly bubbles: Bubble[];
     private pellets: Pellet[] = [];
+    private readonly moonShade: Phaser.GameObjects.Rectangle;
+    /** The tank's light mod: a colour over the water and glows added on top (view/lightArt.ts). */
+    private readonly lightTint: Phaser.GameObjects.Rectangle;
+    private readonly lightGlow: Phaser.GameObjects.Image;
+    private light: Light | null = null;
+    private lightTime = 0;
+    private readonly moonMotes: Phaser.GameObjects.Particles.ParticleEmitter;
+    private readonly sparkles: Phaser.GameObjects.Particles.ParticleEmitter;
+    private readonly splash: Phaser.GameObjects.Particles.ParticleEmitter;
+    /** Seconds of moonlight left. */
+    private moonLeft = 0;
     private width = 1;
     private height = 1;
     /** Device pixels per CSS pixel. */
@@ -193,6 +250,7 @@ export class Aquarium {
     constructor(
         private readonly scene: Phaser.Scene,
         private look: TankLook,
+        light: Light | null,
         private readonly hooks: AquariumHooks,
     ) {
         this.layer = scene.add.container(0, 0);
@@ -204,14 +262,50 @@ export class Aquarium {
         this.decorLayer = scene.add.container(0, 0);
         this.layer.add([this.back, this.sand, this.decorLayer, this.pelletLayer, this.fishLayer]);
 
+        // Moonlight dims the water and the fish in it, under the glass.
+        this.moonShade = scene.add.rectangle(0, 0, 1, 1, MOON_COLOR, 0).setOrigin(0, 0).setBlendMode(Phaser.BlendModes.MULTIPLY);
+        this.moonMotes = scene.add.particles(0, 0, 'levelup-bubble', { emitting: false });
+        this.sparkles = scene.add.particles(0, 0, 'levelup-sparkle', { emitting: false });
+        this.splash = scene.add.particles(0, 0, 'levelup-bubble', { emitting: false });
+        this.layer.add([this.moonShade, this.moonMotes, this.sparkles, this.splash]);
         this.bubbles = Array.from({ length: BUBBLE_COUNT }, () => {
             const size = 2 + Math.random() * 3;
             const shape = scene.add.circle(0, 0, size, 0xffffff, 0.5);
             this.layer.add(shape);
             return { shape, size, originX: 0, elapsed: 0 };
         });
+        // The light falls on everything in the water, and stops at the glass.
+        this.lightTint = scene.add.rectangle(0, 0, 1, 1, 0xffffff, 0).setOrigin(0, 0).setBlendMode(Phaser.BlendModes.MULTIPLY);
+        this.lightGlow = scene.add.image(0, 0, '__DEFAULT').setOrigin(0, 0).setBlendMode(Phaser.BlendModes.ADD).setVisible(false);
+        this.layer.add([this.lightTint, this.lightGlow]);
         // In front of everything in the water: fish swim behind the glass, not over it.
         this.layer.add(this.frame);
+        this.setLight(light);
+    }
+
+    /** Puts a light mod on the tank, or none. */
+    setLight(light: Light | null) {
+        this.light = light;
+        this.lightTime = 0;
+        if (!light) {
+            this.lightTint.setFillStyle(0xffffff, 0);
+            this.lightGlow.setVisible(false);
+            return;
+        }
+        const look = LIGHT_LOOKS[light];
+        const key = lightTextureKey(light);
+        if (!this.scene.textures.exists(key)) this.scene.textures.addCanvas(key, paintGlows(light, GLOW_TEXTURE_SIZE, GLOW_TEXTURE_SIZE));
+        this.lightTint.setFillStyle(look.tint, look.tintAlpha);
+        this.lightGlow.setTexture(key).setDisplaySize(this.width, this.height).setAlpha(look.glowAlpha).setVisible(true);
+    }
+
+    private updateLight(dt: number) {
+        if (!this.light) return;
+        const look = LIGHT_LOOKS[this.light];
+        if (!look.pulse) return;
+        this.lightTime += dt;
+        const breath = 0.5 + 0.5 * Math.sin((this.lightTime / look.pulse) * Math.PI * 2);
+        this.lightGlow.setAlpha(look.glowAlpha * (LIGHT_PULSE_LOW + (1 - LIGHT_PULSE_LOW) * breath));
     }
 
     private get top() {
@@ -270,6 +364,9 @@ export class Aquarium {
         this.height = height;
         this.px = px;
         for (const picture of [this.back, this.sand, this.frame]) picture.setDisplaySize(width, height);
+        this.moonShade.setSize(width, height);
+        this.lightTint.setSize(width, height);
+        if (this.light) this.lightGlow.setDisplaySize(width, height);
 
         for (const c of this.creatures) {
             c.baseScale = this.scaleFor(c);
@@ -418,6 +515,7 @@ export class Aquarium {
             chew: 0,
             lunge: 0,
             pulse: Math.random(),
+            trick: null,
         };
         c.baseScale = this.scaleFor(c);
         this.creatures.push(c);
@@ -577,6 +675,7 @@ export class Aquarium {
         }
         c.chew = Math.max(0, c.chew - dt);
         c.lunge = Math.max(0, c.lunge - dt * 3);
+        if (c.trick && this.updateTrick(c, dt)) return;
         const floor = this.onFloor(c);
         const chases = c.species.motion !== 'jelly';
         const sight = floor ? this.width * FLOOR_SIGHT : Infinity;
@@ -623,6 +722,7 @@ export class Aquarium {
         if (Math.abs(c.vx) > 4 * this.px) c.face = Math.sign(c.vx);
         c.faceNow += Phaser.Math.Clamp(c.face - c.faceNow, -TURN_RATE * dt, TURN_RATE * dt);
         this.draw(c, dt, Math.hypot(c.vx, c.vy) / this.cruise(c));
+        this.drawTrick(c);
     }
 
     private keepApart(c: Creature, dt: number) {
@@ -647,6 +747,7 @@ export class Aquarium {
         pellet.eaten = true;
         c.chew = CHEW_SECONDS;
         c.lunge = 1;
+        if (pellet.feed) this.startTrick(c, pellet.feed);
         this.hooks.onEat(pellet.portions, this.layer.x + c.x, this.layer.y + c.y - this.radius(c) * 0.6);
         this.scene.tweens.add({
             targets: pellet.sprite,
@@ -725,11 +826,139 @@ export class Aquarium {
         p.sprite.setDisplaySize(size, size);
     }
 
-    private makePellet(portions: number, x: number, y: number) {
-        const p: Pellet = { sprite: this.scene.add.image(x, y, FOOD_KEY), portions, eaten: false };
+    private makePellet(portions: number, x: number, y: number, feed: FeedId | null = null) {
+        const p: Pellet = { sprite: this.scene.add.image(x, y, feed ? feedTextureKey(feed) : FOOD_KEY), portions, eaten: false, feed };
         this.pelletLayer.add(p.sprite);
         this.sizePellet(p);
+        if (feed) p.sprite.setScale(p.sprite.scaleX * SPECIAL_PELLET_SCALE);
         this.pellets.push(p);
+    }
+
+    /**
+     * One special feed pellet falls in, worth one plain portion. Moon feed also brings moonlight over the
+     * whole tank. False while its picture is still loading.
+     */
+    dropSpecial(feed: FeedId) {
+        if (!this.scene.textures.exists(feedTextureKey(feed))) return false;
+        this.makePellet(1, this.feedX(), this.top, feed);
+        if (feed === 'moon') this.moonlight();
+        return true;
+    }
+
+    private moonlight() {
+        this.moonLeft = MOON_SECONDS;
+        const { px } = this;
+        this.moonMotes.setConfig({
+            emitting: true,
+            frequency: (MOON_SECONDS * 1000) / MOON_MOTES / 2,
+            x: { min: this.glass, max: this.width - this.glass },
+            y: { min: this.top, max: this.bottom },
+            speedY: { min: -14 * px, max: -6 * px },
+            speedX: { min: -6 * px, max: 6 * px },
+            scale: { start: (7 * px) / 64, end: (3 * px) / 64 },
+            alpha: { start: 0.9, end: 0, ease: 'Sine.easeIn' },
+            tint: 0xfff3b0,
+            blendMode: Phaser.BlendModes.ADD,
+            lifespan: { min: 2200, max: 3600 },
+        });
+    }
+
+    private updateMoon(dt: number) {
+        if (this.moonLeft <= 0) return;
+        this.moonLeft = Math.max(0, this.moonLeft - dt);
+        const shown = MOON_SECONDS - this.moonLeft;
+        const fade = Math.min(1, shown / MOON_FADE_SECONDS, this.moonLeft / MOON_FADE_SECONDS);
+        this.moonShade.setFillStyle(MOON_COLOR, MOON_SHADE * fade);
+        if (this.moonLeft === 0) this.moonMotes.stop();
+    }
+
+    // ---- special feed tricks ----------------------------------------------
+
+    private startTrick(c: Creature, feed: FeedId) {
+        c.trick = { feed, t: 0, splashed: false };
+        c.chew = 0;
+        if (feed === 'star') this.sparkleAt(c, 10);
+    }
+
+    private sparkleAt(c: Creature, count: number) {
+        const { px } = this;
+        this.sparkles.setConfig({
+            emitting: false,
+            speed: { min: 60 * px, max: 160 * px },
+            angle: { min: 0, max: 360 },
+            scale: { start: (18 * px) / 64, end: 0 },
+            rotate: { start: 0, end: 180 },
+            lifespan: { min: 400, max: 700 },
+        });
+        this.sparkles.explode(count, c.x, c.y);
+    }
+
+    /** Moves a creature through its trick; true while the trick steers it. */
+    private updateTrick(c: Creature, dt: number): boolean {
+        const trick = c.trick!;
+        trick.t += dt;
+        const done = trick.t >= TRICK_SECONDS[trick.feed];
+        if (trick.feed === 'bubble' && !this.onFloor(c) && !trick.splashed) {
+            // Up to the surface fast; a splash there, then back to swimming.
+            const want = this.cruise(c) * LEAP_SPEED;
+            const k = 1 - Math.exp(-CHASE_ACCEL * dt);
+            c.vy += (-want - c.vy) * k;
+            c.vx += (0 - c.vx) * k;
+            c.y += c.vy * dt;
+            if (c.y <= this.top) {
+                c.y = this.top;
+                trick.splashed = true;
+                c.vy = want * 0.3;
+                this.splashAt(c.x);
+            }
+            this.draw(c, dt, LEAP_SPEED);
+            if (done) c.trick = null;
+            return true;
+        }
+        if (trick.feed === 'rainbow' && Math.floor(trick.t / RAINBOW_SPARKLE_SECONDS) !== Math.floor((trick.t - dt) / RAINBOW_SPARKLE_SECONDS)) {
+            this.sparkleAt(c, 1);
+        }
+        if (done) {
+            c.trick = null;
+            tintBody(c.obj, null);
+        }
+        return false;
+    }
+
+    private splashAt(x: number) {
+        const { px } = this;
+        this.splash.setConfig({
+            emitting: false,
+            speedY: { min: -260 * px, max: -120 * px },
+            speedX: { min: -90 * px, max: 90 * px },
+            gravityY: 600 * px,
+            scale: { start: (12 * px) / 64, end: (4 * px) / 64 },
+            alpha: { start: 1, end: 0 },
+            lifespan: { min: 500, max: 800 },
+        });
+        this.splash.explode(14, x, this.top);
+    }
+
+    /** The trick's look on top of the creature's normal drawing. */
+    private drawTrick(c: Creature) {
+        const trick = c.trick;
+        if (!trick) return;
+        const share = trick.t / TRICK_SECONDS[trick.feed];
+        switch (trick.feed) {
+            case 'star':
+                c.obj.setRotation(c.obj.rotation + Phaser.Math.Easing.Cubic.InOut(share) * Math.PI * 2 * SPIN_TURNS * (c.faceNow >= 0 ? 1 : -1));
+                return;
+            case 'bubble':
+                // Floor creatures hop instead of leaping.
+                if (this.onFloor(c)) c.obj.setY(c.obj.y - Math.sin(share * Math.PI) * this.radius(c) * 1.6);
+                return;
+            case 'rainbow':
+                tintBody(c.obj, Phaser.Display.Color.HSVToRGB((trick.t * RAINBOW_HUE_RATE) % 1, 0.45, 1).color);
+                return;
+            case 'moon':
+                tintBody(c.obj, MOON_GLOW);
+                return;
+        }
     }
 
     /** Feed falls in from the top; past MAX_PELLETS the newest pellet grows instead. */
@@ -806,5 +1035,7 @@ export class Aquarium {
         this.updatePellets(dt);
         for (const c of this.creatures) this.updateCreature(c, dt);
         this.updateBubbles(deltaMs);
+        this.updateMoon(dt);
+        this.updateLight(dt);
     }
 }

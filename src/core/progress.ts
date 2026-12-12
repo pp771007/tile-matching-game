@@ -3,7 +3,8 @@
 
 import { ECONOMY, fishCapacity } from './economy';
 import { COLOR_COUNT } from './board';
-import { STARTING_COINS, STARTING_DECOR, type ShopKind, TANK_THEMES, type TankTheme, decorationById, speciesById } from './content';
+import { type HallState, HALL_PARTS, hallPartPrice, openSongs, openThemes, ownsMod } from './hall';
+import { DEFAULT_SKIN, DEFAULT_SONG, FEED_IDS, type FeedId, MOD_SLOTS, ORB_SKINS, type OrbSkin, SOLD_MODS, SONGS, type Song, STARTING_COINS, type TankMods, modById, STARTING_DECOR, type ShopKind, TANK_THEMES, type TankTheme, decorationById, speciesById } from './content';
 
 export const PROGRESS_VERSION = 1;
 
@@ -22,6 +23,8 @@ export interface TankState {
     pellets: number[];
     /** Decorations standing on the sand, back to front. */
     decor: PlacedDecor[];
+    /** The mods on this tank, per layer; an empty slot shows the theme's own. */
+    mods: TankMods;
 }
 
 export interface PlacedDecor {
@@ -38,6 +41,10 @@ export interface Settings {
     musicVolume: number;
     sfxOn: boolean;
     sfxVolume: number;
+    /** The orb skin on the board; always one the player owns. */
+    orbSkin: OrbSkin;
+    /** The background music; always one the player has. */
+    song: Song;
 }
 
 export interface Progress {
@@ -66,6 +73,14 @@ export interface Progress {
     unseen: string[];
     /** Where the new-player tutorial is (docs/core-design.md「新手教學」). */
     tutorial: TutorialStep;
+    /** Special feed pellets left, per kind. */
+    feeds: Partial<Record<FeedId, number>>;
+    /** Orb skins bought, besides the default everyone has. */
+    skins: OrbSkin[];
+    /** Tank mods bought, by id; each can go on any tank. The hall's lights are not here: they come with its parts. */
+    mods: string[];
+    /** The aquarium hall: how far it is built (docs/core-design.md「海洋館」). */
+    hall: HallState;
 }
 
 /**
@@ -84,12 +99,14 @@ export interface Feats {
     cleared: number[];
     /** Taps on creatures and decorations in a tank, per itemKey(). */
     taps: Record<string, number>;
+    /** Special feed pellets scattered, per kind. */
+    fed: Partial<Record<FeedId, number>>;
 }
 
 /** One key for a species or a decoration, for lists that hold both. */
 export const itemKey = (kind: ShopKind, id: string) => `${kind}:${id}`;
 
-const newFeats = (): Feats => ({ bestCombo: 0, bestGroup: 0, cleared: Array.from({ length: COLOR_COUNT }, () => 0), taps: {} });
+const newFeats = (): Feats => ({ bestCombo: 0, bestGroup: 0, cleared: Array.from({ length: COLOR_COUNT }, () => 0), taps: {}, fed: {} });
 
 export const DEFAULT_SETTINGS: Settings = {
     autoPlaySpeed: 3,
@@ -97,6 +114,8 @@ export const DEFAULT_SETTINGS: Settings = {
     musicVolume: 50,
     sfxOn: true,
     sfxVolume: 80,
+    orbSkin: DEFAULT_SKIN,
+    song: DEFAULT_SONG,
 };
 
 /** The gift decorations, spread over the sand. */
@@ -117,7 +136,7 @@ export function newGame(now: number): Progress {
     return {
         version: PROGRESS_VERSION,
         coins: STARTING_COINS,
-        tanks: [{ theme: 'reef', level: 1, xp: 0, fish: [], pellets: [], decor: [] }],
+        tanks: [{ theme: 'reef', level: 1, xp: 0, fish: [], pellets: [], decor: [], mods: {} }],
         currentTank: 0,
         owned: {},
         waiting: [],
@@ -128,6 +147,10 @@ export function newGame(now: number): Progress {
         unlocked: [],
         unseen: [],
         tutorial: TUTORIAL_STEPS[0],
+        feeds: {},
+        skins: [],
+        mods: [],
+        hall: { built: 0, paid: 0 },
     };
 }
 
@@ -162,7 +185,19 @@ function sanitizeTank(raw: unknown): TankState | null {
         fish,
         pellets,
         decor,
+        mods: sanitizeTankMods(raw.mods),
     };
+}
+
+/** Each slot keeps a known mod of its own kind; whether it is owned is checked with the whole save. */
+function sanitizeTankMods(raw: unknown): TankMods {
+    const mods: TankMods = {};
+    if (!isRecord(raw)) return mods;
+    for (const slot of MOD_SLOTS) {
+        const id = raw[slot];
+        if (typeof id === 'string' && modById(id)?.slot === slot) mods[slot] = id;
+    }
+    return mods;
 }
 
 /** Owned counts from storage, never fewer than are standing in the tanks. */
@@ -188,7 +223,19 @@ function sanitizeFeats(raw: unknown): Feats {
         bestGroup: count(f.bestGroup),
         cleared: Array.from({ length: COLOR_COUNT }, (_, i) => count(cleared[i])),
         taps,
+        fed: sanitizeFeedCounts(f.fed),
     };
+}
+
+/** Counts per special feed kind; unknown kinds and empty counts dropped. */
+function sanitizeFeedCounts(raw: unknown): Partial<Record<FeedId, number>> {
+    const counts: Partial<Record<FeedId, number>> = {};
+    if (!isRecord(raw)) return counts;
+    for (const id of FEED_IDS) {
+        const n = int(raw[id], 0, Number.MAX_SAFE_INTEGER, 0);
+        if (n > 0) counts[id] = n;
+    }
+    return counts;
 }
 
 function knownItem(key: string) {
@@ -207,7 +254,16 @@ function sanitizeSettings(raw: unknown): Settings {
         musicVolume: int(s.musicVolume, 0, VOLUME_MAX, d.musicVolume),
         sfxOn: bool(s.sfxOn, d.sfxOn),
         sfxVolume: int(s.sfxVolume, 0, VOLUME_MAX, d.sfxVolume),
+        orbSkin: ORB_SKINS.find((k) => k === s.orbSkin) ?? d.orbSkin,
+        song: SONGS.find((k) => k === s.song) ?? d.song,
     };
+}
+
+function sanitizeHall(raw: unknown): HallState {
+    const h = isRecord(raw) ? raw : {};
+    const built = int(h.built, 0, HALL_PARTS.length, 0);
+    const paid = built < HALL_PARTS.length ? int(h.paid, 0, hallPartPrice(built) - 1, 0) : 0;
+    return { built, paid };
 }
 
 /**
@@ -230,6 +286,21 @@ export function sanitizeProgress(raw: unknown, now: number): Progress | null {
         ? raw.waiting.filter((id): id is string => typeof id === 'string')
         : Object.keys(owned).flatMap((id) => Array.from({ length: drawer(id) }, () => id));
     const waiting = waitingRaw.filter((id, i) => waitingRaw.slice(0, i).filter((w) => w === id).length < drawer(id));
+    const skins = ORB_SKINS.filter((k) => k !== DEFAULT_SKIN && Array.isArray(raw.skins) && raw.skins.includes(k));
+    const mods = SOLD_MODS.map((m) => m.id).filter((id) => Array.isArray(raw.mods) && raw.mods.includes(id));
+    const hall = sanitizeHall(raw.hall);
+    // What is not the player's (a hand-edited file) comes off: a mod not owned, a theme not open yet.
+    const themes = openThemes(hall);
+    for (const tank of tanks) {
+        for (const slot of MOD_SLOTS) {
+            const id = tank.mods[slot];
+            if (id && !ownsMod(mods, hall, modById(id)!)) delete tank.mods[slot];
+        }
+        if (!themes.includes(tank.theme)) tank.theme = 'reef';
+    }
+    const settings = sanitizeSettings(raw.settings);
+    if (settings.orbSkin !== DEFAULT_SKIN && !skins.includes(settings.orbSkin)) settings.orbSkin = DEFAULT_SKIN;
+    if (!openSongs(hall).includes(settings.song)) settings.song = DEFAULT_SONG;
 
     return {
         version: PROGRESS_VERSION,
@@ -240,12 +311,16 @@ export function sanitizeProgress(raw: unknown, now: number): Progress | null {
         waiting,
         ownedDecor: sanitizeOwned(raw.ownedDecor, (id) => decorationById(id) !== undefined, tanks.flatMap((t) => t.decor.map((d) => d.id))),
         lastSeen: num(raw.lastSeen, 0, Number.MAX_SAFE_INTEGER, now),
-        settings: sanitizeSettings(raw.settings),
+        settings,
         feats: sanitizeFeats(raw.feats),
         unlocked: itemKeys(raw.unlocked),
         unseen: itemKeys(raw.unseen),
         // Saves from before the tutorial already started with the gifts.
         tutorial: TUTORIAL_STEPS.find((s) => s === raw.tutorial) ?? 'done',
+        feeds: sanitizeFeedCounts(raw.feeds),
+        skins,
+        mods,
+        hall,
     };
 }
 

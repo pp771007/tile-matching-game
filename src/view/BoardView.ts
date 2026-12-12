@@ -14,6 +14,7 @@ import {
 import { type SolverOptions, solve } from '../core/solver';
 import { TIMING } from '../config';
 import { orbTextureKey } from './orbArt';
+import type { OrbSkin } from '../core/content';
 
 export interface BoardHooks {
     /** One combo group of `orbs` orbs of `color` starts disappearing; `auto` when auto-play made the move. */
@@ -69,6 +70,7 @@ export class BoardView {
     constructor(
         private readonly scene: Phaser.Scene,
         private readonly hooks: BoardHooks,
+        private skin: OrbSkin,
     ) {
         this.tray = scene.add.graphics();
         this.layer = scene.add.container(0, 0);
@@ -103,8 +105,14 @@ export class BoardView {
         return index * this.cell + this.cell / 2;
     }
 
+    /** Puts every orb in this skin; its pictures must be loaded. */
+    setSkin(skin: OrbSkin) {
+        this.skin = skin;
+        this.sprites.forEach((row, r) => row.forEach((sprite) => sprite?.setTexture(orbTextureKey(skin, this.board[r][this.sprites[r].indexOf(sprite)]!))));
+    }
+
     private createSprite(row: number, col: number, color: number): Sprite {
-        const sprite = this.scene.add.image(this.center(col), this.center(row), orbTextureKey(color));
+        const sprite = this.scene.add.image(this.center(col), this.center(row), orbTextureKey(this.skin, color));
         sprite.setDisplaySize(this.cell, this.cell);
         this.layer.add(sprite);
         return sprite;

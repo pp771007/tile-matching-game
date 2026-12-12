@@ -9,12 +9,29 @@ import {
     comboSoundKey,
     decorImageUrl,
     decorTextureKey,
+    feedTextureKey,
     fishTextureKey,
 } from './config';
 import { COLOR_COUNT, COLS, ROWS } from './core/board';
-import { DECORATIONS, SPECIES, TANK_LOOKS, TANK_THEMES, decorationById, rigParts, speciesById, tankLayers } from './core/content';
+import {
+    DECORATIONS,
+    DEFAULT_SKIN,
+    type FeedId,
+    type OrbSkin,
+    SPECIAL_FEEDS,
+    SPECIES,
+    allTankPictures,
+    decorationById,
+    dressedLook,
+    feedImageUrl,
+    modsWith,
+    rigParts,
+    speciesById,
+    tankLayers,
+    tankLight,
+} from './core/content';
 import { feedFromClear, fishCapacity, xpToNextLevel } from './core/economy';
-import { type AwayReport, type Gift, Keeper, type Purchase } from './core/keeper';
+import { type AwayReport, type Gift, Keeper, type TankPurchase } from './core/keeper';
 import { type Progress, VOLUME_MAX, parseProgress, serializeProgress } from './core/progress';
 import { Music } from './audio/Music';
 import { registerServiceWorker } from './pwa';
@@ -29,9 +46,12 @@ import { LevelUp } from './view/LevelUp';
 import { TankSwitcher } from './view/TankSwitcher';
 import { UNLOCK_GAP_MS, UnlockBanner } from './view/UnlockBanner';
 import { Tutorial } from './tutorial';
+import { HALL_SCENE, type HallHooks, type HallScene } from './view/HallScene';
 import { LEVEL_ART, type LevelArtKey, levelArtUrl } from './view/levelUpArt';
 import { COIN_ART, FISH_GLYPH_ART, FISH_GLYPH_KEY } from './view/hudArt';
-import { ORB_ART, ORB_TEXTURE_SIZE, orbTextureKey } from './view/orbArt';
+import { ORB_TEXTURE_SIZE, orbArt, orbTextureKey } from './view/orbArt';
+import { lookArtUrls } from './view/lookArt';
+import { tankPreviewUrl } from './view/tankPreview';
 import { TitleScreen } from './view/TitleScreen';
 
 /** Landscape: the tank is at least this share of the screen height wide. */
@@ -63,7 +83,7 @@ export class GameScene extends Phaser.Scene {
     private keeper: Keeper;
     private aquarium!: Aquarium;
     /** Bought while the shop covers the tank; they enter when it closes so the player sees them arrive. */
-    private arriving: Purchase[] = [];
+    private arriving: TankPurchase[] = [];
     /** Fish that joined from the drawer while a panel covered the tank. */
     private joining: string[] = [];
     /** Unlocked while the tank was covered or before play began: celebrated once it is in view. */
@@ -107,15 +127,26 @@ export class GameScene extends Phaser.Scene {
         return this.keeper.progress;
     }
 
+    /** The pictures of the tank on screen, its mods in place. */
+    private get tankLook() {
+        const t = this.keeper.tank;
+        return dressedLook(t.theme, t.mods);
+    }
+
+    /** Shows the tank on screen's mods after one is bought, put on or taken off. */
+    private showMods() {
+        this.aquarium.setLook(this.tankLook);
+        this.aquarium.setLight(tankLight(this.keeper.tank.mods));
+        this.saveSoon();
+    }
+
     /** Only what the first screen needs. The rest follows in loadRest. */
     preload() {
-        for (let color = 0; color < COLOR_COUNT; color++) {
-            this.load.svg(orbTextureKey(color), ORB_ART[color], { width: ORB_TEXTURE_SIZE, height: ORB_TEXTURE_SIZE });
-        }
+        this.loadSkin(this.progress.settings.orbSkin);
         this.load.svg(COIN_KEY, COIN_ART, { width: HUD_ART_SIZE, height: HUD_ART_SIZE });
         this.load.svg(FISH_GLYPH_KEY, FISH_GLYPH_ART);
         for (const key of Object.keys(LEVEL_ART) as LevelArtKey[]) this.load.svg(key, levelArtUrl(key));
-        for (const file of tankLayers(TANK_LOOKS[this.keeper.tank.theme])) this.load.image(tankLayerKey(file), tankLayerUrl(file));
+        for (const file of tankLayers(this.tankLook)) this.load.image(tankLayerKey(file), tankLayerUrl(file));
         this.load.on(Phaser.Loader.Events.PROGRESS, showLoadingProgress);
     }
 
@@ -132,15 +163,39 @@ export class GameScene extends Phaser.Scene {
             for (const file of files) this.load.image(fishTextureKey(file), `images/水族/${file}`);
         }
         for (const tool of ARRANGE_TOOLS) this.load.svg(arrangeToolKey(tool), arrangeToolArt(tool));
-        // The other themes, for switching tanks and buying one; themes share some pictures.
-        for (const file of new Set(TANK_THEMES.flatMap((t) => tankLayers(TANK_LOOKS[t])))) {
+        for (const skin of [DEFAULT_SKIN, ...this.progress.skins]) this.loadSkin(skin);
+        // The other themes and the mods, for switching tanks, buying one, and the previews.
+        for (const file of allTankPictures()) {
             if (!this.textures.exists(tankLayerKey(file))) this.load.image(tankLayerKey(file), tankLayerUrl(file));
         }
         for (const d of DECORATIONS) this.load.image(decorTextureKey(d.id), decorImageUrl(d.file));
         this.load.image(FOOD_KEY, 'images/飼料/1.webp');
+        for (const f of SPECIAL_FEEDS) this.load.image(feedTextureKey(f.id), feedImageUrl(f.file));
         this.load.audio(SWAP_SOUND_KEY, 'sounds/change.mp3');
         for (let i = 1; i <= COMBO_SOUND_COUNT; i++) this.load.audio(comboSoundKey(i), `sounds/combo${i}.mp3`);
         this.load.once(Phaser.Loader.Events.COMPLETE, registerServiceWorker);
+        this.load.start();
+    }
+
+    /** Queues a skin's orbs on the loader, unless they are already there. */
+    private loadSkin(skin: OrbSkin) {
+        const art = orbArt(skin);
+        for (let color = 0; color < COLOR_COUNT; color++) {
+            const key = orbTextureKey(skin, color);
+            if (!this.textures.exists(key)) this.load.svg(key, art[color], { width: ORB_TEXTURE_SIZE, height: ORB_TEXTURE_SIZE });
+        }
+    }
+
+    /** Puts the board in a skin, loading its orbs first when needed. */
+    private wearSkin(skin: OrbSkin) {
+        this.progress.settings.orbSkin = skin;
+        this.saveSoon();
+        if (this.textures.exists(orbTextureKey(skin, COLOR_COUNT - 1))) {
+            this.board.setSkin(skin);
+            return;
+        }
+        this.loadSkin(skin);
+        this.load.once(Phaser.Loader.Events.COMPLETE, () => this.board.setSkin(this.progress.settings.orbSkin));
         this.load.start();
     }
 
@@ -154,13 +209,14 @@ export class GameScene extends Phaser.Scene {
         this.sound.volume = s.sfxOn ? s.sfxVolume / VOLUME_MAX : 0;
         if (!this.music) return;
         this.music.setVolume(s.musicVolume / VOLUME_MAX);
+        this.music.setSong(s.song);
         if (s.musicOn) this.music.start();
         else this.music.stop();
     }
 
     create() {
         hideLoading();
-        this.aquarium = new Aquarium(this, TANK_LOOKS[this.keeper.tank.theme], {
+        this.aquarium = new Aquarium(this, this.tankLook, tankLight(this.keeper.tank.mods), {
             onEat: (portions, x, y) => this.fishAte(portions, x, y),
         });
         this.aquarium.setFish(this.keeper.tank.fish);
@@ -177,7 +233,7 @@ export class GameScene extends Phaser.Scene {
                 this.tutorial.cleared();
             },
             onSwap: () => this.playSound(SWAP_SOUND_KEY),
-        });
+        }, this.progress.settings.orbSkin);
         this.board.autoPlaySpeed = this.progress.settings.autoPlaySpeed;
         this.arranger = new Arranger(this, this.keeper, this.aquarium, {
             changed: () => {
@@ -201,7 +257,7 @@ export class GameScene extends Phaser.Scene {
         this.levelUp = new LevelUp(this);
         this.unlockBanner = new UnlockBanner(this);
         this.time.addEvent({ delay: UNLOCK_CHECK_MS, loop: true, callback: () => this.checkUnlocks() });
-        this.title = new TitleScreen(this);
+        this.title = new TitleScreen(this, this.progress.settings.orbSkin);
 
         // Starts right away; the browser keeps it silent until the first tap unlocks audio.
         if (this.sound instanceof Phaser.Sound.WebAudioSoundManager) {
@@ -277,8 +333,13 @@ export class GameScene extends Phaser.Scene {
                 // Let the player hear the new effects level.
                 if (channel === 'sfx' && on) this.playSound(comboSound(1));
             },
-            onBuy: (kind, id) => {
-                const purchase = this.keeper.buy(kind, id);
+            onBuy: (page, id) => {
+                if (page === 'feed') {
+                    const pack = this.keeper.buyFeed(id as FeedId);
+                    if (pack) this.afterFeedChange();
+                    return pack;
+                }
+                const purchase = this.keeper.buy(page, id);
                 if (!purchase) return null;
                 this.arriving.push(purchase);
                 this.checkUnlocks();
@@ -291,8 +352,50 @@ export class GameScene extends Phaser.Scene {
                 this.keeper.undo(purchase);
                 // Undo lives in the shop, so what it takes back has not entered the tank yet.
                 this.arriving = this.arriving.filter((p) => p !== purchase);
-                this.showCoinsAndTank();
+                if (purchase.kind === 'mod') this.showMods();
+                this.afterFeedChange();
+            },
+            onSkin: (skin) => this.wearSkin(skin),
+            onSong: (song) => {
+                this.progress.settings.song = song;
+                this.applySound();
                 this.saveSoon();
+            },
+            onOpenHall: () => this.openHall(),
+            onHallBack: () => {
+                if (!this.hall.back()) this.closeHall();
+            },
+            onInvest: (coins) => {
+                const finished = this.keeper.investInHall(coins);
+                this.saveSoon();
+                this.hall.invested(finished);
+            },
+            onBuyMod: (id) => {
+                const purchase = this.keeper.buyMod(id);
+                if (!purchase) return null;
+                this.showMods();
+                this.showCoinsAndTank();
+                return purchase;
+            },
+            onWearMod: (slot, id) => {
+                if (this.keeper.wearMod(slot, id)) this.showMods();
+            },
+            lookArt: () => lookArtUrls(this.textures),
+            modPreview: (slot, id) => {
+                const t = this.keeper.tank;
+                const mods = modsWith(t.mods, slot, id);
+                return tankPreviewUrl(this.textures, dressedLook(t.theme, mods), tankLight(mods));
+            },
+            onBuySkin: (skin) => {
+                if (!this.keeper.buySkin(skin)) return false;
+                this.wearSkin(skin);
+                this.showCoinsAndTank();
+                return true;
+            },
+            onScatter: (id) => {
+                if (!this.aquarium.dropSpecial(id) || !this.keeper.useFeed(id)) return;
+                this.checkUnlocks();
+                this.afterFeedChange();
             },
             onArrange: () => this.setArranging(true),
             onShopOpened: () => {
@@ -340,7 +443,8 @@ export class GameScene extends Phaser.Scene {
     /** Puts the keeper's current tank on screen: its theme, fish, decorations and the feed left in it. */
     private enterTank() {
         const t = this.keeper.tank;
-        this.aquarium.setLook(TANK_LOOKS[t.theme]);
+        this.aquarium.setLook(this.tankLook);
+        this.aquarium.setLight(tankLight(t.mods));
         this.aquarium.clearPellets();
         if (this.pelletsShown) this.aquarium.restorePellets(t.pellets);
         this.aquarium.setFish(t.fish);
@@ -390,9 +494,17 @@ export class GameScene extends Phaser.Scene {
                 this.showCoinsAndTank();
             },
             affordable: () => this.ui.firstAffordable(),
-            finished: () => this.checkUnlocks(),
+            finished: () => {
+                this.checkUnlocks();
+                this.ui.showHallButton(true);
+            },
             save: () => this.saveSoon(),
         });
+    }
+
+    private afterFeedChange() {
+        this.showCoinsAndTank();
+        this.saveSoon();
     }
 
     /** A tutorial gift arrives: a fish swims into the tank, a decoration goes into the drawer behind "布置". */
@@ -538,12 +650,43 @@ export class GameScene extends Phaser.Scene {
         });
     }
 
+    // ---- the aquarium hall (docs/core-design.md「海洋館」) -------------------
+
+    private get inHall() {
+        return this.scene.isActive(HALL_SCENE);
+    }
+
+    private get hall() {
+        return this.scene.get(HALL_SCENE) as HallScene;
+    }
+
+    /** The hall goes over the tank; the tank keeps living underneath (fish eat, coins come). */
+    private openHall() {
+        if (this.inHall) return;
+        this.input.enabled = false;
+        this.ui.setInHall(true);
+        const hooks: HallHooks = { keeper: this.keeper, invest: (part) => this.ui.showHallSheet(part) };
+        this.scene.launch(HALL_SCENE, hooks);
+    }
+
+    private closeHall() {
+        this.scene.stop(HALL_SCENE);
+        this.input.enabled = true;
+        this.ui.setInHall(false);
+        this.showCoinsAndTank();
+        this.checkUnlocks();
+        this.showWhatWasCovered();
+        this.saveSoon();
+    }
+
     private showCoinsAndTank() {
         this.hud.setCoins(this.progress.coins);
         const t = this.keeper.tank;
         this.hud.setTank(t.level, t.xp / xpToNextLevel(t.level), t.fish.length, fishCapacity(t.level));
         this.switcher.set(this.progress.tanks.length, this.progress.currentTank, this.keeper.nextTankPrice !== null);
         this.ui.setShopNew(this.progress.unseen.length > 0);
+        this.ui.showFeeds();
+        this.ui.showHallButton(this.progress.tutorial === 'done');
         this.ui.refreshShop();
     }
 
