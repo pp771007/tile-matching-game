@@ -111,6 +111,7 @@ export class GameScene extends Phaser.Scene {
         this.load.on(Phaser.Loader.Events.FILE_COMPLETE, (key: string) => {
             if (key === FOOD_KEY) this.showSavedPellets();
             else this.aquarium.textureReady();
+            this.arranger.textureReady();
         });
         for (const s of SPECIES) {
             // Rigged ones also load their whole picture: the drawer shows it.

@@ -89,7 +89,8 @@ export class Arranger {
     private readonly layer: Phaser.GameObjects.Container;
     private readonly chrome: Phaser.GameObjects.Graphics;
     private readonly cells: Phaser.GameObjects.Container;
-    private readonly cellMask: Phaser.GameObjects.Graphics;
+    /** Clips the scrolling cells to the grid; an external mask lines up with the camera, so it is placed in world coordinates (as the board's). */
+    private readonly cellClip: Phaser.GameObjects.Rectangle;
     private readonly hint: Phaser.GameObjects.Text;
     private readonly tabLabels: Phaser.GameObjects.Text[];
     private readonly tabArt: Phaser.GameObjects.Image[][];
@@ -118,8 +119,9 @@ export class Arranger {
         const text = (color = '#ffffff') => scene.add.text(0, 0, '', { fontFamily: UI_FONT, color }).setOrigin(0.5);
         this.chrome = scene.add.graphics();
         this.cells = scene.add.container(0, 0);
-        this.cellMask = scene.make.graphics({}, false);
-        this.cells.setMask(this.cellMask.createGeometryMask());
+        this.cellClip = new Phaser.GameObjects.Rectangle(scene, 0, 0, 1, 1, 0xffffff).setOrigin(0, 0);
+        this.cells.enableFilters();
+        this.cells.filters!.external.addMask(this.cellClip);
         this.hint = text('#0b5f8a');
         this.tabLabels = KINDS.map((k) => text().setText(KIND_LABELS[k]));
         this.tabArt = KINDS.map((k) => KIND_ART[k].map(() => scene.add.image(0, 0, '__DEFAULT')));
@@ -128,6 +130,11 @@ export class Arranger {
         this.layer = scene.add.container(0, 0, [this.chrome, ...this.tabArt.flat(), ...this.tabLabels, this.doneLabel, this.cells, this.hint]);
         this.layer.setVisible(false);
         this.tools.setVisible(false);
+    }
+
+    /** Pictures load after play starts: an open drawer redraws as each one arrives. */
+    textureReady() {
+        if (this.active) this.render();
     }
 
     get active() {
@@ -153,7 +160,7 @@ export class Arranger {
         this.grid = { x: inner.x, y: inner.y + header, w: inner.w, h: inner.h - header };
         this.tabRects = KINDS.map((_, i) => ({ x: inner.x + i * (TAB_W + TAB_GAP) * px, y: inner.y, w: TAB_W * px, h: TAB_H * px }));
         this.doneRect = { x: inner.x + inner.w - DONE_W * px, y: inner.y, w: DONE_W * px, h: DONE_H * px };
-        this.cellMask.clear().fillStyle(0xffffff).fillRect(this.grid.x, this.grid.y, this.grid.w, this.grid.h);
+        this.cellClip.setPosition(this.grid.x, this.grid.y).setSize(this.grid.w, this.grid.h);
         this.hint.setFontSize(HINT_SIZE * px).setWordWrapWidth(this.grid.w * 0.9);
         if (this.active) this.render();
     }
