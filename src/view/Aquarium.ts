@@ -64,6 +64,19 @@ const REST_SPREAD = 1.6;
 /** Bodies push apart when closer than this share of their summed radii. */
 const PERSONAL_SPACE = 0.55;
 /** Pellet size: one pellet of `PELLET_BASE_PORTIONS` is a plain pellet; bigger ones grow slowly. */
+/**
+ * The front frame's side posts (reef-frame.webp: 56 of 1024 px) cover this share of the width on
+ * each side. Nothing in the water goes behind them: the tank is seen straight on.
+ */
+const GLASS_SIDE_SHARE = 0.055;
+/** A fish of size 1 is this share of the tank wide; decorations of size 1 likewise. */
+const FISH_WIDTH_SHARE = 0.1;
+const FISH_RADIUS_SHARE = FISH_WIDTH_SHARE / 2;
+const DECOR_WIDTH_SHARE = 0.1;
+/** A bought fish is let in from above the water: it falls this long, fast at first, slowed by the water. */
+const ARRIVE_DROP_MS = 1100;
+/** Where it starts, as a share of the tank height: behind the top rim, out of sight. */
+const ARRIVE_FROM_SHARE = 0.03;
 const PELLET_SHARE = 0.04;
 const PELLET_BASE_PORTIONS = 3;
 const PELLET_MIN_GROWTH = 0.8;
@@ -110,6 +123,8 @@ interface Creature {
     t: number;
     target: { x: number; y: number } | null;
     rest: number;
+    /** Still falling in from above after being bought: it wiggles but neither steers nor eats. */
+    arriving: boolean;
     chew: number;
     /** 1 at a bite, easing to 0: the quick squash. */
     lunge: number;
@@ -194,8 +209,8 @@ export class Aquarium {
     private get bottom() {
         return this.height - this.height * 0.16;
     }
-    private get side() {
-        return this.width * 0.05;
+    private get glass() {
+        return this.width * GLASS_SIDE_SHARE;
     }
 
     private band(band: Band): [number, number] {
@@ -214,8 +229,21 @@ export class Aquarium {
         }
     }
 
-    private randomX() {
-        return this.side + Math.random() * (this.width - 2 * this.side);
+    /** Where a creature's centre may go: its whole body stays inside the glass. */
+    private swimRange(c: { species: Species }): [number, number] {
+        const r = this.radius(c);
+        return [this.glass + r, this.width - this.glass - r];
+    }
+
+    private swimX(c: { species: Species }) {
+        const [lo, hi] = this.swimRange(c);
+        return lo + Math.random() * (hi - lo);
+    }
+
+    /** Feed lands where an ordinary-sized fish can reach it. */
+    private feedX() {
+        const margin = this.glass + this.width * FISH_RADIUS_SHARE;
+        return margin + Math.random() * (this.width - 2 * margin);
     }
 
     private randomY(band: Band) {
@@ -292,15 +320,16 @@ export class Aquarium {
     }
 
     private placeDecor(img: Phaser.GameObjects.Image, d: DecorShown) {
-        const w = this.width * 0.1 * d.decoration.size;
+        const w = this.width * DECOR_WIDTH_SHARE * d.decoration.size;
         img.setDisplaySize(w, (w * img.height) / img.width);
-        img.setPosition(d.placed.x * this.width, this.bottom + this.height * DECOR_SINK_SHARE);
+        const x = Phaser.Math.Clamp(d.placed.x * this.width, this.glass + w / 2, this.width - this.glass - w / 2);
+        img.setPosition(x, this.bottom + this.height * DECOR_SINK_SHARE);
     }
 
     // ---- creatures -----------------------------------------------------
 
     private scaleFor(c: Creature) {
-        return ((this.width * 0.1) / c.artWidth) * c.species.size;
+        return ((this.width * FISH_WIDTH_SHARE) / c.artWidth) * c.species.size;
     }
 
     /** Replaces everyone in the tank; species whose art is still loading join when it arrives. */
@@ -319,8 +348,8 @@ export class Aquarium {
         this.showDecor();
     }
 
-    /** `swimIn`: arrives from beyond the side of the tank, like a newly bought fish. */
-    addFish(id: string, swimIn = true) {
+    /** `dropIn`: falls in from above the water, like a newly bought fish. */
+    addFish(id: string, dropIn = true) {
         const species = speciesById(id);
         if (!species) throw new Error(`unknown species ${id}`);
         const files = species.rig ? rigParts(species.rig).map((p) => p.file) : [species.file];
@@ -338,7 +367,7 @@ export class Aquarium {
               : new Phaser.GameObjects.Image(this.scene, 0, 0, key);
         this.fishLayer.add(obj);
         const face = Math.random() < 0.5 ? -1 : 1;
-        const fromLeft = Math.random() < 0.5;
+        const landY = this.randomY(species.band);
         const c: Creature = {
             species,
             obj,
@@ -346,16 +375,17 @@ export class Aquarium {
             limbs: built?.limbs ?? null,
             bend,
             baseScale: 1,
-            x: swimIn ? (fromLeft ? -this.width * 0.1 : this.width * 1.1) : this.randomX(),
-            y: this.randomY(species.band),
+            x: this.swimX({ species }),
+            y: dropIn ? this.height * ARRIVE_FROM_SHARE : landY,
             vx: 0,
             vy: 0,
-            face: swimIn ? (fromLeft ? 1 : -1) : face,
-            faceNow: swimIn ? (fromLeft ? 1 : -1) : face,
+            face,
+            faceNow: face,
             phase: Math.random() * Math.PI * 2,
             t: Math.random() * 10,
-            target: swimIn ? { x: this.randomX(), y: this.randomY(species.band) } : null,
+            target: null,
             rest: 0,
+            arriving: dropIn,
             chew: 0,
             lunge: 0,
             pulse: Math.random(),
@@ -363,6 +393,17 @@ export class Aquarium {
         c.baseScale = this.scaleFor(c);
         this.creatures.push(c);
         this.draw(c, 0, 0);
+        if (dropIn) {
+            this.scene.tweens.add({
+                targets: c,
+                y: landY,
+                duration: ARRIVE_DROP_MS,
+                ease: 'Cubic.easeOut',
+                onComplete: () => {
+                    c.arriving = false;
+                },
+            });
+        }
     }
 
     /** A creature in parts, centred on its canvas; each limb turns on its joint. */
@@ -395,8 +436,8 @@ export class Aquarium {
         return this.width * CRUISE_SHARE * c.species.speed;
     }
 
-    private radius(c: Creature) {
-        return this.width * 0.05 * c.species.size;
+    private radius(c: { species: Species }) {
+        return this.width * FISH_RADIUS_SHARE * c.species.size;
     }
 
     private onFloor(c: Creature) {
@@ -405,6 +446,10 @@ export class Aquarium {
 
     private updateCreature(c: Creature, dt: number) {
         c.t += dt;
+        if (c.arriving) {
+            this.draw(c, dt, 1);
+            return;
+        }
         c.chew = Math.max(0, c.chew - dt);
         c.lunge = Math.max(0, c.lunge - dt * 3);
         const floor = this.onFloor(c);
@@ -424,7 +469,7 @@ export class Aquarium {
                 want = 0;
             }
             if (!c.target || Math.hypot(c.target.x - c.x, c.target.y - c.y) < 12 * this.px) {
-                c.target = { x: this.randomX(), y: this.randomY(c.species.band) };
+                c.target = { x: this.swimX(c), y: this.randomY(c.species.band) };
                 if (Math.random() < REST_CHANCE) c.rest = REST_MIN + Math.random() * REST_SPREAD;
             }
             goal = c.target;
@@ -442,6 +487,11 @@ export class Aquarium {
         if (!floor) this.keepApart(c, dt);
         c.x += c.vx * dt;
         c.y += c.vy * dt;
+        const [left, right] = this.swimRange(c);
+        if (c.x < left || c.x > right) {
+            c.x = Phaser.Math.Clamp(c.x, left, right);
+            c.vx = 0;
+        }
         if (floor) c.y = this.bottom;
 
         this.tryToEat(c);
@@ -566,13 +616,13 @@ export class Aquarium {
             this.sizePellet(newest);
             return true;
         }
-        this.makePellet(portions, this.randomX(), this.top);
+        this.makePellet(portions, this.feedX(), this.top);
         return true;
     }
 
     /** Feed left from last time, already lying on the sand. */
     restorePellets(portions: readonly number[]) {
-        for (const p of portions) this.makePellet(p, this.randomX(), this.bottom);
+        for (const p of portions) this.makePellet(p, this.feedX(), this.bottom);
     }
 
     clearPellets() {
