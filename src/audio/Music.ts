@@ -1,5 +1,5 @@
 // Gentle background music, made live on the Web Audio graph instead of played
-// from a file: soft pads over the IV–V–iii–vi progression, a bass note, and a
+// from a file: soft breathing pads over the IV–V–iii–vi progression, a bass note, and a
 // sparse music-box melody on the pentatonic scale, all through a long reverb.
 // Nothing to download, works offline, and it never repeats exactly.
 
@@ -26,10 +26,16 @@ const CHORDS: readonly { root: number; tones: readonly number[] }[] = [
 /** C major pentatonic, C5 to C6. */
 const MELODY_SCALE = [72, 74, 76, 79, 81, 84];
 
-const PAD_GAIN = 0.045;
+// Pads and bass are pure sines an octave above where the chords are written: a detuned pair beats
+// (a slow wobble) and a low sine held for seconds is heard as an electric hum.
+const PAD_GAIN = 0.05;
 const PAD_ATTACK = 2.5;
 const PAD_RELEASE = 3;
-const BASS_GAIN = 0.12;
+/** A pad swells in, then sinks to this share by the next chord, so the chords breathe instead of droning. */
+const PAD_SETTLE = 0.45;
+const VOICING_UP = 12;
+const BASS_GAIN = 0.08;
+const BASS_BEATS = 2;
 const BELL_GAIN = 0.07;
 const BELL_DECAY = 1.8;
 /** Chance of a melody note on a downbeat / an offbeat; the last bar of every two chords mostly rests. */
@@ -131,37 +137,30 @@ export class Music {
 
     private pad(tones: readonly number[], t: number, length: number) {
         for (const note of tones) {
-            for (const [type, detune] of [['sine', -6], ['triangle', 6]] as const) {
-                const osc = this.ctx.createOscillator();
-                osc.type = type;
-                osc.frequency.value = frequency(note);
-                osc.detune.value = detune;
-                const gain = this.ctx.createGain();
-                gain.gain.setValueAtTime(0, t);
-                gain.gain.linearRampToValueAtTime(PAD_GAIN, t + PAD_ATTACK);
-                gain.gain.setValueAtTime(PAD_GAIN, t + length);
-                gain.gain.exponentialRampToValueAtTime(SILENT, t + length + PAD_RELEASE);
-                osc.connect(gain).connect(this.bus);
-                osc.start(t);
-                osc.stop(t + length + PAD_RELEASE + 0.1);
-            }
+            const osc = this.ctx.createOscillator();
+            osc.frequency.value = frequency(note + VOICING_UP);
+            const gain = this.ctx.createGain();
+            gain.gain.setValueAtTime(0, t);
+            gain.gain.linearRampToValueAtTime(PAD_GAIN, t + PAD_ATTACK);
+            gain.gain.exponentialRampToValueAtTime(PAD_GAIN * PAD_SETTLE, t + length);
+            gain.gain.exponentialRampToValueAtTime(SILENT, t + length + PAD_RELEASE);
+            osc.connect(gain).connect(this.bus);
+            osc.start(t);
+            osc.stop(t + length + PAD_RELEASE + 0.1);
         }
     }
 
     private bass(root: number, t: number) {
-        const length = BEAT * 3.5;
-        // The octave above carries the line on phone speakers, which can't play the root.
-        for (const [multiple, level] of [[1, 1], [2, 0.35]] as const) {
-            const osc = this.ctx.createOscillator();
-            osc.frequency.value = frequency(root) * multiple;
-            const gain = this.ctx.createGain();
-            gain.gain.setValueAtTime(0, t);
-            gain.gain.linearRampToValueAtTime(BASS_GAIN * level, t + 0.05);
-            gain.gain.exponentialRampToValueAtTime(SILENT, t + length);
-            osc.connect(gain).connect(this.bus);
-            osc.start(t);
-            osc.stop(t + length + 0.1);
-        }
+        const length = BEAT * BASS_BEATS;
+        const osc = this.ctx.createOscillator();
+        osc.frequency.value = frequency(root + VOICING_UP);
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0, t);
+        gain.gain.linearRampToValueAtTime(BASS_GAIN, t + 0.05);
+        gain.gain.exponentialRampToValueAtTime(SILENT, t + length);
+        osc.connect(gain).connect(this.bus);
+        osc.start(t);
+        osc.stop(t + length + 0.1);
     }
 
     private maybeMelody(chordTones: readonly number[], inChord: number, t: number) {
