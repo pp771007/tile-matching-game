@@ -124,6 +124,15 @@ const purchaseImage = (purchase: Purchase) =>
 
 const panels = () => [...document.querySelectorAll<HTMLDialogElement>('dialog.panel')];
 
+/**
+ * Opens a window with focus on the window itself (tabindex="-1" in index.html). showModal alone focuses the
+ * first button, which then wears the keyboard-focus ring as if chosen; Chrome ignores autofocus on the dialog.
+ */
+function openPanel(dialog: HTMLDialogElement) {
+    dialog.showModal();
+    dialog.focus();
+}
+
 /** Every <dialog class="panel">: its close button closes it, and so does a tap on the dimmed backdrop. */
 function bindDialogs(onAllClosed: () => void) {
     for (const dialog of panels()) {
@@ -154,7 +163,7 @@ export class Ui {
         this.bindSave();
         byId('shopButton').addEventListener('click', () => {
             this.renderShop();
-            this.shop.showModal();
+            openPanel(this.shop);
         });
         this.shop.addEventListener('close', () => this.hideUndo());
         for (const tab of this.shop.querySelectorAll<HTMLButtonElement>('[data-shop-kind]')) {
@@ -176,7 +185,7 @@ export class Ui {
     private bindSettings() {
         const settings = this.progress().settings;
         const page = byId<HTMLDialogElement>('settingsPage');
-        byId('settingsButton').addEventListener('click', () => page.showModal());
+        byId('settingsButton').addEventListener('click', () => openPanel(page));
 
         const speed = byId<HTMLInputElement>('autoPlaySpeed');
         const speedValue = byId('autoPlaySpeedValue');
@@ -337,6 +346,6 @@ export class Ui {
         });
         // Escape closes a dialog too; the coins still have to land.
         this.away.addEventListener('cancel', (e) => e.preventDefault(), { once: true });
-        if (!this.away.open) this.away.showModal();
+        if (!this.away.open) openPanel(this.away);
     }
 }

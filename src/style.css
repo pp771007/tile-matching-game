@@ -5,12 +5,38 @@
     font-display: block;
 }
 
+/* A game, not a page (docs/visual-style.md, the section on not looking like a web page): no text selection, long-press menus,
+   image dragging or tap flashes. */
 body {
     margin: 0;
     padding: 0;
     overflow: hidden;
     background-color: #f5f5dc;
     font-family: 'GameRound', 'Microsoft JhengHei', 'PingFang TC', sans-serif;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+img {
+    -webkit-user-drag: none;
+}
+
+/* Keyboard focus glows in the game's gold instead of the browser's outline; taps show nothing. */
+:focus {
+    outline: none;
+}
+
+:focus-visible {
+    outline: 3px solid #ffd166;
+    outline-offset: 2px;
+}
+
+/* Windows open with focus on themselves (openPanel in src/ui.ts), so no button lights up on its own;
+   the window needs no ring of its own. */
+dialog:focus-visible {
+    outline: none;
 }
 
 button,
@@ -293,8 +319,11 @@ body.title .play-only {
 }
 
 /* Enlarged text: lines break into even halves (歡迎／回來) instead of leaving one character behind. */
+/* Enlarged text: lines break into even halves (歡迎／回來) instead of leaving one character behind.
+   The font has one weight; a stroke in the text's own colour thickens it into chunky game lettering. */
 .panel {
     text-wrap: balance;
+    -webkit-text-stroke: 0.6px currentColor;
 }
 
 .panel::backdrop {
@@ -362,17 +391,29 @@ body.title .play-only {
     box-shadow: 0 1px 0 #9c2f1f;
 }
 
-.panel-section {
-    margin-bottom: 12px;
-    padding: 10px 12px;
+/* A card (docs/visual-style.md): settings sections and shop items share it. */
+.panel-section,
+.shop-item {
+    border: 2px solid #bfe9f7;
     border-radius: 16px;
-    background: rgba(255, 255, 255, 0.75);
-    box-shadow: inset 0 -3px 0 rgba(11, 95, 138, 0.12);
+    background: linear-gradient(180deg, #ffffff 0%, #e3f7fd 100%);
+    box-shadow: 0 4px 0 #9fd3e6;
 }
 
+.panel-section {
+    margin-bottom: 14px;
+    padding: 10px 12px;
+}
+
+/* Section headings are small titles: white with the deep-sea outline. */
 .panel-section h3 {
     margin: 0 0 8px;
     font-size: 18px;
+    font-weight: normal;
+    letter-spacing: 2px;
+    color: #ffffff;
+    -webkit-text-stroke: 5px #0b4f75;
+    paint-order: stroke fill;
 }
 
 .panel-row {
@@ -420,7 +461,10 @@ body.title .play-only {
 }
 
 /* Enlarged text: the picture goes above the word instead of squeezing it to a character per line. */
+/* Raised like the game buttons; the chosen tab is pressed in. */
 .shop-tabs button {
+    background: linear-gradient(180deg, #ffffff 0%, #dff4fb 100%);
+    box-shadow: 0 4px 0 #0b5f8a;
     flex: 1 1 0;
     display: flex;
     flex-wrap: wrap;
@@ -440,6 +484,8 @@ body.title .play-only {
 }
 
 .shop-tabs button[aria-selected='true'] {
+    transform: translateY(3px);
+    box-shadow: 0 1px 0 #0b5f8a;
     background: linear-gradient(180deg, #4fd0f5 0%, #1684aa 100%);
     color: #ffffff;
     -webkit-text-stroke: 4px #0b4f75;
@@ -494,9 +540,6 @@ body.title .play-only {
     align-items: center;
     gap: 4px;
     padding: 8px 4px 10px;
-    border: 2px solid #bfe9f7;
-    border-radius: 16px;
-    background: #f4fdff;
 }
 
 .shop-item > img {
@@ -549,17 +592,24 @@ body.title .play-only {
 }
 
 /* Buying is one tap; a mistake is undone from the bar at the bottom. */
+/* A plate like the number plates: blue face, white rim, deep-sea ring, outlined white text. */
+/* Enlarged text: the undo button drops to its own line rather than squeezing the text to a column. */
 .undo-bar {
     flex: none;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 10px;
-    margin: 0 10px 10px;
-    padding: 8px 10px;
-    border-radius: 16px;
-    background: #0b5f8a;
+    margin: 0 13px 13px;
+    padding: 6px 8px;
+    border: 3px solid #ffffff;
+    border-radius: 18px;
+    background: linear-gradient(180deg, #1f9fd0 0%, #0b5f8a 100%);
+    box-shadow: 0 0 0 3px #0b5f8a;
     color: #ffffff;
     font-size: 16px;
+    -webkit-text-stroke: 4px #0b4f75;
+    paint-order: stroke fill;
 }
 
 .undo-bar img {
@@ -569,9 +619,15 @@ body.title .play-only {
 }
 
 /* Lines break only where the text allows (after a comma, before a name), never inside a name. */
+/* Room for about six characters before the button gives way. */
 .undo-bar span {
-    flex: 1;
+    flex: 1 1 6em;
     word-break: keep-all;
+}
+
+.undo-bar button {
+    flex: none;
+    margin-left: auto;
 }
 
 /* The undo window runs out along the bottom of the bar. */
@@ -604,9 +660,13 @@ body.title .play-only {
     text-align: center;
 }
 
+/* The reward is a big number plate, like the coin counter it is about to fly into. */
 .away-coins {
+    align-self: center;
+    margin-top: 4px;
+    padding: 4px 20px 4px 10px;
     font-size: 30px;
-    color: #8a4b00;
+    -webkit-text-stroke-width: 6px;
 }
 
 .switch {
@@ -619,7 +679,9 @@ body.title .play-only {
     border: 3px solid #ffffff;
     border-radius: 16px;
     background: #9fb7c4;
-    box-shadow: 0 0 0 2px #7d98a6;
+    box-shadow:
+        inset 0 3px 3px rgba(0, 0, 0, 0.22),
+        0 0 0 2px #7d98a6;
     cursor: pointer;
     transition: background-color 0.15s;
 }
@@ -639,7 +701,9 @@ body.title .play-only {
 
 .switch:checked {
     background: #2fa84f;
-    box-shadow: 0 0 0 2px #1f7a37;
+    box-shadow:
+        inset 0 3px 3px rgba(0, 0, 0, 0.22),
+        0 0 0 2px #1f7a37;
 }
 
 .switch:checked::before {
@@ -672,7 +736,10 @@ body.title .play-only {
     border: 2px solid #ffffff;
     border-radius: 7px;
     background: linear-gradient(90deg, #ffb703 var(--fill, 0%), #cfe6ef var(--fill, 0%));
-    box-shadow: 0 0 0 2px #7d98a6;
+    /* Sunk into the card: a shadow along the inside top edge. */
+    box-shadow:
+        inset 0 3px 3px rgba(0, 0, 0, 0.22),
+        0 0 0 2px #7d98a6;
 }
 
 /* Between a label and a switch: takes the room that's left. */
@@ -791,6 +858,39 @@ body.title .play-only {
 
 .button-row > * {
     flex: 1;
+}
+
+/* Numbered steps as round gold badges, not a web list's "1." */
+#installSteps {
+    counter-reset: step;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 0;
+    list-style: none;
+}
+
+#installSteps li {
+    counter-increment: step;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+#installSteps li::before {
+    content: counter(step);
+    flex: none;
+    width: 1.6em;
+    height: 1.6em;
+    display: grid;
+    place-items: center;
+    border: 2px solid #ffffff;
+    border-radius: 50%;
+    background: linear-gradient(180deg, #ffd166 0%, #f08c00 100%);
+    box-shadow: 0 0 0 2px #8a4b00;
+    color: #ffffff;
+    -webkit-text-stroke: 3px #8a4b00;
+    paint-order: stroke fill;
 }
 
 #installSteps,

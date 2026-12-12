@@ -4,7 +4,7 @@
 // Each shot is taken at phone size and again with the system text enlarged (the text-zoom test's phone);
 // the landscape phone and the desktop get the main screen.
 import { chromium } from '@playwright/test';
-import { mkdirSync, rmSync } from 'node:fs';
+import { mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const URL_ = process.argv[2] ?? 'http://localhost:5199/';
@@ -24,8 +24,9 @@ const HOUR_MS = 3_600_000;
 /** Lv.1 needs 200 portions (docs/core-design.md); this tank is a few bites short and has feed waiting. */
 const NEAR_LEVEL_UP = { level: 1, xp: 196, pellets: [6, 6] };
 
-rmSync(OUT, { recursive: true, force: true });
+// Empties the folder rather than removing it: a shell sitting in it would make removal fail.
 mkdirSync(OUT, { recursive: true });
+for (const file of readdirSync(OUT)) rmSync(OUT + file, { recursive: true, force: true });
 
 const fish = ['clownfish', 'clownfish', 'hermit_crab', 'sardine'];
 const decor = [{ id: 'seaweed', x: 0.22 }, { id: 'rock', x: 0.62 }];
@@ -112,6 +113,13 @@ for (const [suffix, viewport, zoom] of [['', PHONE, false], ['-zoom', SMALL_PHON
     await shot(page, `04-main-mid-game${suffix}`);
     await page.locator('#settingsButton').click();
     await shot(page, `05-settings${suffix}`);
+    // Every optional row at once, as a phone browser that can't install by itself shows them.
+    await page.evaluate(() => {
+        for (const id of ['updateButton', 'installButton', 'installSteps', 'installNote']) document.getElementById(id).hidden = false;
+        document.getElementById('installSteps').innerHTML = '<li>點下方的「分享」</li><li>選「加入主畫面」</li>';
+        document.getElementById('installNote').textContent = '要先用瀏覽器開啟';
+    });
+    await shot(page, `05-settings-all-rows${suffix}`);
     await page.locator('#settingsPage [data-close]').click();
     await page.locator('#shopButton').click();
     await shot(page, `06-shop-fish${suffix}`);

@@ -48,7 +48,7 @@
         </svg>
         <span>設定</span>
     </button>
-    <dialog id="settingsPage" class="panel" aria-labelledby="settingsTitle">
+    <dialog id="settingsPage" class="panel" aria-labelledby="settingsTitle" tabindex="-1">
             <header class="panel-head">
                 <h2 id="settingsTitle">設定</h2>
                 <button class="close-button" aria-label="關閉" data-close></button>
@@ -94,7 +94,7 @@
             </div>
             </div>
     </dialog>
-    <dialog id="shopPage" class="panel" aria-labelledby="shopTitle">
+    <dialog id="shopPage" class="panel" aria-labelledby="shopTitle" tabindex="-1">
         <header class="panel-head">
             <h2 id="shopTitle">商店</h2>
             <button class="close-button" aria-label="關閉" data-close></button>
@@ -113,7 +113,7 @@
             <button id="undoButton" class="game-button small-button">復原</button>
         </div>
     </dialog>
-    <dialog id="awayPage" class="panel" aria-labelledby="awayTitle">
+    <dialog id="awayPage" class="panel" aria-labelledby="awayTitle" tabindex="-1">
         <header class="panel-head">
             <h2 id="awayTitle">歡迎回來</h2>
         </header>
@@ -121,7 +121,7 @@
             <div class="away-stats">
                 <div id="awayTime"></div>
                 <div id="awayFeed"></div>
-                <div id="awayCoins" class="away-coins"></div>
+                <div id="awayCoins" class="coin-plate away-coins"></div>
             </div>
             <div class="button-row">
                 <button id="collectButton" class="game-button go">收下</button>
