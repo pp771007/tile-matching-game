@@ -7,7 +7,7 @@ import type { Keeper } from '../core/keeper';
 import { COIN_PILL, drawPill, goldText } from './Hud';
 import { cue } from '../audio/Sfx';
 import { PageDrag, type Step, stepRound } from '../core/gesture';
-import { SHARED_AXIS_MS, SHARED_AXIS_SLIDE, STANDARD_EASE, reducedMotion } from '../motion';
+import { SHARED_AXIS_MS, SHARED_AXIS_SLIDE, STANDARD_EASE, readMs, reducedMotion } from '../motion';
 import { UnlockBanner } from './UnlockBanner';
 
 // The aquarium hall (docs/core-design.md「海洋館」): a seaside lot with ten plots along a boardwalk.
@@ -78,7 +78,8 @@ const DUST = 0xf3e1c0;
 /** Timeline, ms. */
 const BUILD_GROW_MS = 520;
 const DUST_MS = 700;
-const GIFT_MS = 2600;
+/** What a finished part gives stays up to be read (motion.ts readMs), then rises and fades over this long. */
+const GIFT_FADE_MS = 600;
 const PULSE_MS = 900;
 const WAIT_MIN_MS = 1200;
 const WAIT_MAX_MS = 3200;
@@ -159,8 +160,15 @@ export class HallScene extends Phaser.Scene {
         this.coinValue = this.add.text(0, 0, '', { fontFamily: UI_FONT, color: '#ffffff' }).setOrigin(0, 0.5);
         this.banner = new UnlockBanner(this);
         this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
+            // A finished building on show takes the tap that sends it to its plot (the hall is busy meanwhile).
+            if (this.banner.waiting) {
+                this.banner.release();
+                this.press = null;
+                return;
+            }
             this.press = this.exhibit ? new PageDrag(p.x / this.px, p.y / this.px, p.event.timeStamp) : null;
         });
+        for (const key of ['keydown-ENTER', 'keydown-SPACE']) this.input.keyboard?.on(key, () => this.banner.release());
         this.input.on('pointermove', (p: Phaser.Input.Pointer) => this.press?.move(p.x / this.px, p.y / this.px, p.event.timeStamp));
         this.input.on('pointerup', (p: Phaser.Input.Pointer) => this.release(p));
         this.input.keyboard?.on('keydown-LEFT', () => this.stepRoom(-1));
@@ -393,12 +401,18 @@ export class HallScene extends Phaser.Scene {
         const standing = this.actors.list.find((o) => o instanceof Phaser.GameObjects.Image && o.getData('part') === part.id) as Phaser.GameObjects.Image;
         standing.setVisible(false);
         if (this.cache.audio.exists(comboSoundKey(COMBO_SOUND_COUNT))) this.sound.play(comboSoundKey(COMBO_SOUND_COUNT));
-        this.banner.play(hallTextureKey(part.file), '蓋好了！', part.name, { x: plot.box.centerX, y: plot.box.bottom - standing.displayHeight / 2 }, standing.displayWidth, () => {
-            const full = standing.scaleY;
-            standing.setVisible(true).setScale(standing.scaleX, full * 0.2);
-            this.tweens.add({ targets: standing, scaleY: full, duration: BUILD_GROW_MS, ease: 'Back.easeOut' });
-            this.dust(plot.box.centerX, plot.box.bottom, plot.box.width);
-            this.showGift(plot, done);
+        this.banner.play({
+            texture: hallTextureKey(part.file),
+            title: '蓋好了！',
+            name: part.name,
+            landing: () => ({ x: plot.box.centerX, y: plot.box.bottom - standing.displayHeight / 2, width: standing.displayWidth }),
+            onLanded: () => {
+                const full = standing.scaleY;
+                standing.setVisible(true).setScale(standing.scaleX, full * 0.2);
+                this.tweens.add({ targets: standing, scaleY: full, duration: BUILD_GROW_MS, ease: 'Back.easeOut' });
+                this.dust(plot.box.centerX, plot.box.bottom, plot.box.width);
+                this.showGift(plot, done);
+            },
         });
     }
 
@@ -436,8 +450,8 @@ export class HallScene extends Phaser.Scene {
             targets: gift,
             y: gift.y - 30 * px,
             alpha: 0,
-            delay: GIFT_MS * 0.7,
-            duration: GIFT_MS * 0.3,
+            delay: readMs(gift.text),
+            duration: GIFT_FADE_MS,
             onComplete: () => {
                 gift.destroy();
                 done?.();

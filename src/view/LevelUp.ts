@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { UI_FONT } from '../config';
+import { MESSAGE_MIN_MS } from '../motion';
 import { FISH_GLYPH_KEY } from './hudArt';
 import { PLATE_H, PLATE_W } from './levelUpArt';
 
@@ -32,7 +33,8 @@ const FLASH_OUT_MS = 520;
 const FLASH_ALPHA = 0.1;
 const BEAM_MS = 900;
 const RAYS_TURN_DEG = 50;
-const FLY_AT_MS = 720;
+/** The medal and "+1" stay up for the shortest message time (motion.ts) before flying to the HUD: about 2.5 s in all. */
+const FLY_AT_MS = MESSAGE_MIN_MS;
 const FLY_MS = 300;
 /** The plate leaves a little after the medal, so the two don't fly as one lump. */
 const PLATE_LAG_MS = 90;

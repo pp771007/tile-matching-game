@@ -27,6 +27,7 @@ import {
 import { openThemes, ownsMod } from '../core/hall';
 import { lookArtTextures } from './lookArt';
 import { cue } from '../audio/Sfx';
+import { readMs } from '../motion';
 import { tankPreviewTexture } from './tankPreview';
 import { type Keeper, type ShopKind, freeSandSpot } from '../core/keeper';
 import { type PlacedDecor, decorInDrawer, inDrawer } from '../core/progress';
@@ -75,7 +76,8 @@ const TOAST_SIZE = 22;
 const DRAG_START = 10;
 /** A carried thing is drawn this see-through, so the spot under it shows. */
 const CARRY_ALPHA = 0.85;
-const TOAST_MS = 1100;
+/** A toast stays up to be read (motion.ts readMs), then rises and fades over this long. */
+const TOAST_FADE_MS = 400;
 const POP_MS = 200;
 
 const NAVY = 0x0b5f8a;
@@ -635,7 +637,7 @@ export class Arranger {
             .setOrigin(0.5)
             .setFontSize(TOAST_SIZE * px)
             .setStroke(OUTLINE, 6 * px);
-        this.scene.tweens.add({ targets: text, y: at.y - 30 * px, alpha: { from: 1, to: 0 }, delay: TOAST_MS / 2, duration: TOAST_MS / 2, onComplete: () => text.destroy() });
+        this.scene.tweens.add({ targets: text, y: at.y - 30 * px, alpha: { from: 1, to: 0 }, delay: readMs(message), duration: TOAST_FADE_MS, onComplete: () => text.destroy() });
     }
 
     private afterChange() {

@@ -51,7 +51,7 @@ const SOUND_CONTROLS = {
     sfx: { toggle: 'sfxOn', slider: 'sfxVolume' },
 } as const satisfies Record<SoundChannel, { toggle: keyof Settings; slider: keyof Settings }>;
 
-/** How long a purchase can be taken back (docs/core-design.md「介面」). */
+/** How long a purchase can be taken back (docs/core-design.md「介面」): within Material's 4–10 s for a snackbar with an action. */
 const UNDO_MS = 5000;
 const EXPORT_FILE = 'aquarium-save.json';
 /** The hall's amount slider moves in about this many steps from nothing to everything. */

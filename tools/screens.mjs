@@ -252,7 +252,9 @@ for (const [suffix, viewport, zoom] of [['', PHONE, false], ['-zoom', SMALL_PHON
     await page.mouse.click(chest.x, chest.y);
     await page.waitForTimeout(500);
     await page.screenshot({ path: `${OUT}18-unlock${suffix}.png` });
-    await page.waitForTimeout(2500);
+    // The gift waits for a tap, then flies to its place.
+    await page.mouse.click(chest.x, chest.y);
+    await page.waitForTimeout(SETTLE_MS);
     await page.locator('#shopButton').click();
     await page.locator('[data-shop-kind="decor"]').click();
     await shot(page, `19-shop-unlocked${suffix}`);

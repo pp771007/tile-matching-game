@@ -58,6 +58,12 @@ export class TankSwitcher {
         this.draw();
     }
 
+    /** Where tank `index`'s dot is, for a gift that went to that tank to fly to. */
+    tankDot(index: number) {
+        const hit = this.slots.find((s) => s.slot.kind === 'tank' && s.slot.index === index);
+        return hit ? { x: hit.x, y: this.top + (PILL_H * this.px) / 2 } : null;
+    }
+
     /** `canBuy` is false once every tank there can be is owned: the "+" goes. */
     set(count: number, current: number, canBuy: boolean) {
         Object.assign(this, { count, current, canBuy });

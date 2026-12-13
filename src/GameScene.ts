@@ -47,7 +47,7 @@ import { BoardView } from './view/BoardView';
 import { Hud } from './view/Hud';
 import { LevelUp } from './view/LevelUp';
 import { TankSwitcher } from './view/TankSwitcher';
-import { UNLOCK_GAP_MS, UnlockBanner } from './view/UnlockBanner';
+import { UnlockBanner } from './view/UnlockBanner';
 import { Tutorial } from './tutorial';
 import { HALL_SCENE, type HallHooks, type HallScene } from './view/HallScene';
 import { LEVEL_ART, type LevelArtKey, levelArtUrl } from './view/levelUpArt';
@@ -91,6 +91,9 @@ const VIEW_BACKDROP = 0x041e34;
 /** A photo's flash fading: Material 3's medium1 duration (250 ms), for something leaving the screen. */
 const FLASH_MS = 250;
 const FLASH_ALPHA = 0.85;
+/** A gift flying to the 布置 button or a tank's dot shrinks to this share of the button / of its size in the tank. */
+const DRAWER_LANDING_SHARE = 0.6;
+const DOT_LANDING_SHARE = 0.3;
 
 /** Combo sounds climb 1→8, then walk back down 7→2, and repeat. */
 function comboSound(combo: number) {
@@ -326,6 +329,11 @@ export class GameScene extends Phaser.Scene {
                 this.title = null;
                 return;
             }
+            // A gift on show takes the tap that sends it on, wherever it lands.
+            if (this.unlockBanner.waiting) {
+                this.unlockBanner.release();
+                return;
+            }
             if (this.switcher.pointerDown(p.x, p.y)) return;
             if (this.arranger.pointerDown(p.x, p.y)) return;
             if (this.inTank(p.x, p.y)) {
@@ -351,6 +359,7 @@ export class GameScene extends Phaser.Scene {
         this.input.on('pointerupoutside', up);
         this.input.keyboard?.on('keydown-LEFT', () => this.arrowKey(-1));
         this.input.keyboard?.on('keydown-RIGHT', () => this.arrowKey(1));
+        for (const key of ['keydown-ENTER', 'keydown-SPACE']) this.input.keyboard?.on(key, () => this.unlockBanner.release());
         this.input.keyboard?.on('keydown-V', () => {
             if (this.viewing) this.setViewing(false);
             else if (this.canView) this.setViewing(true);
@@ -612,8 +621,8 @@ export class GameScene extends Phaser.Scene {
                 if (this.aquarium.pelletPortions().length === 0) this.aquarium.dropFeed(TUTORIAL_FEED);
             },
             welcome: (gifts, then) => {
-                gifts.forEach((g, i) => this.time.delayedCall(i * UNLOCK_GAP_MS, () => this.welcomeStarter(g.kind, g.id)));
-                this.time.delayedCall(gifts.length * UNLOCK_GAP_MS, then);
+                for (const g of gifts) this.welcomeStarter(g.kind, g.id);
+                this.unlockBanner.afterAll(then);
             },
             refresh: () => {
                 this.aquarium.setFish(this.keeper.tank.fish);
@@ -641,10 +650,26 @@ export class GameScene extends Phaser.Scene {
             return;
         }
         const decoration = decorationById(id)!;
-        const button = document.getElementById('arrangeButton')!.getBoundingClientRect();
+        this.unlockBanner.play({
+            texture: decorTextureKey(id),
+            title: '新裝飾！',
+            name: decoration.name,
+            landing: () => this.drawerLanding(),
+            onLanded: () => undefined,
+        });
+    }
+
+    /** The 布置 button, where things waiting in the drawer fly to (canvas px). */
+    private drawerLanding() {
+        const button = byId('arrangeButton').getBoundingClientRect();
+        const canvas = this.game.canvas;
+        const page = canvas.getBoundingClientRect();
         const px = 1 / this.scale.zoom;
-        const at = { x: (button.left + button.width / 2) * px, y: (button.top + button.height / 2) * px };
-        this.unlockBanner.play(decorTextureKey(id), '新裝飾！', decoration.name, at, button.width * px * 0.6, () => undefined);
+        return {
+            x: (button.left + button.width / 2 - page.left - canvas.clientLeft) * px,
+            y: (button.top + button.height / 2 - page.top - canvas.clientTop) * px,
+            width: button.width * px * DRAWER_LANDING_SHARE,
+        };
     }
 
     // ---- money ---------------------------------------------------------
@@ -711,26 +736,48 @@ export class GameScene extends Phaser.Scene {
         if (!this.playing) return;
         const gifts = this.gifts;
         this.gifts = [];
-        gifts.forEach((gift, i) => this.time.delayedCall(after + i * UNLOCK_GAP_MS, () => this.celebrate(gift)));
+        if (gifts.length > 0) this.time.delayedCall(after, () => gifts.forEach((gift) => this.celebrate(gift)));
     }
 
-    /** The new thing pops up, then settles where it now lives: a fish swims off, a decoration stands on the sand. */
+    /**
+     * The new thing pops up and waits for a tap, then flies to where it now lives: a fish into this tank or to
+     * the dot of the tank it went to (the drawer when every tank is full), a decoration onto the sand.
+     */
     private celebrate(gift: Gift) {
         if (gift.kind === 'fish') {
             const species = speciesById(gift.id)!;
-            const at = this.aquarium.middle;
-            const here = gift.placedIn === this.progress.currentTank;
-            this.unlockBanner.play(fishTextureKey(species.file), '新朋友！', species.name, at, this.aquarium.widthFor('fish', species.size), () => {
-                if (here) this.aquarium.addFishAt(gift.id, at.x, at.y);
+            const tank = gift.placedIn;
+            this.unlockBanner.play({
+                texture: fishTextureKey(species.file),
+                title: '新朋友！',
+                name: species.name,
+                landing: () => {
+                    if (tank === null) return this.drawerLanding();
+                    const dot = tank === this.progress.currentTank ? null : this.switcher.tankDot(tank);
+                    if (dot) return { ...dot, width: this.aquarium.widthFor('fish', species.size) * DOT_LANDING_SHARE };
+                    return { ...this.aquarium.middle, width: this.aquarium.widthFor('fish', species.size) };
+                },
+                onLanded: () => {
+                    if (tank !== this.progress.currentTank) return;
+                    const at = this.aquarium.middle;
+                    this.aquarium.addFishAt(gift.id, at.x, at.y);
+                },
             });
             return;
         }
         const decoration = decorationById(gift.id)!;
         const key = decorTextureKey(gift.id);
-        const width = this.aquarium.widthFor('decor', decoration.size);
-        const frame = this.textures.getFrame(key);
-        const at = this.aquarium.standing(gift.placed, width, frame ? frame.height / frame.width : 1);
-        this.unlockBanner.play(key, '新裝飾！', decoration.name, at, width, () => this.aquarium.setDecor(this.keeper.tank.decor));
+        this.unlockBanner.play({
+            texture: key,
+            title: '新裝飾！',
+            name: decoration.name,
+            landing: () => {
+                const width = this.aquarium.widthFor('decor', decoration.size);
+                const frame = this.textures.getFrame(key);
+                return { ...this.aquarium.standing(gift.placed, width, frame ? frame.height / frame.width : 1), width };
+            },
+            onLanded: () => this.aquarium.setDecor(this.keeper.tank.decor),
+        });
     }
 
     private inTank(x: number, y: number) {
