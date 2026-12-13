@@ -1557,6 +1557,35 @@ button.feed-card:active {
     font-size: 16px;
 }
 
+/*
+ * A mouse over something that can be pressed: it swells a little, which shows on white cards as well as
+ * coloured buttons, and the coloured ones also brighten by Material 3's hover state layer (8 %). Only where
+ * a mouse can hover, so a tap on a phone does not leave a button swollen.
+ */
+@media (hover: hover) and (pointer: fine) {
+    .game-button,
+    .hud-button,
+    .close-button,
+    button.shop-item,
+    button.tank-thumb,
+    [role='tab'] {
+        transition: scale 0.12s, filter 0.12s;
+    }
+
+    .game-button:not(:disabled):hover,
+    .hud-button:hover,
+    .close-button:hover,
+    [role='tab']:not([aria-selected='true']):hover {
+        scale: 1.06;
+        filter: brightness(1.08);
+    }
+
+    button.shop-item:hover,
+    button.tank-thumb:hover {
+        scale: 1.03;
+    }
+}
+
 .button-row {
     display: flex;
     gap: 8px;
