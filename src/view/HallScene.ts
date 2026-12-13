@@ -75,8 +75,11 @@ const FLOOR_LINE = 0x2a6f96;
 /** Under a species not collected that the shop sells: no condition, just not bought yet. */
 const NOT_YET = '商店買得到';
 const HINT_SIZE = 13;
-/** A name or hint shrinks to stay on one line, down to this; only past it does it wrap. */
-const LABEL_MIN_SIZE = 10;
+/**
+ * A name or hint shrinks to stay on one line, down to this; only past it does it wrap. 11 is the smallest
+ * text style in Apple's Human Interface Guidelines (Caption 2).
+ */
+const LABEL_MIN_SIZE = 11;
 const DUST = 0xf3e1c0;
 
 /** Timeline, ms. */
