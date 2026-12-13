@@ -263,38 +263,52 @@ body.title .play-only {
 }
 
 /* Round game buttons over the tank (index.html draws them): same navy ring, white rim and aqua face as the panels. */
+/* At least as wide as its base, wider when the label is: enlarged text widens the button instead of
+   running past the screen's edge. Corner dots sit by the base, not by the button's edge. */
 .hud-button {
+    --hud-width: 56px;
+    --hud-dot-inset: 2px;
     position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
-    width: 56px;
+    min-width: var(--hud-width);
     padding: 0;
     border: none;
     background: none;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
+    transition: transform 0.1s;
 }
 
 .hud-button svg {
     width: 50px;
     height: 50px;
     filter: drop-shadow(0 3px 0 rgba(4, 30, 52, 0.35));
-    transition: transform 0.1s;
 }
 
-.hud-button:active svg {
+/* Base and label sink together: they are one button. */
+.hud-button:active {
     transform: translateY(2px) scale(0.95);
 }
 
-/* A label is one word: with enlarged text it grows past the button's sides rather than breaking. */
+/* The label is a plate pinned over the base's lower rim, drawn as the number plates are (white rim,
+   deep-sea ring), so it reads as part of the button. One word: with enlarged text it grows wider
+   rather than breaking. The side margins make room for the ring, which box-shadow draws outside. */
 .hud-button span {
-    margin-top: -4px;
+    --plate-ring: 2px;
+    position: relative;
+    margin: -8px var(--plate-ring) 0;
+    padding: 0 7px 1px;
+    border: 2px solid #ffffff;
+    border-radius: 999px;
+    background: #0b5f8a;
+    box-shadow:
+        0 0 0 var(--plate-ring) #0b5f8a,
+        0 4px 0 rgba(4, 30, 52, 0.35);
     white-space: nowrap;
     font-size: 13px;
     color: #ffffff;
-    -webkit-text-stroke: 4px #0b4f75;
-    paint-order: stroke fill;
 }
 
 .hud-ring {
@@ -328,17 +342,15 @@ body.title .play-only {
     stroke-width: 3.5;
 }
 
-#settingsButton {
+/* Settings, and the hall under it, down the tank's left: a taller label pushes the hall down. */
+#hudLeft {
     position: absolute;
     top: 8px;
     left: 8px;
-}
-
-/* The hall: under the settings button on the tank's left. */
-#hallButton {
-    position: absolute;
-    top: 76px;
-    left: 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
 }
 
 /* In the hall only its back button stays; the tank's buttons wait underneath. */
@@ -839,7 +851,7 @@ body.arranging #rail {
     content: '';
     position: absolute;
     top: 0;
-    right: 2px;
+    right: calc(50% - var(--hud-width) / 2 + var(--hud-dot-inset));
     width: 14px;
     height: 14px;
     border: 2px solid #ffffff;
@@ -1270,7 +1282,7 @@ button.feed-card:active {
     content: '';
     position: absolute;
     top: 0;
-    right: 2px;
+    right: calc(50% - var(--hud-width) / 2 + var(--hud-dot-inset));
     width: 12px;
     height: 12px;
     border-radius: 50%;

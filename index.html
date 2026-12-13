@@ -56,6 +56,7 @@
             </linearGradient>
         </defs>
     </svg>
+    <div id="hudLeft">
     <button id="settingsButton" class="hud-button" aria-label="設定">
         <svg viewBox="0 0 64 64" aria-hidden="true">
             <circle cx="32" cy="32" r="30" class="hud-ring" />
@@ -70,6 +71,21 @@
         </svg>
         <span>設定</span>
     </button>
+    <button id="hallButton" class="hud-button play-only" aria-label="海洋館" hidden>
+        <svg viewBox="0 0 64 64" aria-hidden="true">
+            <circle cx="32" cy="32" r="30" class="hud-ring" />
+            <circle cx="32" cy="32" r="27" class="hud-rim" />
+            <circle cx="32" cy="32" r="23.5" class="hud-face" />
+            <ellipse cx="32" cy="19" rx="14" ry="6.5" class="hud-gloss" />
+            <!-- The hall's gate, as its entrance is drawn: an arch with a big fish sitting on top. -->
+            <path class="hud-glyph" d="M17 48V35Q17 29 23 29H41Q47 29 47 35V48Z" />
+            <path class="hud-hole" d="M26.5 48V41Q26.5 36.5 32 36.5Q37.5 36.5 37.5 41V48Z" />
+            <path class="hud-glyph" d="M18.5 20.5Q22.5 13 31 13.5Q37 14 40 18.5L46 14.5V26.5L40 22.5Q37 27 31 27.5Q22.5 28 18.5 20.5Z" />
+            <circle class="hud-hole" cx="24.5" cy="19.5" r="2" />
+        </svg>
+        <span>海洋館</span>
+    </button>
+    </div>
     <dialog id="settingsPage" class="panel" aria-labelledby="settingsTitle" tabindex="-1">
             <header class="panel-head">
                 <h2 id="settingsTitle">設定</h2>
@@ -228,20 +244,6 @@
         </div>
         <button id="coachSkip" class="game-button small-button">略過</button>
     </div>
-    <button id="hallButton" class="hud-button play-only" aria-label="海洋館" hidden>
-        <svg viewBox="0 0 64 64" aria-hidden="true">
-            <circle cx="32" cy="32" r="30" class="hud-ring" />
-            <circle cx="32" cy="32" r="27" class="hud-rim" />
-            <circle cx="32" cy="32" r="23.5" class="hud-face" />
-            <ellipse cx="32" cy="19" rx="14" ry="6.5" class="hud-gloss" />
-            <!-- The hall's gate, as its entrance is drawn: an arch with a big fish sitting on top. -->
-            <path class="hud-glyph" d="M17 48V35Q17 29 23 29H41Q47 29 47 35V48Z" />
-            <path class="hud-hole" d="M26.5 48V41Q26.5 36.5 32 36.5Q37.5 36.5 37.5 41V48Z" />
-            <path class="hud-glyph" d="M18.5 20.5Q22.5 13 31 13.5Q37 14 40 18.5L46 14.5V26.5L40 22.5Q37 27 31 27.5Q22.5 28 18.5 20.5Z" />
-            <circle class="hud-hole" cx="24.5" cy="19.5" r="2" />
-        </svg>
-        <span>海洋館</span>
-    </button>
     <button id="hallBack" class="hud-button hall-only" aria-label="返回">
         <svg viewBox="0 0 64 64" aria-hidden="true">
             <circle cx="32" cy="32" r="30" class="hud-ring" />
