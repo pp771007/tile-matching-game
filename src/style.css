@@ -413,7 +413,7 @@ body.in-hall #settingsButton {
    Auto-play sits lowest, nearest the hand on the board. */
 #rail {
     position: absolute;
-    top: 72px;
+    top: var(--rail-top);
     right: var(--rail-right, 8px);
     bottom: var(--rail-bottom, 8px);
     display: flex;

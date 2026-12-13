@@ -36,7 +36,7 @@ import { type Progress, VOLUME_MAX, parseProgress, serializeProgress } from './c
 import { Music } from './audio/Music';
 import { registerServiceWorker } from './pwa';
 import type { SaveStore } from './saveStore';
-import { Ui, hideLoading, placeRail, showGameControls, showLoadingProgress } from './ui';
+import { Ui, byId, hideLoading, placeRail, showGameControls, showLoadingProgress } from './ui';
 import { Aquarium } from './view/Aquarium';
 import { Arranger } from './view/Arranger';
 import { ARRANGE_TOOLS, arrangeToolArt, arrangeToolKey } from './view/arrangeArt';
@@ -58,6 +58,9 @@ import { TitleScreen } from './view/TitleScreen';
 const TANK_MIN_WIDTH_SHARE = 0.75;
 /** Portrait: the board takes at most this share of the screen height. */
 const BOARD_MAX_HEIGHT_SHARE = 0.5;
+/** CSS px: the right-hand buttons' gap below the level ring and fish count, and from the tank's edges. */
+const RAIL_GAP = 12;
+const RAIL_EDGE = 8;
 /** Feed the tutorial puts in the tank when the first fish would find none (after a reload mid-step). */
 const TUTORIAL_FEED = 6;
 /** How often to look for unlocks that need no action, such as night falling. */
@@ -305,6 +308,8 @@ export class GameScene extends Phaser.Scene {
         window.addEventListener('pagehide', () => this.saveNow());
 
         this.scale.on(Phaser.Scale.Events.RESIZE, () => this.layout());
+        // The left buttons widen with their labels (the phone's font size, the hall button showing up).
+        new ResizeObserver(() => this.placeHudSides()).observe(byId('hudLeft'));
         this.layout();
         this.showCoinsAndTank();
         this.loadRest();
@@ -754,8 +759,18 @@ export class GameScene extends Phaser.Scene {
         this.tutorial?.relayout();
         this.switcher.layout(tank.w, tank.h, px);
         this.title?.layout(width, height, tank.w, tank.h, px);
-        const edge = 8;
-        placeRail((width - tank.w) / px + edge, (height - tank.h) / px + edge);
+        this.placeHudSides();
+    }
+
+    /** The HUD between the page's buttons: the coins clear of the left ones, the right ones below the level ring. */
+    private placeHudSides() {
+        const px = 1 / this.scale.zoom;
+        const left = byId('hudLeft').getBoundingClientRect();
+        // In the hall the left buttons are hidden: keep the room they took.
+        if (left.width > 0) this.hud.setLeftInset(left.right * px);
+        const { width, height } = this.scale;
+        const tank = this.tankSize;
+        placeRail(this.hud.rightColumnBottom() / px + RAIL_GAP, (width - tank.w) / px + RAIL_EDGE, (height - tank.h) / px + RAIL_EDGE);
     }
 
     update(time: number, delta: number) {

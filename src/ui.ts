@@ -128,8 +128,10 @@ export function showGameControls() {
 }
 
 /** Keeps the button column on the tank's right edge, ending where the tank does (CSS px). */
-export function placeRail(right: number, bottom: number) {
+/** `top`: below the level ring and the fish count, which move on narrow screens. */
+export function placeRail(top: number, right: number, bottom: number) {
     const rail = byId('rail');
+    rail.style.setProperty('--rail-top', `${top}px`);
     rail.style.setProperty('--rail-right', `${right}px`);
     rail.style.setProperty('--rail-bottom', `${bottom}px`);
 }

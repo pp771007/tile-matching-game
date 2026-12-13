@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { COIN_KEY, TIMING, UI_FONT } from '../config';
+import { ECONOMY } from '../core/economy';
 import { formatCoins } from '../core/format';
 import { FISH_GLYPH_KEY } from './hudArt';
 
@@ -17,6 +18,10 @@ const SMALL_VALUE_SIZE = 18;
 const LEVEL_SIZE = 52;
 const LEVEL_TRACK = 5;
 const FISH_ICON = 22;
+/** The fish count's gap under the level ring, when the top row has no room for it beside the ring. */
+const FISH_DROP_GAP = 4;
+/** The widest the fish count gets: whether the top row has room is decided on this, so it doesn't flip as fish come. */
+const WIDEST_FISH_COUNT = `${ECONOMY.capacityMax}/${ECONOMY.capacityMax}`;
 const COMBO_SIZE = 40;
 const POP_SIZE = 20;
 /** Below the pills, clear of them even at the pop's largest. */
@@ -113,6 +118,10 @@ export class Hud {
     private width = 1;
     private height = 1;
     private px = 1;
+    /** Where the page's buttons on the tank's left end (setLeftInset): the coin counter keeps clear of them. */
+    private leftInset = 0;
+    /** No room in the top row for the fish count beside the ring: it sits under the ring instead. */
+    private fishBelowRing = false;
     private coins = 0;
     /** Coins already counted but still flying: the counter shows them when they land. */
     private inFlight = 0;
@@ -169,6 +178,17 @@ export class Hud {
         this.drawCoins();
     }
 
+    /** `x`: the right edge of the buttons down the tank's left, in tank coordinates. */
+    setLeftInset(x: number) {
+        this.leftInset = x;
+        this.drawLevel();
+    }
+
+    /** The bottom of the level ring and the fish count, in tank coordinates: the buttons on the right start below it. */
+    rightColumnBottom() {
+        return Math.max((EDGE + LEVEL_SIZE) * this.px, this.fishPill.y + this.fishPill.h);
+    }
+
     private drawPill(pill: Pill, x: number, y: number, w: number, h: number) {
         Object.assign(pill, { x, y, w, h });
         drawPill(pill.g, x, y, w, h, this.px);
@@ -187,8 +207,9 @@ export class Hud {
         const h = PILL_HEIGHT * px;
         const content = COIN_ICON * px + PILL_GAP * px + this.coinValue.width;
         const w = Math.max(PILL_MIN_WIDTH * px, content + 2 * PILL_PADDING * px);
-        // Centred over the tank, unless that runs into the fish count on narrow screens.
-        const x = Math.min(this.width / 2 - w / 2, this.fishPill.x - PILL_GAP * px - w);
+        // Centred over the tank, unless that runs into what's beside it on narrow screens; never under the left buttons.
+        const right = this.fishBelowRing ? this.width - (EDGE + LEVEL_SIZE) * px : this.fishPill.x;
+        const x = Math.max(this.leftInset + PILL_GAP * px, Math.min(this.width / 2 - w / 2, right - PILL_GAP * px - w));
         const y = EDGE * px;
         this.drawPill(this.coinPill, x, y, w, h);
         const left = x + w / 2 - content / 2;
@@ -320,15 +341,20 @@ export class Hud {
         this.levelValue.setText(`Lv${this.heldLevel ?? this.levelState.level}`).setPosition(cx, cy);
         this.levelValue.setScale(Math.min(1, (faceR * 1.7) / this.levelValue.width));
 
+        const pillWidth = () => FISH_ICON * px + PILL_GAP * 0.6 * px + this.fishValue.width + 2 * PILL_PADDING * 0.8 * px;
+        this.fishValue.setText(WIDEST_FISH_COUNT);
+        const widest = pillWidth();
         this.fishValue.setText(`${this.fishCount.fish}/${this.heldCapacity ?? this.fishCount.capacity}`);
         const h = PILL_HEIGHT * 0.8 * px;
-        const content = FISH_ICON * px + PILL_GAP * 0.6 * px + this.fishValue.width;
-        const w = content + 2 * PILL_PADDING * 0.8 * px;
-        const x = cx - r - PILL_GAP * 0.5 * px - w;
-        const y = cy - h / 2;
+        const w = pillWidth();
+        // The top row holds the left buttons, the coin counter at its narrowest, the fish count and the ring.
+        const row = this.leftInset + PILL_GAP * px + PILL_MIN_WIDTH * px + PILL_GAP * px + widest + PILL_GAP * 0.5 * px;
+        this.fishBelowRing = row > cx - r;
+        const x = this.fishBelowRing ? Math.min(cx - w / 2, this.width - EDGE * px - w) : cx - r - PILL_GAP * 0.5 * px - w;
+        const y = this.fishBelowRing ? cy + r + FISH_DROP_GAP * px : cy - h / 2;
         this.drawPill(this.fishPill, x, y, w, h);
-        this.fishIcon.setPosition(x + PILL_PADDING * 0.8 * px + (FISH_ICON * px) / 2, cy);
-        this.fishValue.setPosition(x + PILL_PADDING * 0.8 * px + FISH_ICON * px + PILL_GAP * 0.6 * px, cy);
+        this.fishIcon.setPosition(x + PILL_PADDING * 0.8 * px + (FISH_ICON * px) / 2, y + h / 2);
+        this.fishValue.setPosition(x + PILL_PADDING * 0.8 * px + FISH_ICON * px + PILL_GAP * 0.6 * px, y + h / 2);
         // The fish count's width moves the coin counter's room.
         this.drawCoins();
     }
