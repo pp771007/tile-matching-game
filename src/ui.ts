@@ -1,5 +1,6 @@
 // The HTML controls drawn over the canvas: buttons and the windows they open.
 
+import { openLayer } from './backStack';
 import { decorImageUrl, hallImageUrl, tankLayerUrl } from './config';
 import {
     DECORATIONS,
@@ -253,6 +254,11 @@ const panels = () => [...document.querySelectorAll<HTMLDialogElement>('dialog.pa
 function openPanel(dialog: HTMLDialogElement) {
     dialog.showModal();
     dialog.focus();
+    // The back button does what Esc does: a window that has to be answered (cancel prevented) stays.
+    const closed = openLayer(() => {
+        if (dialog.dispatchEvent(new Event('cancel', { cancelable: true }))) dialog.close();
+    });
+    dialog.addEventListener('close', closed, { once: true });
 }
 
 /** Every <dialog class="panel">: its close button closes it, and so does a tap on the dimmed backdrop. */

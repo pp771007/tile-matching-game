@@ -32,6 +32,7 @@ import {
 } from './core/content';
 import { feedFromClear, fishCapacity, xpToNextLevel } from './core/economy';
 import { type AwayReport, type Gift, Keeper, type TankPurchase } from './core/keeper';
+import { openLayer } from './backStack';
 import { PageDrag, type Step, stepRound } from './core/gesture';
 import { type Progress, VOLUME_MAX, parseProgress, serializeProgress } from './core/progress';
 import { Music } from './audio/Music';
@@ -118,6 +119,9 @@ export class GameScene extends Phaser.Scene {
      * open, spinning or not, just as it does while closed (docs/core-design.md「飼料與金幣」).
      */
     private playing = false;
+    /** Taking arranging and the hall off the back button's stack once they close (backStack.ts). */
+    private arrangeClosed: (() => void) | null = null;
+    private hallClosed: (() => void) | null = null;
     /** An imported save has been written and the page is reloading: nothing may overwrite it. */
     private replaced = false;
 
@@ -379,9 +383,7 @@ export class GameScene extends Phaser.Scene {
                 this.saveSoon();
             },
             onOpenHall: () => this.openHall(),
-            onHallBack: () => {
-                if (!this.hall.back()) this.closeHall();
-            },
+            onHallBack: () => this.hallBack(),
             onInvest: (coins) => {
                 const finished = this.keeper.investInHall(coins);
                 this.saveSoon();
@@ -525,6 +527,11 @@ export class GameScene extends Phaser.Scene {
 
     /** Arranging puts the board away for the drawer (docs/core-design.md「布置」); 完成 brings it back. */
     private setArranging(on: boolean) {
+        if (on) this.arrangeClosed = openLayer(() => this.setArranging(false));
+        else {
+            this.arrangeClosed?.();
+            this.arrangeClosed = null;
+        }
         this.ui.setArranging(on);
         this.board.setCellsVisible(!on);
         this.arranger.setActive(on);
@@ -736,9 +743,17 @@ export class GameScene extends Phaser.Scene {
         this.ui.setInHall(true);
         const hooks: HallHooks = { keeper: this.keeper, invest: (part) => this.ui.showHallSheet(part) };
         this.scene.launch(HALL_SCENE, hooks);
+        this.hallClosed = openLayer(() => this.hallBack());
+    }
+
+    /** Out of the room on show, or out of the hall. */
+    private hallBack() {
+        if (!this.hall.back()) this.closeHall();
     }
 
     private closeHall() {
+        this.hallClosed?.();
+        this.hallClosed = null;
         this.scene.stop(HALL_SCENE);
         this.input.enabled = true;
         this.ui.setInHall(false);
