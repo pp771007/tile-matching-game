@@ -3,7 +3,7 @@ import { COIN_KEY, TIMING, UI_FONT } from '../config';
 import { ECONOMY } from '../core/economy';
 import { formatCoins } from '../core/format';
 import { FISH_GLYPH_KEY } from './hudArt';
-import { AQUA_FACE, DEEP_SEA, OUTLINE, PILL_RIM, PILL_RING, RIM, TEXT_OUTLINE } from './palette';
+import { AQUA_FACE, DEEP_SEA, OUTLINE, RIM, TEXT_OUTLINE } from './palette';
 
 // Sizes in CSS px.
 const EDGE = 8;
@@ -11,6 +11,8 @@ const PILL_HEIGHT = 40;
 const PILL_PADDING = 14;
 const PILL_GAP = 8;
 const PILL_MIN_WIDTH = 120;
+const PILL_RING = 3;
+const PILL_RIM = 3;
 const COIN_ICON = 30;
 const VALUE_SIZE = 24;
 const SMALL_VALUE_SIZE = 18;

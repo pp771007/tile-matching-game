@@ -10,10 +10,6 @@ export const AQUA_FACE = 0x1f9fd0;
 /** The white rim between a ring and its face. */
 export const RIM = 0xffffff;
 
-/** A pill: the ring and the rim inside it, CSS px. */
-export const PILL_RING = 3;
-export const PILL_RIM = 3;
-
 export const cssColor = (color: number) => `#${color.toString(16).padStart(6, '0')}`;
 
 /** Text's outline, and navy text on a light card. */

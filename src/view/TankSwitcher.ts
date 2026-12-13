@@ -6,7 +6,8 @@
 import Phaser from 'phaser';
 import { UI_FONT } from '../config';
 import { MESSAGE_MIN_MS, readMs, reducedMotion } from '../motion';
-import { AQUA_FACE, DEEP_SEA, PILL_RIM, PILL_RING, RIM, TEXT_OUTLINE } from './palette';
+import { drawPill } from './Hud';
+import { DEEP_SEA, TEXT_OUTLINE } from './palette';
 
 export interface TankSwitcherHooks {
     show(index: number): void;
@@ -96,12 +97,7 @@ export class TankSwitcher {
         const cx = this.width / 2;
         const cy = this.top - NAME_GAP * px - h / 2;
         this.name.setPosition(cx, cy);
-        this.plate
-            .clear()
-            .fillStyle(DEEP_SEA)
-            .fillRoundedRect(cx - w / 2, cy - h / 2, w, h, h / 2)
-            .fillStyle(AQUA_FACE)
-            .fillRoundedRect(cx - w / 2 + PILL_RING * px, cy - h / 2 + PILL_RING * px, w - 2 * PILL_RING * px, h - 2 * PILL_RING * px, h / 2 - PILL_RING * px);
+        drawPill(this.plate, cx - w / 2, cy - h / 2, w, h, px);
         this.plateRect = new Phaser.Geom.Rectangle(cx - w / 2, cy - h / 2, w, h);
     }
 
@@ -148,12 +144,8 @@ export class TankSwitcher {
         this.top = cy - h / 2;
         this.slots = slots.map((slot, i) => ({ slot, x: x0 + PAD * px + (i + 0.5) * SLOT * px }));
 
-        const g = this.g.clear();
-        const ring = PILL_RING * px;
-        const inner = ring + PILL_RIM * px;
-        g.fillStyle(DEEP_SEA).fillRoundedRect(x0, this.top, w, h, h / 2);
-        g.fillStyle(RIM).fillRoundedRect(x0 + ring, this.top + ring, w - 2 * ring, h - 2 * ring, h / 2 - ring);
-        g.fillStyle(AQUA_FACE).fillRoundedRect(x0 + inner, this.top + inner, w - 2 * inner, h - 2 * inner, h / 2 - inner);
+        // The row is a pill like the coin counter's; the dots sit on it.
+        const g = drawPill(this.g, x0, this.top, w, h, px);
         for (const { slot, x } of this.slots) {
             if (slot.kind === 'tank') {
                 const on = slot.index === this.current;
