@@ -1,5 +1,6 @@
 // The HTML controls drawn over the canvas: buttons and the windows they open.
 
+import { cue, cueIfQuiet, soundThePage } from './audio/Sfx';
 import { openLayer } from './backStack';
 import { pageIn, swipeTabs, tabStep } from './pageTabs';
 import { decorImageUrl, hallImageUrl, tankLayerUrl } from './config';
@@ -255,6 +256,7 @@ const panels = () => [...document.querySelectorAll<HTMLDialogElement>('dialog.pa
 function openPanel(dialog: HTMLDialogElement) {
     dialog.showModal();
     dialog.focus();
+    cue('open');
     // The back button does what Esc does: a window that has to be answered (cancel prevented) stays.
     const closed = openLayer(() => {
         if (dialog.dispatchEvent(new Event('cancel', { cancelable: true }))) dialog.close();
@@ -265,11 +267,19 @@ function openPanel(dialog: HTMLDialogElement) {
 /** Every <dialog class="panel">: its close button closes it, and so does a tap on the dimmed backdrop. */
 function bindDialogs(onAllClosed: () => void) {
     for (const dialog of panels()) {
-        dialog.querySelector('[data-close]')?.addEventListener('click', () => dialog.close());
+        dialog.querySelector('[data-close]')?.addEventListener('click', () => {
+            cue('close');
+            dialog.close();
+        });
         dialog.addEventListener('click', (e) => {
-            if (e.target === dialog && dialog.querySelector('[data-close]')) dialog.close();
+            if (e.target === dialog && dialog.querySelector('[data-close]')) {
+                cue('close');
+                dialog.close();
+            }
         });
         dialog.addEventListener('close', () => {
+            // Esc, the back button, or done with it (a purchase already rang).
+            cueIfQuiet('close');
             if (!panels().some((d) => d.open)) onAllClosed();
         });
     }
@@ -295,6 +305,7 @@ export class Ui {
         bindDialogs(() => {
             if (!this.tankCovered) this.handlers.onTankInView();
         });
+        soundThePage();
         this.bindSettings();
         this.bindSave();
         byId('feedButton').addEventListener('click', () => this.openFeeds());
@@ -319,6 +330,7 @@ export class Ui {
             if (page !== 'look') tab.querySelectorAll('img').forEach((img, i) => (img.src = TAB_ART[page][i]));
             tab.addEventListener('click', () => {
                 const step = tabStep(shopTabs, shopTabs.find((t) => t.getAttribute('aria-selected') === 'true'), tab);
+                cue('tab');
                 this.shopKind = page;
                 this.renderShop();
                 if (step) pageIn(shopList, step);
@@ -570,6 +582,7 @@ export class Ui {
         buy.disabled = !canAfford(coins, price);
         buy.onclick = () => {
             if (!this.handlers.onBuySkin(skin)) return;
+            cue('buy');
             page.close();
             this.renderShop(skin);
         };
@@ -631,7 +644,9 @@ export class Ui {
         for (const { button, price } of this.priceButtons) button.disabled = !canAfford(coins, price);
     }
 
+    /** Every purchase in the shop ends here: it rings, and can be taken back for a while. */
     private showUndo(purchase: Purchase) {
+        cue('buy');
         const bar = byId('undoBar');
         byId<HTMLImageElement>('undoImage').src = this.purchaseImage(purchase);
         // The picture beside it already says which one; the tank-full line stays short enough for one line.
@@ -706,6 +721,7 @@ export class Ui {
         label();
         invest.disabled = most <= 0;
         invest.onclick = () => {
+            cue('buy');
             page.close();
             this.handlers.onInvest(Number(amount.value));
         };
@@ -787,7 +803,9 @@ export class Ui {
         const buy = byId<HTMLButtonElement>('buyTankButton');
         buy.replaceChildren(document.createTextNode('買下 '), coinIcon(), ` ${formatCoins(price)}`);
         buy.onclick = () => {
-            if (this.handlers.onBuyTank(this.tankTheme)) this.tankPage.close();
+            if (!this.handlers.onBuyTank(this.tankTheme)) return;
+            cue('buy');
+            this.tankPage.close();
         };
         this.showTankChoice();
         openPanel(this.tankPage);

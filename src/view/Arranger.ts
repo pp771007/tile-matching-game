@@ -26,6 +26,7 @@ import {
 } from '../core/content';
 import { openThemes, ownsMod } from '../core/hall';
 import { lookArtTextures } from './lookArt';
+import { cue } from '../audio/Sfx';
 import { tankPreviewTexture } from './tankPreview';
 import { type Keeper, type ShopKind, freeSandSpot } from '../core/keeper';
 import { type PlacedDecor, decorInDrawer, inDrawer } from '../core/progress';
@@ -494,17 +495,20 @@ export class Arranger {
         if (!this.active) return false;
         const hitTool = this.toolRects.find((t) => inside(t.rect, x, y));
         if (hitTool && this.toolFor) {
+            cue('tap');
             this.useTool(hitTool.tool, this.toolFor);
             return true;
         }
         this.hideTools();
         if (inside(this.doneRect, x, y)) {
+            cue('tap');
             this.hooks.done();
             return true;
         }
         const tab = this.tabRects.findIndex((r) => inside(r, x, y));
         if (tab >= 0) {
             this.kind = PAGES[tab];
+            cue('tab');
             this.scroll = 0;
             this.render();
             return true;

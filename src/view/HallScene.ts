@@ -5,6 +5,7 @@ import { formatCoins } from '../core/format';
 import { BOARDWALK_DECK, BOARDWALK_PLANKS, HALL_LOTS, HALL_PARTS, type HallPart, type LotShape, VISITORS, hallPartPrice } from '../core/hall';
 import type { Keeper } from '../core/keeper';
 import { COIN_PILL, drawPill, goldText } from './Hud';
+import { cue } from '../audio/Sfx';
 import { PageDrag, type Step, stepRound } from '../core/gesture';
 import { SHARED_AXIS_MS, SHARED_AXIS_SLIDE, STANDARD_EASE, reducedMotion } from '../motion';
 import { UnlockBanner } from './UnlockBanner';
@@ -364,6 +365,7 @@ export class HallScene extends Phaser.Scene {
         const rooms = this.rooms;
         if (rooms.length < 2) return;
         const at = rooms.indexOf(this.exhibit.getData('part') as HallPart);
+        cue('swish');
         this.openExhibit(rooms[stepRound(at, step, rooms.length)], step);
     }
 
@@ -374,7 +376,10 @@ export class HallScene extends Phaser.Scene {
         const part = this.plots[index].part;
         if (index === this.built) this.hooks.invest(part);
         else if (index < this.built) {
-            if (part.exhibit) this.openExhibit(part);
+            if (part.exhibit) {
+                cue('open');
+                this.openExhibit(part);
+            }
             else this.showGift(this.plots[index]);
         }
     }
@@ -582,6 +587,7 @@ export class HallScene extends Phaser.Scene {
     }
 
     private closeExhibit() {
+        cue('close');
         this.stopWalkers();
         this.exhibit?.destroy();
         this.exhibit = null;

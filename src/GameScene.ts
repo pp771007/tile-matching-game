@@ -32,6 +32,7 @@ import {
 } from './core/content';
 import { feedFromClear, fishCapacity, xpToNextLevel } from './core/economy';
 import { type AwayReport, type Gift, Keeper, type TankPurchase } from './core/keeper';
+import { connectSfx, cue } from './audio/Sfx';
 import { openLayer } from './backStack';
 import { PageDrag, type Step, stepRound } from './core/gesture';
 import { type Progress, VOLUME_MAX, parseProgress, serializeProgress } from './core/progress';
@@ -273,6 +274,7 @@ export class GameScene extends Phaser.Scene {
         // Starts right away; the browser keeps it silent until the first tap unlocks audio.
         if (this.sound instanceof Phaser.Sound.WebAudioSoundManager) {
             this.music = new Music(this.sound.context, this.sound.context.destination);
+            connectSfx(this.sound.context, (this.sound as Phaser.Sound.WebAudioSoundManager).masterVolumeNode);
         }
         this.applySound();
         this.bindUi();
@@ -464,6 +466,7 @@ export class GameScene extends Phaser.Scene {
     private showTank(index: number, step: Step = index > this.progress.currentTank ? 1 : -1) {
         const from = this.progress.currentTank;
         if (index === from) return;
+        cue('swish');
         this.aquarium.slideTo(step, from, () => this.switchTo(index));
     }
 
@@ -508,6 +511,7 @@ export class GameScene extends Phaser.Scene {
         if (!drag.dragging || this.progress.tanks.length < 2) return;
         const from = this.progress.currentTank;
         const to = step === 0 ? from : stepRound(from, step, this.progress.tanks.length);
+        if (step !== 0) cue('swish');
         this.aquarium.release(step, drag.velocity, from, () => this.switchTo(to));
     }
 
@@ -688,11 +692,13 @@ export class GameScene extends Phaser.Scene {
         const fish = this.aquarium.fishAt(x, y);
         if (fish) {
             this.aquarium.poke(fish, x);
+            cue('bloop');
             this.keeper.recordTap('fish', fish.species.id);
         } else {
             const placed = this.aquarium.decorAt(x, y);
             if (!placed) return false;
             this.aquarium.wiggle(placed);
+            cue('tap');
             this.keeper.recordTap('decor', placed.id);
         }
         this.checkUnlocks();
