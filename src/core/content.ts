@@ -190,6 +190,11 @@ export const SPECIES: readonly Species[] = [
     { id: 'whale', unlock: { kind: 'tankLevel', level: 10, hint: '缸到 Lv10 才住得下' }, name: '鯨魚', file: '鯨魚.webp', band: 'middle', motion: 'big', speed: 1.7, size: 1.2, priceSlot: 35 },
     // The rare guest only the finished hall brings (docs/core-design.md「海洋館」).
     { id: 'winged_whale', unlock: { kind: 'hall', part: 'tower', hint: '海洋館蓋好那天會飛來' }, name: '飛鯨', file: '飛鯨.webp', band: 'top', motion: 'big', speed: 1.4, size: 1.2, priceSlot: 36 },
+    // Creatures of legend, the late collection: each comes from a long task, shown with the winged whale.
+    { id: 'sea_dragon', unlock: { kind: 'colorTotal', color: ORB.green, orbs: 1000, hint: '消掉 1000 顆綠珠' }, name: '小海龍', file: '小海龍.webp', band: 'middle', motion: 'swim', speed: 1.3, size: 1.05, priceSlot: 37 },
+    { id: 'star_jelly', unlock: { kind: 'colorTotal', color: ORB.purple, orbs: 1000, hint: '消掉 1000 顆紫珠' }, name: '星空水母', file: '星空水母.webp', band: 'top', motion: 'jelly', speed: 0.8, size: 1.1, priceSlot: 38 },
+    // Follows the anglerfish, which itself only comes for the moon feed.
+    { id: 'cat_angler', unlock: { kind: 'tapFish', species: 'anglerfish', taps: 50, hint: '鮟鱇魚好像有個朋友' }, name: '喵鮟鱇', file: '喵鮟鱇.webp', band: 'lower', motion: 'hover', speed: 0.9, size: 1, priceSlot: 39 },
 ];
 
 const SPECIES_BY_ID = new Map(SPECIES.map((s) => [s.id, s]));

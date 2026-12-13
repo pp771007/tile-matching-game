@@ -82,7 +82,13 @@ export const HALL_PARTS: readonly HallPart[] = [
     { id: 'cafe', name: '咖啡廳', file: 'cafe.webp', exhibit: null, gives: '茶杯屋' },
     { id: 'show', name: '夜間燈光秀', file: 'show.webp', exhibit: null, gives: '燈光「燈光秀」' },
     { id: 'shop', name: '紀念品店', file: 'shop.webp', exhibit: null, gives: '缸主題「夕陽淺灘」' },
-    { id: 'tower', name: '觀景塔', file: 'tower.webp', exhibit: { species: ['winged_whale'], back: 'sunset-back.webp' }, gives: '稀客「飛鯨」' },
+    {
+        id: 'tower',
+        name: '觀景塔',
+        file: 'tower.webp',
+        exhibit: { species: ['winged_whale', 'sea_dragon', 'star_jelly', 'cat_angler'], back: 'sunset-back.webp' },
+        gives: '稀客「飛鯨」',
+    },
 ];
 
 // The halls together are the collection (docs/core-design.md「海洋館」): a species in no hall, or in two, is a mistake.
