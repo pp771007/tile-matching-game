@@ -420,6 +420,9 @@ export class Ui {
         const kind = this.shopKind;
         for (const tab of this.shop.querySelectorAll<HTMLButtonElement>('[data-shop-kind]')) {
             tab.setAttribute('aria-selected', String(tab.dataset.shopKind === kind));
+            // The tab that has something new on it, so the shop button's dot leads somewhere.
+            const prefix = `${tab.dataset.shopKind}:`;
+            tab.classList.toggle('has-dot', [...this.freshInShop].some((k) => k.startsWith(prefix)));
         }
         this.priceButtons = [];
         if (kind === 'look') {
@@ -747,7 +750,7 @@ export class Ui {
 
     /** The shop button's red dot: only for something newly unlocked (docs/core-design.md「介面」). */
     setShopNew(on: boolean) {
-        byId('shopButton').classList.toggle('has-new', on);
+        byId('shopButton').classList.toggle('has-dot', on);
     }
 
     /** Coins changed while the shop is open (fish keep eating): refresh what can be afforded. */

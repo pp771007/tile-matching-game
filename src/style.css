@@ -848,17 +848,38 @@ body.arranging #rail {
     font-size: 13px;
 }
 
-/* Something unlocked that the shop has not shown yet. */
-#shopButton.has-new::after {
+/*
+ * The red dot: something new waits behind this. One look wherever it shows, and it shows all the way
+ * in: on the button outside, on the tab inside, on the button that does the thing (an update).
+ */
+.has-dot::after {
     content: '';
     position: absolute;
-    top: 0;
-    right: calc(50% - var(--hud-width) / 2 + var(--hud-dot-inset));
+    top: -4px;
+    right: -4px;
     width: 14px;
     height: 14px;
     border: 2px solid #ffffff;
     border-radius: 50%;
     background: #ff5a4f;
+    pointer-events: none;
+}
+
+/* On a round button, the dot sits on the round base's corner, not the label's. */
+.hud-button.has-dot::after {
+    top: 0;
+    right: calc(50% - var(--hud-width) / 2 + var(--hud-dot-inset));
+}
+
+.shop-tabs button,
+#updateButton {
+    position: relative;
+}
+
+/* The tabs sit right under the window's title bar, which would cut a dot standing out over their corner. */
+.shop-tabs button.has-dot::after {
+    top: 4px;
+    right: 4px;
 }
 
 .owned-badge {
@@ -1279,18 +1300,6 @@ button.feed-card:active {
     display: none !important;
 }
 
-/* A new version is waiting: the update button is inside settings. */
-#settingsButton.has-update::after {
-    content: '';
-    position: absolute;
-    top: 0;
-    right: calc(50% - var(--hud-width) / 2 + var(--hud-dot-inset));
-    width: 12px;
-    height: 12px;
-    border-radius: 50%;
-    background-color: #e63946;
-    border: 2px solid white;
-}
 
 #appSection {
     display: flex;

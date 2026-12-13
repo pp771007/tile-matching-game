@@ -135,7 +135,7 @@ export function registerServiceWorker() {
 
     const show = (on: boolean) => {
         button.hidden = !on;
-        settingsButton.classList.toggle('has-update', on);
+        settingsButton.classList.toggle('has-dot', on);
     };
     const reset = () => {
         applyWhenReady = false;
