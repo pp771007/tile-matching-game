@@ -12,8 +12,21 @@ export const AUTO_PLAY_SPEED_MIN = 1;
 export const AUTO_PLAY_SPEED_MAX = 30;
 /** Volumes are whole percents. */
 export const VOLUME_MAX = 100;
+/** Longest tank name, in characters: it fits the name plate over the tank on a narrow phone. */
+export const TANK_NAME_MAX = 8;
+
+/** The name a tank starts with, by its place when it was made (1-based). Renaming is up to the player. */
+export const defaultTankName = (n: number) => `魚缸 ${n}`;
+
+/** A typed name made fit to keep: trimmed and cut to TANK_NAME_MAX characters (not UTF-16 units); blank gives `fallback`. */
+export function cleanTankName(raw: unknown, fallback: string): string {
+    const name = typeof raw === 'string' ? [...raw.trim()].slice(0, TANK_NAME_MAX).join('') : '';
+    return name || fallback;
+}
 
 export interface TankState {
+    /** The player's name for it, shown on switching and in 我的魚缸. */
+    name: string;
     theme: TankTheme;
     level: number;
     xp: number;
@@ -136,7 +149,7 @@ export function newGame(now: number): Progress {
     return {
         version: PROGRESS_VERSION,
         coins: STARTING_COINS,
-        tanks: [{ theme: 'reef', level: 1, xp: 0, fish: [], pellets: [], decor: [], mods: {} }],
+        tanks: [{ name: defaultTankName(1), theme: 'reef', level: 1, xp: 0, fish: [], pellets: [], decor: [], mods: {} }],
         currentTank: 0,
         owned: {},
         waiting: [],
@@ -163,7 +176,7 @@ function num(value: unknown, min: number, max: number, fallback: number): number
 const int = (value: unknown, min: number, max: number, fallback: number) => Math.floor(num(value, min, max, fallback));
 const bool = (value: unknown, fallback: boolean) => (typeof value === 'boolean' ? value : fallback);
 
-function sanitizeTank(raw: unknown): TankState | null {
+function sanitizeTank(raw: unknown, index: number): TankState | null {
     if (!isRecord(raw)) return null;
     const level = int(raw.level, 1, Number.MAX_SAFE_INTEGER, 1);
     const fish = (Array.isArray(raw.fish) ? raw.fish : [])
@@ -179,6 +192,8 @@ function sanitizeTank(raw: unknown): TankState | null {
     const ordered = Array.isArray(raw.decor) && raw.decor.some((d) => isRecord(d) && 'flip' in d);
     if (!ordered) biggestBehind(decor);
     return {
+        // Saves from before tanks had names: numbered in the order they stand.
+        name: cleanTankName(raw.name, defaultTankName(index + 1)),
         theme: TANK_THEMES.includes(raw.theme as TankTheme) ? (raw.theme as TankTheme) : 'reef',
         level,
         xp: num(raw.xp, 0, Number.MAX_SAFE_INTEGER, 0),
@@ -273,7 +288,7 @@ function sanitizeHall(raw: unknown): HallState {
 export function sanitizeProgress(raw: unknown, now: number): Progress | null {
     if (!isRecord(raw) || raw.version !== PROGRESS_VERSION || !Array.isArray(raw.tanks)) return null;
     const tanks = raw.tanks
-        .map(sanitizeTank)
+        .map((t, i) => sanitizeTank(t, i))
         .filter((t): t is TankState => t !== null)
         .slice(0, ECONOMY.tankMax);
     if (tanks.length === 0) return null;

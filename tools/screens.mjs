@@ -243,6 +243,10 @@ for (const [suffix, viewport, zoom] of [['', PHONE, false], ['-zoom', SMALL_PHON
     const plus = newTankPlus(viewport);
     await page.mouse.click(plus.x, plus.y);
     await shot(page, `15-new-tank${suffix}`);
+    await page.locator('#tankPage [data-close]').click();
+    // 我的魚缸: the dot of the tank on screen, one slot left of the "+".
+    await page.mouse.click(plus.x - 30, plus.y);
+    await shot(page, `15b-my-tanks${suffix}`);
     await page.close();
 
     // One tap short of the treasure chest's unlock: the tap brings the pearl clam.

@@ -294,6 +294,7 @@ export class GameScene extends Phaser.Scene {
         this.switcher = new TankSwitcher(this, {
             show: (index) => this.showTank(index),
             step: (dir) => this.stepTank(dir),
+            list: () => this.ui.showTanks(),
             buy: () => {
                 const price = this.keeper.nextTankPrice;
                 if (price !== null) this.ui.showTankShop(price);
@@ -480,8 +481,19 @@ export class GameScene extends Phaser.Scene {
                 this.saveSoon();
                 this.tutorial.shopOpened();
             },
-            onBuyTank: (theme) => {
-                if (this.keeper.buyTank(theme, this.feedOnScreen()) === null) return false;
+            onGoTank: (index) => this.showTank(index),
+            onRenameTank: (index, name) => {
+                this.keeper.renameTank(index, name);
+                this.saveSoon();
+            },
+            onMoveTank: (from, to) => {
+                this.keeper.moveTank(from, to);
+                this.aquarium.forgetShots();
+                this.showCoinsAndTank();
+                this.saveSoon();
+            },
+            onBuyTank: (theme, name) => {
+                if (this.keeper.buyTank(theme, name, this.feedOnScreen()) === null) return false;
                 this.enterTank();
                 return true;
             },
@@ -582,6 +594,7 @@ export class GameScene extends Phaser.Scene {
         this.aquarium.setDecor(t.decor);
         this.arranger.refresh();
         this.showCoinsAndTank();
+        this.switcher.showName(t.name);
         this.saveSoon();
     }
 

@@ -844,6 +844,145 @@ body.arranging #rail {
     object-fit: cover;
 }
 
+/* A name to type: a sunk white field, the one place on the page where text can be selected. */
+.name-field {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    padding: 4px 10px;
+    font: inherit;
+    font-size: 18px;
+    color: #0b4f75;
+    background: #ffffff;
+    border: 3px solid #0b5f8a;
+    border-radius: 12px;
+    box-shadow: inset 0 3px 3px rgba(0, 0, 0, 0.12);
+    -webkit-user-select: text;
+    user-select: text;
+}
+
+.name-row {
+    margin-bottom: 14px;
+}
+
+.name-row > span {
+    flex: none;
+}
+
+/* 我的魚缸: a card per tank, the one on screen ringed as a chosen theme is. */
+.tank-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+/*
+ * A tank's card: its picture with the up and down buttons beside it, the name on a line of its own
+ * below, so eight characters fit even with enlarged system text. (.shop-item further down is a column.)
+ */
+.shop-item.tank-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-areas: 'thumb move' 'name name';
+    align-items: center;
+    gap: 8px 10px;
+    padding: 8px;
+}
+
+.tank-row[aria-current='true'] {
+    border-color: #0b5f8a;
+    box-shadow: 0 4px 0 #0b5f8a, 0 0 0 3px #ffd166;
+}
+
+button.tank-thumb.theme-preview {
+    grid-area: thumb;
+    aspect-ratio: 2 / 1;
+    padding: 0;
+    border: none;
+    font: inherit;
+    cursor: pointer;
+}
+
+.theme-preview > img.tank-thumb-fish {
+    inset: auto;
+    width: auto;
+    height: 45%;
+    object-fit: contain;
+}
+
+/* Level and fish, on little plates in the picture's lower corner. */
+.tank-stats {
+    position: absolute;
+    left: 5px;
+    bottom: 5px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    font-size: 15px;
+    line-height: 1.3;
+    color: #ffffff;
+}
+
+.tank-stats > span {
+    padding: 0 8px;
+    border-radius: 999px;
+    background: rgba(4, 30, 52, 0.72);
+}
+
+.tank-stats > .level-badge {
+    background: #0b5f8a;
+}
+
+.tank-stats img {
+    width: 1.3em;
+    height: auto;
+    margin-right: 3px;
+    vertical-align: -0.2em;
+}
+
+/* 15 px: the longest name, eight characters, still fits a 360 px phone with system text ×1.8 (e2e/text-zoom.spec.ts). */
+.tank-row > .name-field {
+    grid-area: name;
+    padding: 4px 6px;
+    font-size: 15px;
+}
+
+.tank-move {
+    grid-area: move;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+/* Up and down: a white chevron on the blue button face. 44 px: Apple's smallest comfortable touch target. */
+.game-button.move-button {
+    position: relative;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+}
+
+.move-button::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 11px;
+    height: 11px;
+    border: solid #ffffff;
+    border-width: 4px 4px 0 0;
+    border-radius: 2px;
+    filter: drop-shadow(0 0 1.5px #0b4f75);
+    transform: translate(-50%, -30%) rotate(-45deg);
+}
+
+.move-button.down::before {
+    transform: translate(-50%, -70%) rotate(135deg);
+}
+
 .shop-name {
     font-size: 16px;
     text-align: center;

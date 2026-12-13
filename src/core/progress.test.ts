@@ -16,6 +16,11 @@ describe('newGame', () => {
         expect(p.lastSeen).toBe(NOW);
     });
 
+    it('numbers the tanks of saves from before tanks had names', () => {
+        const p = sanitizeProgress({ version: 1, tanks: [{ level: 1 }, { level: 2, name: '' }, { level: 1, name: '海底城' }] }, NOW)!;
+        expect(p.tanks.map((t) => t.name)).toEqual(['魚缸 1', '魚缸 2', '海底城']);
+    });
+
     it('does not put saves from before the tutorial through it', () => {
         const p = sanitizeProgress({ version: 1, tanks: [{ level: 1, fish: ['clownfish'] }], owned: { clownfish: 1 } }, NOW)!;
         expect(p.tutorial).toBe('done');

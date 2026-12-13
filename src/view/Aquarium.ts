@@ -535,10 +535,7 @@ export class Aquarium {
         const oldWidth = this.width;
         const oldHeight = this.height;
         this.endSlide();
-        if (width !== oldWidth || height !== oldHeight) {
-            for (const shot of this.shots.values()) shot.destroy();
-            this.shots.clear();
-        }
+        if (width !== oldWidth || height !== oldHeight) this.forgetShots();
         this.layer.setPosition(x, y);
         this.layerX = x;
         this.width = width;
@@ -564,6 +561,12 @@ export class Aquarium {
             this.sizePellet(p);
         }
         for (const d of this.decor) if (d.img) this.placeDecor(d.img, d);
+    }
+
+    /** The pictures kept of tanks for sliding between them, by place: stale once the size or the order changes. */
+    forgetShots() {
+        for (const shot of this.shots.values()) shot.destroy();
+        this.shots.clear();
     }
 
     // ---- decorations ---------------------------------------------------

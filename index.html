@@ -181,9 +181,22 @@
         </div>
         <div class="panel-body">
             <div id="themeList" class="theme-list" role="radiogroup" aria-label="主題"></div>
+            <label class="panel-row name-row">
+                <span>名字</span>
+                <input id="tankNameInput" class="name-field" type="text" maxlength="8" autocomplete="off" enterkeyhint="done">
+            </label>
             <div class="button-row">
                 <button id="buyTankButton" class="game-button go"></button>
             </div>
+        </div>
+    </dialog>
+    <dialog id="tanksPage" class="panel" aria-labelledby="tanksTitle" tabindex="-1">
+        <header class="panel-head">
+            <h2 id="tanksTitle">我的魚缸</h2>
+            <button class="close-button" aria-label="關閉" data-close></button>
+        </header>
+        <div class="panel-body">
+            <ol id="tankList" class="tank-list"></ol>
         </div>
     </dialog>
     <dialog id="skinPage" class="panel" aria-labelledby="skinTitle" tabindex="-1">

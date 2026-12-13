@@ -13,6 +13,7 @@ export const decorTextureKey = (id: string) => `decor-${id}`;
 export const feedTextureKey = (id: string) => `feed-${id}`;
 /** Served from public/, read by both the canvas and the shop. */
 export const decorImageUrl = (file: string) => `images/裝飾/${file}`;
+export const fishImageUrl = (file: string) => `images/水族/${file}`;
 export const hallImageUrl = (file: string) => `images/海洋館/${file}`;
 
 /** Animation timings, in milliseconds. */

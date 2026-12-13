@@ -17,6 +17,36 @@ const keeper = () => {
     return k;
 };
 
+describe('naming and ordering tanks', () => {
+    it('names a new tank as typed, or by its number when left blank', () => {
+        const k = keeper();
+        k.progress.coins = 1_000_000;
+        k.buyTank('reef', '  小琉球  ', []);
+        k.buyTank('reef', '', []);
+        expect(k.progress.tanks.map((t) => t.name)).toEqual(['魚缸 1', '小琉球', '魚缸 3']);
+    });
+
+    it('keeps a renamed tank to eight characters, and its old name when the new one is blank', () => {
+        const k = keeper();
+        k.renameTank(0, '我的第一個珊瑚礁大魚缸');
+        expect(k.tank.name).toBe('我的第一個珊瑚礁');
+        k.renameTank(0, '   ');
+        expect(k.tank.name).toBe('我的第一個珊瑚礁');
+    });
+
+    it('moves a tank and keeps the one on screen on screen', () => {
+        const k = keeper();
+        k.progress.coins = 1_000_000;
+        k.buyTank('reef', 'B', []);
+        k.buyTank('reef', 'C', []);
+        k.switchTank(0, []);
+        k.moveTank(0, 2);
+        expect(k.progress.tanks.map((t) => t.name)).toEqual(['B', 'C', '魚缸 1']);
+        expect(k.tank.name).toBe('魚缸 1');
+        expect(k.progress.currentTank).toBe(2);
+    });
+});
+
 describe('eating', () => {
     it('earns coins and experience in the tank on screen', () => {
         const k = keeper();
@@ -48,7 +78,7 @@ describe('idle feed while open', () => {
 
     it('keeps the other tanks’ share as feed to eat later', () => {
         const k = keeper();
-        k.progress.tanks.push({ theme: 'reef', level: 1, xp: 0, fish: ['shark'], pellets: [], decor: [], mods: {} });
+        k.progress.tanks.push({ name: 'B', theme: 'reef', level: 1, xp: 0, fish: ['shark'], pellets: [], decor: [], mods: {} });
         k.accrueIdle(MINUTE);
         expect(k.takeIdle()).toBeCloseTo(ECONOMY.idlePerMinute / 2);
         expect(k.progress.tanks[1].pellets).toEqual([ECONOMY.idlePerMinute / 2]);
@@ -180,9 +210,9 @@ describe('more tanks', () => {
         const price = k.nextTankPrice!;
         expect(price).toBe(ECONOMY.tankPriceFirst);
         k.progress.coins = price - 1;
-        expect(k.buyTank('reef', [])).toBeNull();
+        expect(k.buyTank('reef', '', [])).toBeNull();
         k.progress.coins = price;
-        expect(k.buyTank('reef', [])).toBe(1);
+        expect(k.buyTank('reef', '', [])).toBe(1);
         expect(k.progress.coins).toBe(0);
         expect(k.tank).toMatchObject({ level: 1, fish: ['shark'], decor: [] });
         expect(k.progress.waiting).toEqual([]);
@@ -190,7 +220,7 @@ describe('more tanks', () => {
 
     it('feed left in a tank stays there, idle feed included, until it is back on screen', () => {
         const k = keeper();
-        k.progress.tanks.push({ theme: 'reef', level: 1, xp: 0, fish: [], pellets: [], decor: [], mods: {} });
+        k.progress.tanks.push({ name: 'B', theme: 'reef', level: 1, xp: 0, fish: [], pellets: [], decor: [], mods: {} });
         k.accrueIdle(MINUTE);
         const waiting = k.idleWaiting;
         k.switchTank(1, [3]);
@@ -350,12 +380,12 @@ describe('the aquarium hall', () => {
     it('a built part gives its keepsake, its theme, its light; the last one brings the winged whale', () => {
         const k = keeper();
         k.progress.coins = 1_000_000;
-        expect(k.buyTank('jelly', [])).toBeNull();
+        expect(k.buyTank('jelly', '', [])).toBeNull();
         expect(k.wearMod('light', 'abyss')).toBe(false);
         k.progress.hall = { built: partIndex('dome') + 1, paid: 0 };
         expect(k.claimUnlocks(new Date(NOW)).map((g) => g.id)).toEqual(expect.arrayContaining(['hall_sign', 'giant_shell']));
         expect(k.wearMod('light', 'abyss')).toBe(true);
-        expect(k.buyTank('jelly', [])).not.toBeNull();
+        expect(k.buyTank('jelly', '', [])).not.toBeNull();
         expect(k.progress.owned.winged_whale).toBeUndefined();
         k.progress.hall = { built: HALL_PARTS.length, paid: 0 };
         k.claimUnlocks(new Date(NOW));

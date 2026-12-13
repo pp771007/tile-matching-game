@@ -218,6 +218,26 @@ test('watching the tank keeps its back and photo buttons on screen with enlarged
     expect(back.x + back.width).toBeLessThan(photo.x);
 });
 
+test('the new-tank window and 我的魚缸 fit with enlarged system text', async ({ page }, testInfo) => {
+    await seedSave(page, 0, { coins: 30000, tutorial: 'done' });
+    await page.goto('./');
+    await expect(page.locator('#loading')).toHaveCount(0);
+    await zoomText(page);
+    await page.locator('#game canvas').click();
+    // One tank: its dot, then the "+", under the tank (as tools/screens.mjs newTankPlus works it out).
+    const tankH = SCREEN.height - Math.min(((SCREEN.width - 40) * 5) / 6 + 40, SCREEN.height / 2);
+    const row = { x: SCREEN.width / 2, y: tankH * 0.955 };
+    await page.mouse.click(row.x + 15, row.y);
+    await expect(page.locator('#tankPage')).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath('new-tank.png') });
+    await expectReachable(page, '#tankPage', '#tankPage h2', '#buyTankButton');
+    await page.locator('#tankPage [data-close]').click();
+    await page.mouse.click(row.x - 15, row.y);
+    await expect(page.locator('#tanksPage')).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath('my-tanks.png') });
+    await expectReachable(page, '#tanksPage', '#tanksPage h2', '#tankList .move-button.down');
+});
+
 test('the welcome-back window fits with enlarged system text', async ({ page }, testInfo) => {
     await seedSave(page, 3);
     await page.goto('./');

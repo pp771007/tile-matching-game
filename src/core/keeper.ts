@@ -23,7 +23,7 @@ import {
 import { type HallPart, invest, openThemes, ownsMod } from './hall';
 import { ECONOMY, addXp, canAfford, coinsPerPortion, fishCapacity, idlePortions, nextTankPrice, shareIdleFeed } from './economy';
 import type { Color } from './board';
-import { type PlacedDecor, type Progress, type TankState, decorInDrawer, inDrawer, itemKey } from './progress';
+import { type PlacedDecor, type Progress, type TankState, cleanTankName, decorInDrawer, defaultTankName, inDrawer, itemKey } from './progress';
 import { dueUnlocks, inShop } from './unlocks';
 
 const MS_PER_MINUTE = 60_000;
@@ -290,6 +290,21 @@ export class Keeper {
         this.progress.currentTank = index;
     }
 
+    renameTank(index: number, name: string) {
+        const tank = this.progress.tanks[index];
+        tank.name = cleanTankName(name, tank.name);
+    }
+
+    /** Moves tank `from` to place `to`; the tank on screen stays on screen. */
+    moveTank(from: number, to: number) {
+        const tanks = this.progress.tanks;
+        if (from < 0 || from >= tanks.length || to < 0 || to >= tanks.length) throw new Error(`no move ${from} → ${to}`);
+        const current = tanks[this.progress.currentTank];
+        const [moved] = tanks.splice(from, 1);
+        tanks.splice(to, 0, moved);
+        this.progress.currentTank = tanks.indexOf(current);
+    }
+
     /** What the next tank costs, or null when every tank there can be is owned. */
     get nextTankPrice(): number | null {
         return nextTankPrice(this.progress.tanks.length);
@@ -299,11 +314,20 @@ export class Keeper {
      * Buys a new, empty tank of this theme and puts it on screen. Fish waiting for room swim into it.
      * Returns the new tank's index, or null when it cannot be afforded or there are already as many as can be.
      */
-    buyTank(theme: TankTheme, onScreen: readonly number[]): number | null {
+    buyTank(theme: TankTheme, name: string, onScreen: readonly number[]): number | null {
         const price = this.nextTankPrice;
         if (price === null || !canAfford(this.progress.coins, price) || !openThemes(this.progress.hall).includes(theme)) return null;
         this.progress.coins -= price;
-        const tank: TankState = { theme, level: 1, xp: 0, fish: [], pellets: [], decor: [], mods: {} };
+        const tank: TankState = {
+            name: cleanTankName(name, defaultTankName(this.progress.tanks.length + 1)),
+            theme,
+            level: 1,
+            xp: 0,
+            fish: [],
+            pellets: [],
+            decor: [],
+            mods: {},
+        };
         this.progress.tanks.push(tank);
         this.fillFromDrawer(tank);
         this.switchTank(this.progress.tanks.length - 1, onScreen);

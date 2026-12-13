@@ -3,7 +3,7 @@
 import { cue, cueIfQuiet, soundThePage } from './audio/Sfx';
 import { openLayer } from './backStack';
 import { pageIn, swipeTabs, tabStep } from './pageTabs';
-import { decorImageUrl, hallImageUrl, tankLayerUrl } from './config';
+import { decorImageUrl, fishImageUrl, hallImageUrl, tankLayerUrl } from './config';
 import {
     DECORATIONS,
     KIND_ART,
@@ -34,13 +34,13 @@ import {
     speciesById,
     speciesPrice,
 } from './core/content';
-import { canAfford } from './core/economy';
+import { canAfford, fishCapacity } from './core/economy';
 import { formatCoins, formatDuration } from './core/format';
 import { type HallPart, hallPartPrice, openSongs, openThemes } from './core/hall';
 import type { AwayReport, ModPurchase, Purchase, ShopKind } from './core/keeper';
-import { type Progress, type Settings, itemKey } from './core/progress';
+import { type Progress, type Settings, TANK_NAME_MAX, defaultTankName, itemKey } from './core/progress';
 import { inShop } from './core/unlocks';
-import { COIN_ART } from './view/hudArt';
+import { COIN_ART, FISH_GLYPH_ART } from './view/hudArt';
 import { skinPreviewUrl, skinRowUrl } from './view/orbArt';
 
 export type SoundChannel = 'music' | 'sfx';
@@ -50,6 +50,14 @@ const SOUND_CONTROLS = {
     music: { toggle: 'musicOn', slider: 'musicVolume' },
     sfx: { toggle: 'sfxOn', slider: 'sfxVolume' },
 } as const satisfies Record<SoundChannel, { toggle: keyof Settings; slider: keyof Settings }>;
+
+/** 我的魚缸's little pictures: up to this many of a tank's kinds of fish, swimming at these spots. */
+const THUMB_FISH = 3;
+const THUMB_FISH_AT = [
+    { left: '10%', top: '8%' },
+    { left: '60%', top: '12%' },
+    { left: '36%', top: '30%' },
+];
 
 /** How long a purchase can be taken back (docs/core-design.md「介面」): within Material's 4–10 s for a snackbar with an action. */
 const UNDO_MS = 5000;
@@ -91,7 +99,11 @@ export interface UiHandlers {
     /** The 布置 button: the board makes way for the drawer. */
     onArrange(): void;
     /** Buys a new tank of this theme; false when it can't be afforded. */
-    onBuyTank(theme: TankTheme): boolean;
+    onBuyTank(theme: TankTheme, name: string): boolean;
+    /** 我的魚缸: go to a tank, rename one, move one to another place. */
+    onGoTank(index: number): void;
+    onRenameTank(index: number, name: string): void;
+    onMoveTank(from: number, to: number): void;
     /** The shop was opened: what unlocked has been seen (the button's red dot goes). */
     onShopOpened(): void;
     /** The last open panel closed: the tank is in view again. */
@@ -821,15 +833,95 @@ export class Ui {
                 return card;
             }),
         );
+        const name = byId<HTMLInputElement>('tankNameInput');
+        name.value = defaultTankName(this.progress().tanks.length + 1);
         const buy = byId<HTMLButtonElement>('buyTankButton');
         buy.replaceChildren(document.createTextNode('買下 '), coinIcon(), ` ${formatCoins(price)}`);
         buy.onclick = () => {
-            if (!this.handlers.onBuyTank(this.tankTheme)) return;
+            if (!this.handlers.onBuyTank(this.tankTheme, byId<HTMLInputElement>('tankNameInput').value)) return;
             cue('buy');
             this.tankPage.close();
         };
         this.showTankChoice();
         openPanel(this.tankPage);
+    }
+
+    /** 我的魚缸: every tank as a card, the one on screen ringed. */
+    showTanks() {
+        this.renderTanks(null);
+        openPanel(byId<HTMLDialogElement>('tanksPage'));
+    }
+
+    /** `moved`: the card that just moved, which pops so the eye follows it. */
+    private renderTanks(moved: number | null) {
+        const p = this.progress();
+        const count = p.tanks.length;
+        const page = byId<HTMLDialogElement>('tanksPage');
+        byId('tankList').replaceChildren(
+            ...p.tanks.map((t, i) => {
+                const row = document.createElement('li');
+                row.className = 'shop-item tank-row';
+                if (i === moved) row.classList.add('pop-in');
+                row.setAttribute('aria-current', String(i === p.currentTank));
+
+                const look = TANK_LOOKS[t.theme];
+                const thumb = Object.assign(document.createElement('button'), { className: 'tank-thumb theme-preview' });
+                thumb.setAttribute('aria-label', t.name);
+                thumb.append(
+                    Object.assign(document.createElement('img'), { src: tankLayerUrl(look.back), alt: '' }),
+                    Object.assign(document.createElement('img'), { src: tankLayerUrl(look.sand), alt: '' }),
+                    ...[...new Set(t.fish)].slice(0, THUMB_FISH).map((id, k) => {
+                        const img = Object.assign(document.createElement('img'), { src: fishImageUrl(speciesById(id)!.file), alt: '', className: 'tank-thumb-fish' });
+                        Object.assign(img.style, THUMB_FISH_AT[k]);
+                        return img;
+                    }),
+                );
+                thumb.addEventListener('click', () => {
+                    page.close();
+                    this.handlers.onGoTank(i);
+                });
+
+                const name = Object.assign(document.createElement('input'), {
+                    className: 'name-field',
+                    type: 'text',
+                    value: t.name,
+                    maxLength: TANK_NAME_MAX,
+                    autocomplete: 'off',
+                    enterKeyHint: 'done',
+                });
+                name.setAttribute('aria-label', '名字');
+                name.addEventListener('change', () => {
+                    this.handlers.onRenameTank(i, name.value);
+                    name.value = this.progress().tanks[i].name;
+                    thumb.setAttribute('aria-label', name.value);
+                });
+                name.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') name.blur();
+                });
+                const stats = Object.assign(document.createElement('span'), { className: 'tank-stats' });
+                stats.append(
+                    Object.assign(document.createElement('span'), { className: 'level-badge', textContent: `Lv${t.level}` }),
+                    Object.assign(document.createElement('span'), { textContent: `${t.fish.length}/${fishCapacity(t.level)}` }),
+                );
+                stats.lastElementChild!.prepend(Object.assign(document.createElement('img'), { src: FISH_GLYPH_ART, alt: '魚' }));
+                thumb.append(stats);
+
+                const move = Object.assign(document.createElement('div'), { className: 'tank-move' });
+                for (const [step, label, cls] of [[-1, '往前移', 'up'], [1, '往後移', 'down']] as const) {
+                    const b = Object.assign(document.createElement('button'), { className: `game-button move-button ${cls}` });
+                    b.setAttribute('aria-label', label);
+                    b.disabled = i + step < 0 || i + step >= count;
+                    b.addEventListener('click', () => {
+                        this.handlers.onMoveTank(i, i + step);
+                        this.renderTanks(i + step);
+                        page.querySelectorAll<HTMLButtonElement>('.move-button')[2 * (i + step) + (step < 0 ? 0 : 1)]?.focus();
+                    });
+                    move.append(b);
+                }
+                row.append(thumb, move, name);
+                return row;
+            }),
+        );
     }
 
     private showTankChoice() {
