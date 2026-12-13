@@ -13,6 +13,8 @@ const PILL_GAP = 8;
 const PILL_MIN_WIDTH = 120;
 const PILL_RING = 3;
 const PILL_RIM = 3;
+/** A changed number's jump and spring back, ms. */
+const NUMBER_BUMP_MS = 250;
 const COIN_ICON = 30;
 const VALUE_SIZE = 24;
 const SMALL_VALUE_SIZE = 18;
@@ -260,9 +262,14 @@ export class Hud {
     private land(amount: number) {
         this.inFlight = Math.max(0, this.inFlight - amount);
         this.drawCoins();
-        this.scene.tweens.killTweensOf(this.coinValue);
-        this.coinValue.setScale(1.25);
-        this.scene.tweens.add({ targets: this.coinValue, scale: 1, duration: 250, ease: 'Back.easeOut' });
+        this.bump(this.coinValue, 1, 1.25);
+    }
+
+    /** A number that changed jumps up and springs back (docs/visual-style.md「動態」: 數字跳一下). */
+    private bump(value: Phaser.GameObjects.Text, scale: number, growth: number) {
+        this.scene.tweens.killTweensOf(value);
+        value.setScale(scale * growth);
+        this.scene.tweens.add({ targets: value, scale, duration: NUMBER_BUMP_MS, ease: 'Back.easeOut' });
     }
 
     /** Coins already in the total that the counter shouldn't show until `collect`. */
@@ -383,18 +390,14 @@ export class Hud {
             .setScale(1)
             .setAlpha(1);
         this.scene.tweens.add({ targets: this.ringFlash, scale: RING_FLASH_GROWTH, alpha: 0, duration: RING_FLASH_MS, ease: 'Quad.easeOut' });
-        const levelScale = this.levelValue.scale;
-        this.levelValue.setScale(levelScale * 1.5);
-        this.scene.tweens.add({ targets: this.levelValue, scale: levelScale, duration: 300, ease: 'Back.easeOut' });
+        this.bump(this.levelValue, this.levelValue.scale, 1.5);
     }
 
     /** The "fish +1" plate landed: the fish count shows the new room and bumps. */
     fishArrived() {
         this.heldCapacity = null;
         this.drawLevel();
-        this.scene.tweens.killTweensOf(this.fishValue);
-        this.fishValue.setScale(1.4);
-        this.scene.tweens.add({ targets: this.fishValue, scale: 1, duration: 300, ease: 'Back.easeOut' });
+        this.bump(this.fishValue, 1, 1.4);
     }
 
     // ---- combo ---------------------------------------------------------
