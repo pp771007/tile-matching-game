@@ -967,14 +967,20 @@ export class GameScene extends Phaser.Scene {
 
     /** The HUD between the page's buttons: the coins clear of the left ones, the right ones below the level ring. */
     private placeHudSides() {
-        const px = 1 / this.scale.zoom;
         const left = byId('hudLeft').getBoundingClientRect();
         // In the hall the left buttons are hidden: keep the room they took.
-        if (left.width > 0) this.hud.setLeftInset(left.right * px);
-        const { width, height } = this.scale;
+        if (left.width > 0) this.hud.setLeftInset(this.scale.transformX(left.right));
+        // The rail is placed from the page's edges (it is not inside #game), so the tank's corner goes through toPage.
         const tank = this.tankRect;
+        const corner = this.toPage(tank.x + tank.w, tank.y + tank.h);
+        const page = document.documentElement;
         const s = this.uiScale;
-        placeRail(this.hud.rightColumnBottom() / px + RAIL_GAP * s, (width - tank.w) / px + RAIL_EDGE * s, (height - tank.h) / px + RAIL_EDGE * s, s);
+        placeRail(
+            this.toPage(0, this.hud.rightColumnBottom()).y + RAIL_GAP * s,
+            page.clientWidth - corner.x + RAIL_EDGE * s,
+            page.clientHeight - corner.y + RAIL_EDGE * s,
+            s,
+        );
     }
 
     // ---- watching the tank (觀賞) ------------------------------------------

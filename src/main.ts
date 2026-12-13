@@ -23,8 +23,10 @@ const saved = await store.load();
 const now = Date.now();
 const progress = (saved !== null && parseProgress(saved, now)) || newGame(now);
 
-/** Room for the 5px white frame round the canvas on each side (#game in style.css). */
-const BORDER = 10;
+/** Room for the white frame round the canvas on both sides: --frame in style.css, loaded by now (the font above is declared there). */
+const FRAME = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--frame'));
+if (Number.isNaN(FRAME)) throw new Error('no --frame on :root: check src/style.css');
+const BORDER = 2 * FRAME;
 
 function cssSize() {
     return { width: window.innerWidth - BORDER, height: window.innerHeight - BORDER };

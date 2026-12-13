@@ -23,6 +23,17 @@ img {
     -webkit-user-drag: none;
 }
 
+/*
+ * --frame: the white frame round the game; main.ts leaves room for it when sizing the canvas.
+ * --ui-edge: the page's buttons sit 8 px (at phone size) inside it, the gap the canvas' HUD keeps from the
+ * tank's edge (EDGE in src/view/Hud.ts). Those buttons are zoomed by --ui-scale, which scales their offsets
+ * too, so the frame is divided back out.
+ */
+:root {
+    --frame: 5px;
+    --ui-edge: calc(8px + var(--frame) / var(--ui-scale, 1));
+}
+
 /* Keyboard focus glows in the game's gold instead of the browser's outline; taps show nothing. */
 :focus {
     outline: none;
@@ -256,7 +267,7 @@ body.title .play-only {
  * would be counted as game.
  */
 #game {
-    border: 5px solid white;
+    border: var(--frame) solid white;
 }
 
 #game canvas {
@@ -367,8 +378,8 @@ body.title .play-only {
 /* Settings, and the hall under it, down the tank's left: a taller label pushes the hall down. */
 #hudLeft {
     position: absolute;
-    top: 8px;
-    left: 8px;
+    top: var(--ui-edge);
+    left: var(--ui-edge);
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -378,14 +389,14 @@ body.title .play-only {
 /* In the hall only the back button stays; the tank's buttons wait underneath. Watching the tank uses it too. */
 #backButton {
     position: absolute;
-    top: 8px;
-    left: 8px;
+    top: var(--ui-edge);
+    left: var(--ui-edge);
 }
 
 #photoButton {
     position: absolute;
-    top: 8px;
-    right: 8px;
+    top: var(--ui-edge);
+    right: var(--ui-edge);
 }
 
 body:not(.in-hall):not(.viewing) .back-only,
@@ -466,8 +477,8 @@ body.viewing:not(.view-controls) .view-only {
 #rail {
     position: absolute;
     top: var(--rail-top);
-    right: var(--rail-right, 8px);
-    bottom: var(--rail-bottom, 8px);
+    right: var(--rail-right, var(--ui-edge));
+    bottom: var(--rail-bottom, var(--ui-edge));
     display: flex;
     flex-direction: column;
     justify-content: space-between;
