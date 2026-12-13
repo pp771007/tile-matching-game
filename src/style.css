@@ -660,8 +660,9 @@ body.arranging #rail {
     padding: 10px 12px;
 }
 
-/* Section headings are small titles: white with the deep-sea outline. */
-.panel-section h3 {
+/* Section headings are small titles: white with the deep-sea outline. The shop's look page uses them too. */
+.panel-section h3,
+.look-section h3 {
     margin: 0 0 8px;
     font-size: 18px;
     font-weight: normal;
@@ -1117,12 +1118,6 @@ button.tank-thumb.theme-preview {
 
 .look-section + .look-section {
     margin-top: 14px;
-}
-
-.look-section h3 {
-    margin: 0 0 8px;
-    font-size: 17px;
-    color: #0b5f8a;
 }
 
 /* Wider cards than the fish page's: a row of orbs is wider than one fish. */
