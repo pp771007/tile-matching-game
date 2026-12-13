@@ -29,7 +29,7 @@ const SPOT_RADIUS = 18;
 /** Gap between the spot and the line of text. */
 const LINE_GAP = 14;
 /** Where the fingertip is in the hand picture, as shares of its width and height. */
-const TIP = { x: 13.4 / 64, y: 7.1 / 72 };
+const TIP = { x: 0.152, y: 0.048 };
 /** Hand timeline, ms. */
 const TAP_MS = 1100;
 const DRAG_STEP_MS = 380;
