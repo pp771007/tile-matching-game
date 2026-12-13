@@ -726,6 +726,11 @@ body.arranging #rail {
     white-space: nowrap;
 }
 
+/* A label before a slider takes the width of the longest one (環境音), so the sliders under each other line up. */
+.panel-row > label:has(+ .game-slider) {
+    min-width: 3em;
+}
+
 /* The window covers the coin counter, so the balance comes along. Enlarged text wraps it under the tabs. */
 .shop-bar {
     flex: none;

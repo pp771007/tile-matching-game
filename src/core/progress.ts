@@ -54,6 +54,9 @@ export interface Settings {
     musicVolume: number;
     sfxOn: boolean;
     sfxVolume: number;
+    /** The tank's water and bubbles (docs/core-design.md「設定」). */
+    ambientOn: boolean;
+    ambientVolume: number;
     /** The orb skin on the board; always one the player owns. */
     orbSkin: OrbSkin;
     /** The background music; always one the player has. */
@@ -129,6 +132,8 @@ export const DEFAULT_SETTINGS: Settings = {
     musicVolume: 50,
     sfxOn: true,
     sfxVolume: 80,
+    ambientOn: true,
+    ambientVolume: 50,
     orbSkin: DEFAULT_SKIN,
     song: DEFAULT_SONG,
     dayNight: true,
@@ -272,6 +277,8 @@ function sanitizeSettings(raw: unknown): Settings {
         musicVolume: int(s.musicVolume, 0, VOLUME_MAX, d.musicVolume),
         sfxOn: bool(s.sfxOn, d.sfxOn),
         sfxVolume: int(s.sfxVolume, 0, VOLUME_MAX, d.sfxVolume),
+        ambientOn: bool(s.ambientOn, d.ambientOn),
+        ambientVolume: int(s.ambientVolume, 0, VOLUME_MAX, d.ambientVolume),
         orbSkin: ORB_SKINS.find((k) => k === s.orbSkin) ?? d.orbSkin,
         song: SONGS.find((k) => k === s.song) ?? d.song,
         dayNight: bool(s.dayNight, d.dayNight),

@@ -43,12 +43,13 @@ import { inShop } from './core/unlocks';
 import { COIN_ART, FISH_GLYPH_ART } from './view/hudArt';
 import { skinPreviewUrl, skinRowUrl } from './view/orbArt';
 
-export type SoundChannel = 'music' | 'sfx';
+export type SoundChannel = 'music' | 'sfx' | 'ambient';
 
 /** Each channel's switch and slider in index.html, and where they're saved. */
-const SOUND_CONTROLS = {
+export const SOUND_CONTROLS = {
     music: { toggle: 'musicOn', slider: 'musicVolume' },
     sfx: { toggle: 'sfxOn', slider: 'sfxVolume' },
+    ambient: { toggle: 'ambientOn', slider: 'ambientVolume' },
 } as const satisfies Record<SoundChannel, { toggle: keyof Settings; slider: keyof Settings }>;
 
 /** 我的魚缸's little pictures: up to this many of a tank's kinds of fish, swimming at these spots. */
@@ -420,7 +421,7 @@ export class Ui {
         dayNight.checked = settings.dayNight;
         dayNight.addEventListener('change', () => this.handlers.onDayNight(dayNight.checked));
 
-        for (const channel of ['music', 'sfx'] as const) {
+        for (const channel of Object.keys(SOUND_CONTROLS) as SoundChannel[]) {
             const ids = SOUND_CONTROLS[channel];
             const toggle = byId<HTMLInputElement>(ids.toggle);
             const slider = byId<HTMLInputElement>(ids.slider);

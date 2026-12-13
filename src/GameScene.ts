@@ -36,11 +36,12 @@ import { connectSfx, cue } from './audio/Sfx';
 import { openLayer } from './backStack';
 import { PageDrag, type Step, stepRound } from './core/gesture';
 import { type Progress, VOLUME_MAX, parseProgress, serializeProgress } from './core/progress';
+import { Ambience } from './audio/Ambience';
 import { Music } from './audio/Music';
 import { registerServiceWorker } from './pwa';
 import type { SaveStore } from './saveStore';
 import { applyUiScale, splitScreen, uiScale } from './screenSplit';
-import { Ui, byId, hideLoading, placeRail, showGameControls, showLoadingProgress } from './ui';
+import { SOUND_CONTROLS, Ui, byId, hideLoading, placeRail, showGameControls, showLoadingProgress } from './ui';
 import { Aquarium, type BesideTank } from './view/Aquarium';
 import { Arranger } from './view/Arranger';
 import { ARRANGE_TOOLS, arrangeToolArt, arrangeToolKey } from './view/arrangeArt';
@@ -139,6 +140,7 @@ export class GameScene extends Phaser.Scene {
     private title: TitleScreen | null = null;
     /** Null when the browser has no Web Audio and Phaser fell back to <audio>. */
     private music: Music | null = null;
+    private ambience: Ambience | null = null;
     private saveTimer: Phaser.Time.TimerEvent | null = null;
     /** Until the feed picture arrives, the pellets in the save can't be shown, so they stay as saved. */
     private pelletsShown = false;
@@ -245,11 +247,17 @@ export class GameScene extends Phaser.Scene {
         if (this.cache.audio.exists(key)) this.sound.play(key);
     }
 
-    /** Sound effects go through Phaser's master volume; the music has its own gain straight to the speakers. */
+    /**
+     * Sound effects go through Phaser's master volume; the music and the tank's ambience have their own gains
+     * straight to the speakers. The ambience is the tank's: it rests while the hall (the beach) is open.
+     */
     private applySound() {
         const s = this.progress.settings;
         this.sound.volume = s.sfxOn ? s.sfxVolume / VOLUME_MAX : 0;
-        if (!this.music) return;
+        if (!this.music || !this.ambience) return;
+        this.ambience.setVolume(s.ambientVolume / VOLUME_MAX);
+        if (s.ambientOn && !this.hallShown) this.ambience.start();
+        else this.ambience.stop();
         this.music.setVolume(s.musicVolume / VOLUME_MAX);
         this.music.setSong(s.song);
         if (s.musicOn) this.music.start();
@@ -310,6 +318,7 @@ export class GameScene extends Phaser.Scene {
         // Starts right away; the browser keeps it silent until the first tap unlocks audio.
         if (this.sound instanceof Phaser.Sound.WebAudioSoundManager) {
             this.music = new Music(this.sound.context, this.sound.context.destination);
+            this.ambience = new Ambience(this.sound.context, this.sound.context.destination);
             connectSfx(this.sound.context, (this.sound as Phaser.Sound.WebAudioSoundManager).masterVolumeNode);
         }
         this.applySound();
@@ -399,13 +408,9 @@ export class GameScene extends Phaser.Scene {
             },
             onSound: (channel, on, volume, settled) => {
                 const s = this.progress.settings;
-                if (channel === 'music') {
-                    s.musicOn = on;
-                    s.musicVolume = volume;
-                } else {
-                    s.sfxOn = on;
-                    s.sfxVolume = volume;
-                }
+                const ids = SOUND_CONTROLS[channel];
+                s[ids.toggle] = on;
+                s[ids.slider] = volume;
                 this.applySound();
                 if (!settled) return;
                 this.saveSoon();
@@ -880,6 +885,12 @@ export class GameScene extends Phaser.Scene {
         const hooks: HallHooks = { keeper: this.keeper, invest: (part) => this.ui.showHallSheet(part) };
         this.scene.launch(HALL_SCENE, hooks);
         this.hallClosed = openLayer(() => this.hallBack());
+        this.applySound();
+    }
+
+    /** Opened or closed this moment: the scene itself only starts or stops on the next step (inHall). */
+    private get hallShown() {
+        return this.hallClosed !== null;
     }
 
     /** Out of the room on show, or out of the hall. */
@@ -891,6 +902,7 @@ export class GameScene extends Phaser.Scene {
         this.hallClosed?.();
         this.hallClosed = null;
         this.scene.stop(HALL_SCENE);
+        this.applySound();
         this.input.enabled = true;
         this.ui.setInHall(false);
         this.showCoinsAndTank();
