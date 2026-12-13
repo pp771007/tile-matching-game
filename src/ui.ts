@@ -38,7 +38,7 @@ import { canAfford, fishCapacity } from './core/economy';
 import { formatCoins, formatDuration } from './core/format';
 import { type HallPart, hallPartPrice, openSongs, openThemes } from './core/hall';
 import type { AwayReport, ModPurchase, Purchase, ShopKind } from './core/keeper';
-import { type Progress, type Settings, TANK_NAME_MAX, defaultTankName, itemKey } from './core/progress';
+import { type Progress, type Settings, TANK_NAME_MAX, decorInDrawer, defaultTankName, inDrawer, itemKey } from './core/progress';
 import { inShop } from './core/unlocks';
 import { COIN_ART, FISH_GLYPH_ART } from './view/hudArt';
 import { skinPreviewUrl, skinRowUrl } from './view/orbArt';
@@ -172,6 +172,8 @@ interface Ware {
     image: string;
     price: number;
     owned: number;
+    /** Of those, how many wait in the drawer, not placed in a tank: one could go in instead of buying another. */
+    stored: number;
     /** Not in the shop yet: what brings it (docs/core-design.md「解鎖條件」). */
     hint: string | null;
 }
@@ -193,6 +195,7 @@ const WARES: Record<WarePage, (p: Progress) => Ware[]> = {
             image: `images/水族/${s.file}`,
             price: speciesPrice(s),
             owned: p.owned[s.id] ?? 0,
+            stored: inDrawer(p, s.id),
             hint: hintFor(p, 'fish', s.id, s.unlock),
         })).sort((a, b) => a.price - b.price),
     decor: (p) =>
@@ -202,6 +205,7 @@ const WARES: Record<WarePage, (p: Progress) => Ware[]> = {
             image: decorImageUrl(d.file),
             price: decorationPrice(d),
             owned: p.ownedDecor[d.id] ?? 0,
+            stored: decorInDrawer(p, d.id),
             hint: hintFor(p, 'decor', d.id, d.unlock),
         })).sort((a, b) => a.price - b.price),
     feed: (p) =>
@@ -211,6 +215,7 @@ const WARES: Record<WarePage, (p: Progress) => Ware[]> = {
             image: feedImageUrl(f.file),
             price: f.price,
             owned: p.feeds[f.id] ?? 0,
+            stored: 0,
             hint: null,
         })),
 };
@@ -501,6 +506,9 @@ export class Ui {
                 const badge = Object.assign(document.createElement('span'), { className: 'owned-badge', textContent: `×${w.owned}` });
                 if (w.id === bought) badge.classList.add('pop-in');
                 item.append(badge);
+            }
+            if (w.stored > 0) {
+                item.append(Object.assign(document.createElement('span'), { className: 'stored-badge', textContent: `抽屜 ${w.stored}` }));
             }
             if (kind !== 'feed' && this.freshInShop.has(itemKey(kind, w.id))) {
                 item.append(Object.assign(document.createElement('span'), { className: 'new-badge', textContent: '新' }));

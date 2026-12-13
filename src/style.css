@@ -1062,6 +1062,20 @@ button.tank-thumb.theme-preview {
     font-size: 13px;
 }
 
+/* Under the owned count: how many of them wait in the drawer, unplaced. */
+.stored-badge {
+    position: absolute;
+    top: 2.4em;
+    right: 5px;
+    padding: 0 6px;
+    border: 2px solid #0b5f8a;
+    border-radius: 999px;
+    background: #ffffff;
+    color: #0b5f8a;
+    font-size: 12px;
+    white-space: nowrap;
+}
+
 /* Appearing: 0.8x springing to 1x in about 200 ms (docs/visual-style.md「動態」). */
 .pop-in {
     animation: pop-in 200ms cubic-bezier(0.34, 1.56, 0.64, 1);
