@@ -244,9 +244,24 @@
         <svg id="coachShade" aria-hidden="true"><path id="coachShadePath" fill-rule="evenodd" /></svg>
         <div id="coachRing"></div>
         <div id="coachLine" class="coach-line"></div>
-        <div id="coachHand" aria-hidden="true">
-            <!-- Koboyo's line-art pointing hand (koboyo.com/icons, free for commercial use), filled white with the game's outline. -->
-            <img src="images/介面/教學手指.webp" alt="">
+        <div id="coachArrow" aria-hidden="true">
+            <!-- The tutorial's pointer: a chunky gold arrow in the game's outline and white rim, bubbles rising off its tail. -->
+            <svg viewBox="0 0 64 100">
+                <defs>
+                    <linearGradient id="coachArrowFace" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0" stop-color="#fff7b0"/>
+                        <stop offset="0.45" stop-color="#ffc93c"/>
+                        <stop offset="1" stop-color="#ff8c1a"/>
+                    </linearGradient>
+                    <path id="coachArrowShape" d="M32 5L58 37H43V70Q43 74 39 74H25Q21 74 21 70V37H6Z" stroke-linejoin="round"/>
+                </defs>
+                <use href="#coachArrowShape" fill="#0b4f75" stroke="#0b4f75" stroke-width="10"/>
+                <use href="#coachArrowShape" fill="url(#coachArrowFace)" stroke="#ffffff" stroke-width="3.5"/>
+                <path d="M30 14L15 32H25" fill="none" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.8"/>
+                <circle cx="35" cy="86" r="5" fill="#bdefff" stroke="#0b4f75" stroke-width="2.5"/>
+                <circle cx="33.5" cy="84.5" r="1.6" fill="#ffffff"/>
+                <circle cx="27" cy="95" r="3" fill="#bdefff" stroke="#0b4f75" stroke-width="2"/>
+            </svg>
         </div>
         <button id="coachSkip" class="game-button small-button">略過</button>
     </div>

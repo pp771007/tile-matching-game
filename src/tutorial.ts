@@ -1,5 +1,5 @@
 // The new-player tutorial (docs/core-design.md「新手教學」): an empty tank, then one step at a time, each
-// lighting what to use with a hand and one line: drag orbs; the feed falls and the first fish comes to
+// lighting what to use with an arrow and one line: drag orbs; the feed falls and the first fish comes to
 // eat it; more gifts; place a decoration; open the shop. "略過" hands over every gift at once.
 
 import { Coach, type CoachMark, type Point, type Spot } from './coach';
@@ -185,29 +185,29 @@ export class Tutorial {
     private mark(): CoachMark | null {
         const host = this.host;
         // At the button's round icon, not its middle: the label under the icon stays readable.
-        const button = (id: string): CoachMark['hand'] => {
+        const button = (id: string): CoachMark['arrow'] => {
             const el = document.getElementById(id)!;
             return { kind: 'tap', at: centre(rectOf(el.querySelector('svg') ?? el)) };
         };
         switch (this.step) {
             case 'drag':
-                return { spot: host.cells(), line: LINES.drag, hand: { kind: 'drag', path: () => host.demoPath() } };
+                return { spot: host.cells(), line: LINES.drag, arrow:{ kind: 'drag', path: () => host.demoPath() } };
             case 'feed':
-                return { spot: host.tank(), line: this.moment === 'coins' ? LINES.coins : LINES.feed, hand: null };
+                return { spot: host.tank(), line: this.moment === 'coins' ? LINES.coins : LINES.feed, arrow:null };
             case 'arrange': {
                 // The gifts arrive in the tank; nothing else to press meanwhile.
-                if (this.moment === 'gifting') return { spot: host.tank(), line: '', hand: null };
-                if (!host.arranging()) return { spot: rectOf(document.getElementById('arrangeButton')!), line: LINES.openArrange, hand: button('arrangeButton') };
+                if (this.moment === 'gifting') return { spot: host.tank(), line: '', arrow:null };
+                if (!host.arranging()) return { spot: rectOf(document.getElementById('arrangeButton')!), line: LINES.openArrange, arrow:button('arrangeButton') };
                 if (host.keeper.tank.decor.length > 0) {
                     const done = host.arrangeDone();
-                    return { spot: done, line: LINES.finishArrange, hand: { kind: 'tap', at: centre(done) } };
+                    return { spot: done, line: LINES.finishArrange, arrow:{ kind: 'tap', at: centre(done) } };
                 }
                 const cell = host.decorDrawerCell();
                 const to = centre(host.tank());
-                return { spot: null, line: LINES.place, hand: cell ? { kind: 'drag', path: () => [centre(cell), to] } : null };
+                return { spot: null, line: LINES.place, arrow:cell ? { kind: 'drag', path: () => [centre(cell), to] } : null };
             }
             case 'shop':
-                return { spot: rectOf(document.getElementById('shopButton')!), line: LINES.shop, hand: button('shopButton') };
+                return { spot: rectOf(document.getElementById('shopButton')!), line: LINES.shop, arrow:button('shopButton') };
             default:
                 return null;
         }

@@ -1304,29 +1304,25 @@ button.feed-card:active {
     }
 }
 
-#coachHand {
+#coachArrow {
     position: absolute;
     top: 0;
     left: 0;
-    /* The picture is 300 × 588. */
-    width: 43px;
-    height: 84px;
+    /* The arrow's picture is 64 × 100. */
+    width: 46px;
+    height: 72px;
     filter: drop-shadow(0 4px 0 rgba(4, 30, 52, 0.35));
 }
 
-#coachHand.in-card {
+#coachArrow.in-card {
     z-index: 2;
     pointer-events: none;
 }
 
-#coachHand img {
+#coachArrow svg {
     display: block;
     width: 100%;
     height: 100%;
-}
-
-#coachHand.flip img {
-    transform: scaleX(-1);
 }
 
 /* Placed under the left button column by coach.ts. */

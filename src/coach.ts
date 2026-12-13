@@ -1,4 +1,4 @@
-// The tutorial's coach marks (docs/core-design.md「新手教學」): the page dims except one spot, a hand
+// The tutorial's coach marks (docs/core-design.md「新手教學」): the page dims except one spot, an arrow
 // shows what to do there, one line says it, and "略過" waits under the left buttons. Works like driver.js: the
 // shade is an SVG path with a hole cut out (even-odd fill), so taps on the dimmed part stop at the shade and
 // taps in the hole reach whatever is under it, canvas or button alike. Everything here is CSS px.
@@ -15,14 +15,14 @@ export interface Spot extends Point {
     h: number;
 }
 
-/** What the hand does: taps one point, or drags along a path that is asked for again on every loop. */
-export type HandMove = { kind: 'tap'; at: Point } | { kind: 'drag'; path: () => Point[] };
+/** What the arrow does: taps one point, or drags along a path that is asked for again on every loop. */
+export type ArrowMove = { kind: 'tap'; at: Point } | { kind: 'drag'; path: () => Point[] };
 
 export interface CoachMark {
     /** The lit part; null dims nothing, for a step that uses the whole screen. */
     spot: Spot | null;
     line: string;
-    hand: HandMove | null;
+    arrow: ArrowMove | null;
 }
 
 /** Room around the spot, and its corners. */
@@ -30,10 +30,10 @@ const SPOT_PAD = 6;
 const SPOT_RADIUS = 18;
 /** Gap between the spot and the line of text. */
 const LINE_GAP = 14;
-/** Where the fingertip is in the hand picture, as shares of its width and height. */
-const TIP = { x: 0.152, y: 0.048 };
+/** Where the arrow's point is in its picture, as shares of its width and height. */
+const TIP = { x: 0.5, y: 0.02 };
 /**
- * Hand timeline, ms. Each move sits in Material 3's motion durations for its size: a step of one cell and
+ * Arrow timeline, ms. Each move sits in Material 3's motion durations for its size: a step of one cell and
  * the press are short moves (medium 250–400 ms), slow enough for a first-time player to follow.
  */
 const TAP_MS = 1100;
@@ -41,10 +41,11 @@ const DRAG_STEP_MS = 380;
 const DRAG_HOLD_MS = 260;
 const DRAG_REST_MS = 700;
 /**
- * A tapping hand leans in from the side, so it covers neither the button's label under the icon nor the
- * name under a card's picture. Degrees from upright.
+ * The arrow leans in from the side, so it covers neither the button's label under the icon nor the name
+ * under a card's picture; on a drag it still says "this one", and the way to go is shown by its moving
+ * (pointing straight up would read as "up"). Degrees from upright.
  */
-const TAP_TILT_DEG = 50;
+const TILT_DEG = 50;
 /** 略過 sits under the column of buttons on the left, clear of the coin counter and the level ring. */
 const SKIP_GAP = 10;
 
@@ -54,7 +55,7 @@ export class Coach {
     private readonly root = byId('coach');
     private readonly shade = document.getElementById('coachShadePath') as unknown as SVGPathElement;
     private readonly ring = byId('coachRing');
-    private readonly hand = byId('coachHand');
+    private readonly arrow = byId('coachArrow');
     private readonly line = byId('coachLine');
     private readonly skip = byId('coachSkip');
     private mark: CoachMark | null = null;
@@ -79,7 +80,7 @@ export class Coach {
         this.placeLine(s);
         this.placeSkip();
         this.home();
-        this.play(mark.hand);
+        this.play(mark.arrow);
     }
 
     /** Zoomed by the interface scale, which zooms its offsets too: page px are divided by it. */
@@ -97,27 +98,27 @@ export class Coach {
     }
 
     /**
-     * The hand taps a button inside an open window, which sits above the page's own layers: it moves into
+     * The arrow taps a button inside an open window, which sits above the page's own layers: it moves into
      * the card that holds the button, so it scrolls with it.
      */
     tapInside(card: HTMLElement, button: HTMLElement) {
         this.mark = null;
         this.root.hidden = true;
-        card.append(this.hand);
-        this.hand.classList.add('in-card');
+        card.append(this.arrow);
+        this.arrow.classList.add('in-card');
         const c = card.getBoundingClientRect();
         const b = button.getBoundingClientRect();
         this.play({ kind: 'tap', at: { x: b.left - c.left + b.width * 0.6, y: b.top - c.top + b.height * 0.55 } });
     }
 
-    /** A point of the hand's own layer on the screen: it may sit in a card. */
+    /** A point of the arrow's own layer on the screen: it may sit in a card. */
     private screenX(x: number) {
-        return this.hand.parentElement === this.root ? x : x + this.hand.parentElement!.getBoundingClientRect().left;
+        return this.arrow.parentElement === this.root ? x : x + this.arrow.parentElement!.getBoundingClientRect().left;
     }
 
     private home() {
-        if (this.hand.parentElement !== this.root) this.root.append(this.hand);
-        this.hand.classList.remove('in-card');
+        if (this.arrow.parentElement !== this.root) this.root.append(this.arrow);
+        this.arrow.classList.remove('in-card');
     }
 
     /** Above the spot when it is in the lower half, below it otherwise; mid screen with no spot. */
@@ -135,23 +136,21 @@ export class Coach {
         this.loop = null;
     }
 
-    private play(move: HandMove | null) {
+    private play(move: ArrowMove | null) {
         this.stop();
-        this.hand.hidden = move === null;
+        this.arrow.hidden = move === null;
         if (!move) return;
-        const w = this.hand.offsetWidth;
-        const h = this.hand.offsetHeight;
-        // The hand reaches in from the side with more room, so it is never cut off at the screen's edge.
+        const w = this.arrow.offsetWidth;
+        const h = this.arrow.offsetHeight;
+        // The arrow reaches in from the side with more room, so it is never cut off at the screen's edge.
         const first = move.kind === 'tap' ? move.at : move.path()[0];
-        const flip = first !== undefined && this.screenX(first.x) > window.innerWidth / 2;
-        this.hand.classList.toggle('flip', flip);
-        const tipX = flip ? 1 - TIP.x : TIP.x;
-        const tilt = move.kind === 'tap' ? (flip ? TAP_TILT_DEG : -TAP_TILT_DEG) : 0;
-        const at = (p: Point, scale = 1) => `translate(${p.x - tipX * w}px, ${p.y - TIP.y * h}px) rotate(${tilt}deg) scale(${scale})`;
-        this.hand.style.transformOrigin = `${tipX * 100}% ${TIP.y * 100}%`;
+        const targetOnRight = first !== undefined && this.screenX(first.x) > window.innerWidth / 2;
+        const tilt = targetOnRight ? TILT_DEG : -TILT_DEG;
+        const at = (p: Point, scale = 1) => `translate(${p.x - TIP.x * w}px, ${p.y - TIP.y * h}px) rotate(${tilt}deg) scale(${scale})`;
+        this.arrow.style.transformOrigin = `${TIP.x * 100}% ${TIP.y * 100}%`;
         if (move.kind === 'tap') {
-            const off = { x: move.at.x + (flip ? -1 : 1) * w * 0.35, y: move.at.y + h * 0.15 };
-            this.loop = this.hand.animate(
+            const off = { x: move.at.x + (targetOnRight ? -1 : 1) * w * 0.35, y: move.at.y + h * 0.15 };
+            this.loop = this.arrow.animate(
                 [
                     { transform: at(off), opacity: 1 },
                     { transform: at(move.at), offset: 0.35 },
@@ -166,8 +165,8 @@ export class Coach {
         // One pass along the path, then a new path: the board changes after every move.
         const path = move.path();
         if (path.length < 2) {
-            this.hand.hidden = true;
-            this.loop = this.hand.animate([{ opacity: 0 }, { opacity: 0 }], { duration: DRAG_REST_MS });
+            this.arrow.hidden = true;
+            this.loop = this.arrow.animate([{ opacity: 0 }, { opacity: 0 }], { duration: DRAG_REST_MS });
             this.loop.onfinish = () => this.play(move);
             return;
         }
@@ -181,7 +180,7 @@ export class Coach {
             { transform: at(path.at(-1)!), opacity: 1, offset: (DRAG_HOLD_MS * 2 + travel) / total },
             { transform: at(path.at(-1)!), opacity: 0, offset: 1 },
         ];
-        this.loop = this.hand.animate(frames, { duration: total, easing: 'linear' });
+        this.loop = this.arrow.animate(frames, { duration: total, easing: 'linear' });
         this.loop.onfinish = () => this.play(move);
     }
 }
