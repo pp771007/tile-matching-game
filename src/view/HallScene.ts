@@ -45,6 +45,9 @@ const VISITOR_H_HALL = 64;
 const VISITOR_SPEED = 34;
 const FLOOR_H = 86;
 const WINDOW_GAP = 14;
+/** A window's shape: at most this much wider than tall, and at least 1 / WINDOW_TALLEST as tall as wide. */
+const WINDOW_WIDEST = 1.35;
+const WINDOW_TALLEST = 1.1;
 const WINDOW_RADIUS = 12;
 const TITLE_SIZE = 28;
 const COUNT_SIZE = 18;
@@ -488,18 +491,24 @@ export class HallScene extends Phaser.Scene {
             .setStroke(OUTLINE, 5 * px);
         box.add([title, count]);
 
-        // The windows, as large as fit between the title and the floor.
+        // The windows, as large as fit between the title and the floor: every number of columns is tried,
+        // and the one with the biggest windows wins, whatever the screen's shape and the exhibit's size.
         const n = exhibit.species.length;
-        const cols = width > height ? Math.min(n, 4) : Math.min(n, 2);
-        const rows = Math.ceil(n / cols);
         const top = (TOP + COUNT_SIZE + 10) * px;
         const floorY = height - FLOOR_H * px;
         const gap = WINDOW_GAP * px;
-        const cellW = (width - 2 * EDGE * px - (cols - 1) * gap) / cols;
-        const cellH = (floorY - top - gap - rows * gap) / rows;
         const label = (LABEL_ROOM + HINT_SIZE + 4) * px;
-        const winW = Math.min(cellW, (cellH - label) * 1.35);
-        const winH = Math.min(cellH - label, winW / 1.1);
+        const grid = (cols: number) => {
+            const rows = Math.ceil(n / cols);
+            const cellW = (width - 2 * EDGE * px - (cols - 1) * gap) / cols;
+            const cellH = (floorY - top - gap - rows * gap) / rows;
+            const winW = Math.min(cellW, (cellH - label) * WINDOW_WIDEST);
+            const winH = Math.min(cellH - label, winW / WINDOW_TALLEST);
+            return { cols, cellW, cellH, winW, winH };
+        };
+        const { cols, cellW, cellH, winW, winH } = Array.from({ length: n }, (_, i) => grid(i + 1)).reduce((best, g) =>
+            g.winW * g.winH > best.winW * best.winH ? g : best,
+        );
         const fronts: { x: number; y: number }[] = [];
         exhibit.species.forEach((id, i) => {
             const row = Math.floor(i / cols);
