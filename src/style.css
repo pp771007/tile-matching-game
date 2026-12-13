@@ -250,10 +250,18 @@ body.title .play-only {
     transition: width 0.2s ease-out;
 }
 
+/*
+ * The white frame is the parent's, not the canvas': Phaser measures the canvas' box to map the page to the
+ * game (ScaleManager: "use a parent element and apply the CSS to this instead"), and a border of its own
+ * would be counted as game.
+ */
+#game {
+    border: 5px solid white;
+}
+
 #game canvas {
     display: block;
     margin: auto;
-    border: 5px solid white;
 }
 
 .svg-defs {

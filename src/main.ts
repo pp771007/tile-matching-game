@@ -23,7 +23,7 @@ const saved = await store.load();
 const now = Date.now();
 const progress = (saved !== null && parseProgress(saved, now)) || newGame(now);
 
-/** Room for the canvas' 5px white border on each side. */
+/** Room for the 5px white frame round the canvas on each side (#game in style.css). */
 const BORDER = 10;
 
 function cssSize() {

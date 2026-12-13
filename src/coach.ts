@@ -15,13 +15,27 @@ export interface Spot extends Point {
     h: number;
 }
 
+/** When a drag demo does what, in ms from its start: the orbs keep in step with the arrow. */
+export interface DragTimeline {
+    /** The arrow has pressed and starts moving. */
+    lift: number;
+    /** Each cell of the path. */
+    step: number;
+    /** The arrow is at the path's end. */
+    land: number;
+    /** The orbs go back to where they are, for the next pass. */
+    reset: number;
+}
+
 /**
- * A drag to show: its path, and the orbs to light within the spot (their centres and the cell size), from the
- * board as it is now.
+ * A drag to show, from the board as it is now: its path (the held orb starts at the first point), the orbs it
+ * lines up with to light within the spot (their centres and the cell size), and the orbs' side of it.
  */
 export interface DragDemo {
     path: Point[];
-    focus?: { at: Point[]; size: number };
+    focus?: { partners: Point[]; size: number };
+    /** Posed every frame from the arrow's clock, t in ms. */
+    orbs?: { pose(t: number, at: DragTimeline): void; reset(): void };
 }
 
 /** What the arrow does: taps one point, or drags along a path that is asked for again on every loop. */
@@ -50,6 +64,8 @@ const TIP = { x: 0.5, y: 0.02 };
 const TAP_MS = 1100;
 const DRAG_STEP_MS = 380;
 const DRAG_HOLD_MS = 260;
+/** The three in a line stay in sight before the orbs go back: the drag's whole point. */
+const DRAG_SHOW_MS = 700;
 const DRAG_REST_MS = 700;
 /**
  * The arrow leans in from the side, so it covers neither the button's label under the icon nor the name
@@ -72,10 +88,16 @@ export class Coach {
     private readonly focus = document.getElementById('coachFocus') as unknown as SVGRectElement;
     private readonly focusArea = document.getElementById('coachFocusArea') as unknown as SVGRectElement;
     private readonly focusHoles = document.getElementById('coachFocusHoles') as unknown as SVGGElement;
+    /** The light on the held orb, which goes along with it. */
+    private readonly focusHeld = document.getElementById('coachFocusHeld') as unknown as SVGCircleElement;
     private mark: CoachMark | null = null;
     /** The lit spot with its room, or null. */
     private spot: Spot | null = null;
     private loop: Animation | null = null;
+    private heldLoop: Animation | null = null;
+    private frame = 0;
+    /** The orbs of the drag being shown, moved until reset. */
+    private orbs: DragDemo['orbs'] | null = null;
     /** A finger is on the spot: the demo steps aside until it lifts. */
     private held = false;
 
@@ -107,10 +129,11 @@ export class Coach {
         this.loop.onfinish = () => this.play(move);
     }
 
-    /** Dims the spot but for the orbs given; null takes the dim away. */
-    private light(focus: DragDemo['focus'] | null) {
+    /** Dims the spot but for the held orb and its partners; null takes the dim away. */
+    private light(demo: DragDemo | null) {
         const s = this.spot;
-        if (!focus || !s || focus.at.length === 0) {
+        const focus = demo?.focus;
+        if (!demo || !focus || !s || demo.path.length === 0) {
             this.focus.style.display = 'none';
             return;
         }
@@ -118,7 +141,9 @@ export class Coach {
             for (const [k, v] of Object.entries({ x: s.x, y: s.y, width: s.w, height: s.h, rx: SPOT_RADIUS })) rect.setAttribute(k, String(v));
         }
         const r = focus.size * FOCUS_RADIUS;
-        this.focusHoles.innerHTML = focus.at.map((p) => `<circle cx="${p.x}" cy="${p.y}" r="${r}"/>`).join('');
+        const held = demo.path[0];
+        for (const [k, v] of Object.entries({ cx: held.x, cy: held.y, r })) this.focusHeld.setAttribute(k, String(v));
+        this.focusHoles.innerHTML = focus.partners.map((p) => `<circle cx="${p.x}" cy="${p.y}" r="${r}"/>`).join('');
         this.focus.style.display = '';
     }
 
@@ -201,6 +226,11 @@ export class Coach {
     private stop() {
         this.loop?.cancel();
         this.loop = null;
+        this.heldLoop?.cancel();
+        this.heldLoop = null;
+        cancelAnimationFrame(this.frame);
+        this.orbs?.reset();
+        this.orbs = null;
     }
 
     private play(move: ArrowMove | null) {
@@ -208,7 +238,7 @@ export class Coach {
         this.arrow.hidden = move === null;
         // Asked once a loop: the board changes after every move.
         const demo = move?.kind === 'drag' ? move.demo() : null;
-        this.light(demo?.focus ?? null);
+        this.light(demo);
         if (!move) return;
         const w = this.arrow.offsetWidth;
         const h = this.arrow.offsetHeight;
@@ -240,18 +270,48 @@ export class Coach {
             this.loop.onfinish = () => this.play(move);
             return;
         }
-        const travel = (path.length - 1) * DRAG_STEP_MS;
-        const total = DRAG_HOLD_MS * 2 + travel + DRAG_REST_MS;
+        const lift = DRAG_HOLD_MS;
+        const land = lift + (path.length - 1) * DRAG_STEP_MS;
+        const reset = land + DRAG_HOLD_MS + DRAG_SHOW_MS;
+        const total = reset + DRAG_REST_MS;
+        const when = (ms: number) => ms / total;
+        const stepAt = (i: number) => when(lift + i * DRAG_STEP_MS);
+        const end = path.at(-1)!;
+        // The arrow lets go and fades, leaving the line of three in sight.
         const frames: Keyframe[] = [
             { transform: at(path[0]), opacity: 0, offset: 0 },
-            { transform: at(path[0]), opacity: 1, offset: (DRAG_HOLD_MS * 0.5) / total },
-            { transform: at(path[0], 0.86), opacity: 1, offset: DRAG_HOLD_MS / total },
-            ...path.slice(1).map((p, i) => ({ transform: at(p, 0.86), opacity: 1, offset: (DRAG_HOLD_MS + (i + 1) * DRAG_STEP_MS) / total })),
-            { transform: at(path.at(-1)!), opacity: 1, offset: (DRAG_HOLD_MS * 2 + travel) / total },
-            { transform: at(path.at(-1)!), opacity: 0, offset: 1 },
+            { transform: at(path[0]), opacity: 1, offset: when(lift * 0.5) },
+            { transform: at(path[0], 0.86), opacity: 1, offset: when(lift) },
+            ...path.slice(1).map((p, i) => ({ transform: at(p, 0.86), opacity: 1, offset: stepAt(i + 1) })),
+            { transform: at(end), opacity: 1, offset: when(land + DRAG_HOLD_MS) },
+            { transform: at(end), opacity: 0, offset: when(land + DRAG_HOLD_MS + DRAG_SHOW_MS * 0.5) },
+            { transform: at(end), opacity: 0, offset: 1 },
         ];
         this.loop = this.arrow.animate(frames, { duration: total, easing: 'linear' });
         this.loop.onfinish = () => this.play(move);
+        // The held orb's light goes with it, and back with it.
+        const by = (p: Point) => `translate(${p.x - path[0].x}px, ${p.y - path[0].y}px)`;
+        this.heldLoop = this.focusHeld.animate(
+            [
+                { transform: by(path[0]), offset: 0 },
+                { transform: by(path[0]), offset: when(lift) },
+                ...path.slice(1).map((p, i) => ({ transform: by(p), offset: stepAt(i + 1) })),
+                { transform: by(end), offset: when(reset) },
+                { transform: by(path[0]), offset: when(reset) },
+                { transform: by(path[0]), offset: 1 },
+            ],
+            { duration: total, easing: 'linear' },
+        );
+        const orbs = demo!.orbs;
+        if (!orbs) return;
+        this.orbs = orbs;
+        const loop = this.loop;
+        const timeline = { lift, step: DRAG_STEP_MS, land, reset };
+        const pose = () => {
+            orbs.pose(Number(loop.currentTime ?? 0), timeline);
+            this.frame = requestAnimationFrame(pose);
+        };
+        pose();
     }
 }
 

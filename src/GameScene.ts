@@ -614,18 +614,21 @@ export class GameScene extends Phaser.Scene {
 
     private createTutorial() {
         const css = (r: { x: number; y: number; w: number; h: number }) => {
-            const px = 1 / this.scale.zoom;
-            return { x: r.x / px, y: r.y / px, w: r.w / px, h: r.h / px };
+            const zoom = this.scale.zoom;
+            return { ...this.toPage(r.x, r.y), w: r.w * zoom, h: r.h * zoom };
         };
         return new Tutorial({
             keeper: this.keeper,
             cells: () => css(this.board.cellsRect),
             tank: () => css(this.tankRect),
             dragDemo: () => {
-                const zoom = this.scale.zoom;
-                const css = (p: { x: number; y: number }) => ({ x: p.x * zoom, y: p.y * zoom });
+                const page = (p: { x: number; y: number }) => this.toPage(p.x, p.y);
                 const demo = this.board.demo();
-                return { path: demo.path.map(css), focus: { at: demo.used.map(css), size: demo.cell * zoom } };
+                return {
+                    path: demo.path.map(page),
+                    focus: { partners: demo.partners.map(page), size: demo.cell * this.scale.zoom },
+                    orbs: demo.orbs,
+                };
             },
             arranging: () => this.arranger.active,
             decorDrawerCell: () => {
@@ -679,14 +682,20 @@ export class GameScene extends Phaser.Scene {
     /** The 布置 button, where things waiting in the drawer fly to (canvas px). */
     private drawerLanding() {
         const button = byId('arrangeButton').getBoundingClientRect();
-        const canvas = this.game.canvas;
-        const page = canvas.getBoundingClientRect();
-        const px = 1 / this.scale.zoom;
         return {
-            x: (button.left + button.width / 2 - page.left - canvas.clientLeft) * px,
-            y: (button.top + button.height / 2 - page.top - canvas.clientTop) * px,
-            width: button.width * px * DRAWER_LANDING_SHARE,
+            x: this.scale.transformX(button.left + button.width / 2),
+            y: this.scale.transformY(button.top + button.height / 2),
+            width: (button.width / this.scale.zoom) * DRAWER_LANDING_SHARE,
         };
+    }
+
+    /**
+     * A point of the canvas on the page, in CSS px: the way back from Phaser's transformX/Y, from where Phaser
+     * keeps the canvas (canvasBounds), so the frame round it is counted.
+     */
+    private toPage(x: number, y: number) {
+        const { canvasBounds: at, zoom } = this.scale;
+        return { x: at.x + x * zoom, y: at.y + y * zoom };
     }
 
     // ---- money ---------------------------------------------------------

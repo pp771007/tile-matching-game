@@ -16,6 +16,7 @@ import { TIMING } from '../config';
 import { orbTextureKey } from './orbArt';
 import { DEEP_SEA, RIM } from './palette';
 import type { OrbSkin } from '../core/content';
+import type { DragDemo, DragTimeline } from '../coach';
 
 export interface BoardHooks {
     /** One combo group of `orbs` orbs of `color` starts disappearing; `auto` when auto-play made the move. */
@@ -35,6 +36,15 @@ type Sprite = Phaser.GameObjects.Image;
 
 /** The tutorial's demo drag: a few steps, so a new player can follow it. */
 const DEMO_SOLVER: SolverOptions = { maxSteps: 3, beamWidth: 120 };
+/** The demo's orbs fade out just before going back to where they are, and in there. */
+const DEMO_FADE_MS = 150;
+/** The line the demo makes swells once, pointing it out. */
+const DEMO_PULSE_SCALE = 1.15;
+
+interface Point {
+    x: number;
+    y: number;
+}
 
 // The tray matches the windows (src/style.css .panel): navy ring, white rim, light aqua face.
 const TRAY_MARGIN = 6;
@@ -62,6 +72,8 @@ export class BoardView {
     private movedByAutoPlay = false;
 
     private drag: { sprite: Sprite; at: Pos; offsetX: number; offsetY: number } | null = null;
+    /** The orbs the tutorial's demo drag has moved, to put back. */
+    private shown: Sprite[] = [];
 
     autoPlay = false;
     autoPlaySpeed = 3;
@@ -94,26 +106,94 @@ export class BoardView {
         return { x: this.layer.x, y: this.layer.y, w: this.cell * COLS, h: this.cell * ROWS };
     }
 
-    /** A short drag that clears something, as cell centres in scene px, for the tutorial's hand; empty while orbs move. */
     /**
-     * A move that makes a match, for the tutorial: the path to drag along, and the orbs it uses where they are
-     * now (the one held, and those that end up in a line of a colour), with the cell size. The orbs it only
-     * pushes aside are left out: lit in other colours, they would muddle "three of a colour". Empty while orbs
-     * are moving.
+     * A move that makes a match, for the tutorial, in scene px: the path to drag along, the orbs the held one
+     * lines up with where they are now, the cell size, and the move played on the orbs themselves. The orbs it
+     * only pushes aside are not partners: lit in other colours, they would muddle "three of a colour". Empty
+     * while orbs are moving.
      */
-    demo(): { path: { x: number; y: number }[]; used: { x: number; y: number }[]; cell: number } {
-        if (this.state !== 'idle') return { path: [], used: [], cell: this.cell };
+    demo(): { path: Point[]; partners: Point[]; cell: number; orbs?: DragDemo['orbs'] } {
+        if (this.state !== 'idle') return { path: [], partners: [], cell: this.cell };
         const path = simplestMatch(this.board, DEMO_SOLVER.maxSteps) ?? solve(this.board, DEMO_SOLVER);
-        const after = follow(this.board, path);
+        const lined = findMatchGroups(follow(this.board, path)).flat();
         // Where each orb of the board after the move is now: the same drag, on positions.
         const from = follow(
             this.board.map((row, r) => row.map((_, c) => r * COLS + c)),
             path,
         ).map((row) => row.map((i): Pos => ({ row: Math.floor(i! / COLS), col: i! % COLS })));
-        const used = new Map<string, Pos>();
-        for (const p of [...path.slice(0, 1), ...findMatchGroups(after).flat().map((q) => from[q.row][q.col])]) used.set(`${p.row},${p.col}`, p);
+        const partners = new Map<string, Pos>();
+        for (const q of lined) {
+            const p = from[q.row][q.col];
+            if (p.row !== path[0].row || p.col !== path[0].col) partners.set(`${p.row},${p.col}`, p);
+        }
         const point = (p: Pos) => ({ x: this.layer.x + this.center(p.col), y: this.layer.y + this.center(p.row) });
-        return { path: path.map(point), used: [...used.values()].map(point), cell: this.cell };
+        return {
+            path: path.map(point),
+            partners: [...partners.values()].map(point),
+            cell: this.cell,
+            orbs: this.demoOrbs(path, lined),
+        };
+    }
+
+    /**
+     * A demo drag on the orbs, posed for a moment of its timeline: the held orb goes along the path and those
+     * it passes slide into the cell it left, as in a real drag; the line it makes swells; then they go back.
+     * Posed from the arrow's own clock, not timed on the scene's, so the two cannot drift apart when frames
+     * drop (the scene's clock caps a slow frame's step). The board itself is untouched.
+     */
+    private demoOrbs(path: Pos[], lined: Pos[]) {
+        const spots = this.sprites.map((row) => [...row]);
+        const held = spots[path[0].row][path[0].col]!;
+        const pushes: { sprite: Sprite; from: Pos; to: Pos; at: number }[] = [];
+        for (let i = 1; i < path.length; i++) {
+            const [a, b] = [path[i - 1], path[i]];
+            const sprite = spots[b.row][b.col]!;
+            [spots[a.row][a.col], spots[b.row][b.col]] = [sprite, held];
+            // As in a real drag, it gives way once the held orb is halfway into its cell.
+            pushes.push({ sprite, from: b, to: a, at: i - 0.5 });
+        }
+        const line = lined.map((p) => spots[p.row][p.col]!);
+        const moved = [held, ...pushes.map((p) => p.sprite)];
+        const place = (sprite: Sprite, from: Pos, to: Pos, share: number) =>
+            sprite.setPosition(this.center(from.col + (to.col - from.col) * share), this.center(from.row + (to.row - from.row) * share));
+        const share = (t: number, from: number, length: number) => Phaser.Math.Clamp((t - from) / length, 0, 1);
+        return {
+            pose: (t: number, at: DragTimeline) => {
+                this.shown = [...moved, ...line];
+                this.layer.bringToTop(held);
+                if (t >= at.reset) {
+                    this.putBack(moved);
+                    for (const sprite of moved) sprite.setAlpha(share(t, at.reset, DEMO_FADE_MS));
+                    return;
+                }
+                // The held orb: cell by cell along the path.
+                const k = Phaser.Math.Clamp((t - at.lift) / at.step, 0, path.length - 1);
+                const i = Math.min(Math.floor(k), path.length - 2);
+                place(held, path[i], path[i + 1], k - i);
+                for (const p of pushes) place(p.sprite, p.from, p.to, Phaser.Math.Easing.Sine.InOut(share(t, at.lift + p.at * at.step, TIMING.swap)));
+                const swell = at.reset - DEMO_FADE_MS - at.land;
+                const size = this.cell * (1 + (DEMO_PULSE_SCALE - 1) * Math.sin(Math.PI * share(t, at.land, swell)));
+                for (const sprite of line) sprite.setDisplaySize(size, size);
+                for (const sprite of moved) sprite.setAlpha(1 - share(t, at.reset - DEMO_FADE_MS, DEMO_FADE_MS));
+            },
+            reset: () => this.endDemo(),
+        };
+    }
+
+    /** Stops a demo drag, the orbs straight back where they are. */
+    private endDemo() {
+        this.putBack(this.shown);
+        this.shown = [];
+    }
+
+    /** These orbs at rest in their own cells. */
+    private putBack(sprites: Sprite[]) {
+        this.sprites.forEach((row, r) =>
+            row.forEach((sprite, c) => {
+                if (!sprite || !sprites.includes(sprite)) return;
+                sprite.setPosition(this.center(c), this.center(r)).setDisplaySize(this.cell, this.cell).setAlpha(1);
+            }),
+        );
     }
 
     private center(index: number) {
