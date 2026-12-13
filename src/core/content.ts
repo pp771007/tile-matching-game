@@ -17,13 +17,15 @@ export interface SpecialFeed {
     file: string;
     /** For one pack of FEED_PACK pellets. */
     price: number;
+    /** What it does, shown under its name: what Aquarium's tricks draw for it. */
+    does: string;
 }
 
 export const SPECIAL_FEEDS: readonly SpecialFeed[] = [
-    { id: 'star', name: '星星飼料', file: 'star.webp', price: 200 },
-    { id: 'bubble', name: '泡泡飼料', file: 'bubble.webp', price: 400 },
-    { id: 'rainbow', name: '彩虹飼料', file: 'rainbow.webp', price: 600 },
-    { id: 'moon', name: '月光飼料', file: 'moon.webp', price: 1000 },
+    { id: 'star', name: '星星飼料', file: 'star.webp', price: 200, does: '吃到的魚轉圈圈' },
+    { id: 'bubble', name: '泡泡飼料', file: 'bubble.webp', price: 400, does: '吃到的魚跳出水面' },
+    { id: 'rainbow', name: '彩虹飼料', file: 'rainbow.webp', price: 600, does: '吃到的魚變彩虹色' },
+    { id: 'moon', name: '月光飼料', file: 'moon.webp', price: 1000, does: '整缸照進月光' },
 ];
 
 /** Pellets in one pack. */

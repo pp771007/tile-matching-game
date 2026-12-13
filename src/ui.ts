@@ -174,6 +174,8 @@ interface Ware {
     owned: number;
     /** Of those, how many wait in the drawer, not placed in a tank: one could go in instead of buying another. */
     stored: number;
+    /** What it does, for what is not plain to see from its picture. */
+    does: string | null;
     /** Not in the shop yet: what brings it (docs/core-design.md「解鎖條件」). */
     hint: string | null;
 }
@@ -196,6 +198,7 @@ const WARES: Record<WarePage, (p: Progress) => Ware[]> = {
             price: speciesPrice(s),
             owned: p.owned[s.id] ?? 0,
             stored: inDrawer(p, s.id),
+            does: null,
             hint: hintFor(p, 'fish', s.id, s.unlock),
         })).sort((a, b) => a.price - b.price),
     decor: (p) =>
@@ -206,6 +209,7 @@ const WARES: Record<WarePage, (p: Progress) => Ware[]> = {
             price: decorationPrice(d),
             owned: p.ownedDecor[d.id] ?? 0,
             stored: decorInDrawer(p, d.id),
+            does: null,
             hint: hintFor(p, 'decor', d.id, d.unlock),
         })).sort((a, b) => a.price - b.price),
     feed: (p) =>
@@ -216,6 +220,7 @@ const WARES: Record<WarePage, (p: Progress) => Ware[]> = {
             price: f.price,
             owned: p.feeds[f.id] ?? 0,
             stored: 0,
+            does: f.does,
             hint: null,
         })),
 };
@@ -500,6 +505,7 @@ export class Ui {
             item.append(
                 Object.assign(document.createElement('img'), { src: w.image, alt: '' }),
                 Object.assign(document.createElement('span'), { className: 'shop-name', textContent: w.name }),
+                ...(w.does ? [Object.assign(document.createElement('span'), { className: 'shop-does', textContent: w.does })] : []),
                 buy,
             );
             if (w.owned > 0) {
@@ -786,6 +792,7 @@ export class Ui {
             card.append(
                 Object.assign(document.createElement('img'), { src: feedImageUrl(f.file), alt: '' }),
                 Object.assign(document.createElement('span'), { className: 'shop-name', textContent: f.name }),
+                Object.assign(document.createElement('span'), { className: 'shop-does', textContent: f.does }),
                 Object.assign(document.createElement('span'), { className: 'owned-badge', textContent: `×${p.feeds[f.id]}` }),
             );
             // Closes first: the pellet falls into the tank, which the window would hide.
