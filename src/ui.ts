@@ -1,6 +1,7 @@
 // The HTML controls drawn over the canvas: buttons and the windows they open.
 
 import { openLayer } from './backStack';
+import { pageIn, swipeTabs, tabStep } from './pageTabs';
 import { decorImageUrl, hallImageUrl, tankLayerUrl } from './config';
 import {
     DECORATIONS,
@@ -311,14 +312,19 @@ export class Ui {
             this.handlers.onShopOpened();
         });
         this.shop.addEventListener('close', () => this.hideUndo());
-        for (const tab of this.shop.querySelectorAll<HTMLButtonElement>('[data-shop-kind]')) {
+        const shopTabs = [...this.shop.querySelectorAll<HTMLButtonElement>('[data-shop-kind]')];
+        const shopList = byId('shopList');
+        for (const tab of shopTabs) {
             const page = tab.dataset.shopKind as ShopPage;
             if (page !== 'look') tab.querySelectorAll('img').forEach((img, i) => (img.src = TAB_ART[page][i]));
             tab.addEventListener('click', () => {
-                this.shopKind = tab.dataset.shopKind as ShopPage;
+                const step = tabStep(shopTabs, shopTabs.find((t) => t.getAttribute('aria-selected') === 'true'), tab);
+                this.shopKind = page;
                 this.renderShop();
+                if (step) pageIn(shopList, step);
             });
         }
+        swipeTabs(shopList, () => shopTabs);
         const autoPlay = byId('autoPlayButton');
         autoPlay.addEventListener('click', () => this.setAutoPlay(!autoPlay.classList.contains('on')));
         byId('arrangeButton').addEventListener('click', () => handlers.onArrange());

@@ -757,6 +757,8 @@ body.arranging #rail {
     align-content: start;
     gap: 8px;
     font-size: 16px;
+    /* The browser keeps scrolling up and down; sideways is a swipe to the next tab (pageTabs.ts). */
+    touch-action: pan-y;
 }
 
 /* A card (docs/visual-style.md): very light blue, pale blue border, rounded; owned count top right. */
