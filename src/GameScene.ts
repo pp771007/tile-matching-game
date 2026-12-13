@@ -476,7 +476,7 @@ export class GameScene extends Phaser.Scene {
 
     /** The arrow keys on a computer: only on the tank screen itself, not over a window or while arranging. */
     private arrowKey(step: Step) {
-        if (!this.playing || this.arranger.active || document.querySelector('dialog[open]')) return;
+        if (!this.playing || this.arranger.active || this.inHall || document.querySelector('dialog[open]')) return;
         this.stepTank(step);
     }
 

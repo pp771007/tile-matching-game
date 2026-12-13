@@ -3,12 +3,7 @@
 // tabs in phone apps don't. A new tab's list comes in along the way the tabs moved.
 
 import { PageDrag, type Step } from './core/gesture';
-
-/** Material motion's shared-axis transition, for moving between tabs: the incoming page slides this far (dp)... */
-const SHARED_AXIS_SLIDE = 30;
-/** ...over this long, fading in, on the standard (fast-out, slow-in) curve. */
-const SHARED_AXIS_MS = 300;
-const STANDARD_EASING = 'cubic-bezier(0.4, 0, 0.2, 1)';
+import { SHARED_AXIS_MS, SHARED_AXIS_SLIDE, STANDARD_EASING_CSS, reducedMotion } from './motion';
 
 /** The tab marked selected among `tabs`. */
 const selectedIndex = (tabs: HTMLElement[]) => tabs.findIndex((t) => t.getAttribute('aria-selected') === 'true');
@@ -41,10 +36,10 @@ export function swipeTabs(area: HTMLElement, tabs: () => HTMLElement[]) {
 
 /** `el`'s new contents come in from the side of `step` (1: the tab after, from the right). */
 export function pageIn(el: HTMLElement, step: Step) {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (reducedMotion()) return;
     el.animate([{ transform: `translateX(${step * SHARED_AXIS_SLIDE}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], {
         duration: SHARED_AXIS_MS,
-        easing: STANDARD_EASING,
+        easing: STANDARD_EASING_CSS,
     });
 }
 

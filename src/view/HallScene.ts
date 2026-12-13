@@ -5,6 +5,8 @@ import { formatCoins } from '../core/format';
 import { BOARDWALK_DECK, BOARDWALK_PLANKS, HALL_LOTS, HALL_PARTS, type HallPart, type LotShape, VISITORS, hallPartPrice } from '../core/hall';
 import type { Keeper } from '../core/keeper';
 import { COIN_PILL, drawPill, goldText } from './Hud';
+import { PageDrag, type Step, stepRound } from '../core/gesture';
+import { SHARED_AXIS_MS, SHARED_AXIS_SLIDE, STANDARD_EASE, reducedMotion } from '../motion';
 import { UnlockBanner } from './UnlockBanner';
 
 // The aquarium hall (docs/core-design.md「海洋館」): a seaside lot with ten plots along a boardwalk.
@@ -126,6 +128,8 @@ export class HallScene extends Phaser.Scene {
     private banner!: UnlockBanner;
     /** A build is being celebrated: taps wait. */
     private busy = false;
+    /** A press in a hall's windows, which a swipe turns to the next hall (core/gesture.ts). */
+    private press: PageDrag | null = null;
 
     constructor() {
         super(HALL_SCENE);
@@ -153,7 +157,13 @@ export class HallScene extends Phaser.Scene {
         this.coinIcon = this.add.image(0, 0, COIN_KEY);
         this.coinValue = this.add.text(0, 0, '', { fontFamily: UI_FONT, color: '#ffffff' }).setOrigin(0, 0.5);
         this.banner = new UnlockBanner(this);
-        this.input.on('pointerup', (p: Phaser.Input.Pointer) => this.tap(p.x, p.y));
+        this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
+            this.press = this.exhibit ? new PageDrag(p.x / this.px, p.y / this.px, p.event.timeStamp) : null;
+        });
+        this.input.on('pointermove', (p: Phaser.Input.Pointer) => this.press?.move(p.x / this.px, p.y / this.px, p.event.timeStamp));
+        this.input.on('pointerup', (p: Phaser.Input.Pointer) => this.release(p));
+        this.input.keyboard?.on('keydown-LEFT', () => this.stepRoom(-1));
+        this.input.keyboard?.on('keydown-RIGHT', () => this.stepRoom(1));
         this.scale.on(Phaser.Scale.Events.RESIZE, this.layout, this);
         this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off(Phaser.Scale.Events.RESIZE, this.layout, this));
         this.layout();
@@ -332,6 +342,31 @@ export class HallScene extends Phaser.Scene {
         }
     }
 
+    private release(p: Phaser.Input.Pointer) {
+        const press = this.press;
+        this.press = null;
+        if (!press?.dragging) {
+            this.tap(p.x, p.y);
+            return;
+        }
+        const step = press.end(p.x / this.px, this.scale.width / this.px);
+        if (step !== 0) this.stepRoom(step);
+    }
+
+    /** The halls with windows that are built, in the lot's order: the ones a swipe goes through. */
+    private get rooms(): HallPart[] {
+        return HALL_PARTS.slice(0, this.built).filter((p) => p.exhibit);
+    }
+
+    /** From one hall's windows to the next built one's; they go round, as the tanks do. */
+    private stepRoom(step: Step) {
+        if (!this.exhibit || this.busy || document.querySelector('dialog[open]')) return;
+        const rooms = this.rooms;
+        if (rooms.length < 2) return;
+        const at = rooms.indexOf(this.exhibit.getData('part') as HallPart);
+        this.openExhibit(rooms[stepRound(at, step, rooms.length)], step);
+    }
+
     private tap(x: number, y: number) {
         if (this.busy || this.exhibit) return;
         const index = this.plots.findIndex((p) => Phaser.Geom.Rectangle.Contains(p.box, x, y) || inLabel(p, x, y, this.px));
@@ -407,11 +442,13 @@ export class HallScene extends Phaser.Scene {
 
     // ---- a hall's windows --------------------------------------------------
 
-    private openExhibit(part: HallPart) {
+    /** `step`: coming from the hall beside, which stays under the new one while it comes in from that side. */
+    private openExhibit(part: HallPart, step: Step | null = null) {
         const px = this.px;
         const { width, height } = this.scale;
         const exhibit = part.exhibit!;
-        this.exhibit?.destroy();
+        const leaving = step !== null && !reducedMotion() ? this.exhibit : null;
+        if (!leaving) this.exhibit?.destroy();
         this.stopWalkers();
         const box = this.add.container();
         box.setData('part', part);
@@ -473,6 +510,10 @@ export class HallScene extends Phaser.Scene {
             () => [Phaser.Utils.Array.GetRandom(spots)],
         );
         this.children.bringToTop(box);
+        if (leaving) {
+            box.setPosition(step! * SHARED_AXIS_SLIDE * px, 0).setAlpha(0);
+            this.tweens.add({ targets: box, x: 0, alpha: 1, duration: SHARED_AXIS_MS, ease: STANDARD_EASE, onComplete: () => leaving.destroy() });
+        }
         this.drawCoins();
     }
 
