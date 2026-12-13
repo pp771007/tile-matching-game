@@ -621,7 +621,12 @@ export class GameScene extends Phaser.Scene {
             keeper: this.keeper,
             cells: () => css(this.board.cellsRect),
             tank: () => css(this.tankRect),
-            demoPath: () => this.board.demoPath().map((p) => ({ x: p.x * this.scale.zoom, y: p.y * this.scale.zoom })),
+            dragDemo: () => {
+                const zoom = this.scale.zoom;
+                const css = (p: { x: number; y: number }) => ({ x: p.x * zoom, y: p.y * zoom });
+                const demo = this.board.demo();
+                return { path: demo.path.map(css), focus: { at: demo.used.map(css), size: demo.cell * zoom } };
+            },
             arranging: () => this.arranger.active,
             decorDrawerCell: () => {
                 this.arranger.showKind('decor');

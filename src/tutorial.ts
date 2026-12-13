@@ -2,7 +2,7 @@
 // lighting what to use with an arrow and one line: drag orbs; the feed falls and the first fish comes to
 // eat it; more gifts; place a decoration; open the shop. "略過" hands over every gift at once.
 
-import { Coach, type CoachMark, type Point, type Spot } from './coach';
+import { Coach, type CoachMark, type DragDemo, type Point, type Spot } from './coach';
 import { STARTING_DECOR, STARTING_FISH, type ShopKind } from './core/content';
 import type { Keeper } from './core/keeper';
 
@@ -11,7 +11,7 @@ export interface TutorialHost {
     readonly keeper: Keeper;
     cells(): Spot;
     tank(): Spot;
-    demoPath(): Point[];
+    dragDemo(): DragDemo;
     arranging(): boolean;
     /** Opens the drawer on the decorations and gives its first card. */
     decorDrawerCell(): Spot | null;
@@ -191,7 +191,7 @@ export class Tutorial {
         };
         switch (this.step) {
             case 'drag':
-                return { spot: host.cells(), line: LINES.drag, arrow: { kind: 'drag', path: () => host.demoPath() } };
+                return { spot: host.cells(), line: LINES.drag, arrow: { kind: 'drag', demo: () => host.dragDemo() } };
             case 'feed':
                 return { spot: host.tank(), line: this.moment === 'coins' ? LINES.coins : LINES.feed, arrow: null };
             case 'arrange': {
@@ -204,7 +204,7 @@ export class Tutorial {
                 }
                 const cell = host.decorDrawerCell();
                 const to = centre(host.tank());
-                return { spot: null, line: LINES.place, arrow: cell ? { kind: 'drag', path: () => [centre(cell), to] } : null };
+                return { spot: null, line: LINES.place, arrow: cell ? { kind: 'drag', demo: () => ({ path: [centre(cell), to] }) } : null };
             }
             case 'shop':
                 return { spot: rectOf(document.getElementById('shopButton')!), line: LINES.shop, arrow: button('shopButton') };

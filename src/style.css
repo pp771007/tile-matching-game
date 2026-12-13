@@ -1261,6 +1261,15 @@ button.feed-card:active {
     pointer-events: visiblePainted;
 }
 
+/*
+ * Inside the lit spot, a lighter dim leaves the orbs a move uses in full light. It takes no taps: every orb
+ * can still be dragged.
+ */
+#coachFocus {
+    fill: rgba(4, 30, 52, 0.45);
+    pointer-events: none;
+}
+
 #coachRing {
     position: absolute;
     border: 4px solid #ffd166;

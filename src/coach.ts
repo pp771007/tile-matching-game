@@ -15,8 +15,17 @@ export interface Spot extends Point {
     h: number;
 }
 
+/**
+ * A drag to show: its path, and the orbs to light within the spot (their centres and the cell size), from the
+ * board as it is now.
+ */
+export interface DragDemo {
+    path: Point[];
+    focus?: { at: Point[]; size: number };
+}
+
 /** What the arrow does: taps one point, or drags along a path that is asked for again on every loop. */
-export type ArrowMove = { kind: 'tap'; at: Point } | { kind: 'drag'; path: () => Point[] };
+export type ArrowMove = { kind: 'tap'; at: Point } | { kind: 'drag'; demo: () => DragDemo };
 
 export interface CoachMark {
     /** The lit part; null dims nothing, for a step that uses the whole screen. */
@@ -25,6 +34,8 @@ export interface CoachMark {
     arrow: ArrowMove | null;
 }
 
+/** A lit orb's circle, as a share of the cell: neighbours' circles overlap, so a path lights as one shape. */
+const FOCUS_RADIUS = 0.56;
 /** Room around the spot, and its corners. */
 const SPOT_PAD = 6;
 const SPOT_RADIUS = 18;
@@ -58,12 +69,57 @@ export class Coach {
     private readonly arrow = byId('coachArrow');
     private readonly line = byId('coachLine');
     private readonly skip = byId('coachSkip');
+    private readonly focus = document.getElementById('coachFocus') as unknown as SVGRectElement;
+    private readonly focusArea = document.getElementById('coachFocusArea') as unknown as SVGRectElement;
+    private readonly focusHoles = document.getElementById('coachFocusHoles') as unknown as SVGGElement;
     private mark: CoachMark | null = null;
+    /** The lit spot with its room, or null. */
+    private spot: Spot | null = null;
     private loop: Animation | null = null;
+    /** A finger is on the spot: the demo steps aside until it lifts. */
+    private held = false;
 
     constructor(onSkip: () => void) {
         byId('coachSkip').addEventListener('click', onSkip);
         window.addEventListener('resize', () => this.mark && this.show(this.mark));
+        // Captured, so the game's own handlers cannot keep it from being seen.
+        window.addEventListener('pointerdown', (e) => this.press(e), true);
+        for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => this.release(), true);
+    }
+
+    /** The player drags in the spot themselves: the arrow and the light would only be in the way, and soon wrong. */
+    private press(e: PointerEvent) {
+        const s = this.spot;
+        if (this.mark?.arrow?.kind !== 'drag' || !s) return;
+        if (e.clientX < s.x || e.clientX > s.x + s.w || e.clientY < s.y || e.clientY > s.y + s.h) return;
+        this.held = true;
+        this.stop();
+        this.arrow.hidden = true;
+        this.light(null);
+    }
+
+    /** Back after a rest, on the board as the player left it. */
+    private release() {
+        const move = this.mark?.arrow;
+        if (!this.held || !move) return;
+        this.held = false;
+        this.loop = this.arrow.animate([{ opacity: 0 }, { opacity: 0 }], { duration: DRAG_REST_MS });
+        this.loop.onfinish = () => this.play(move);
+    }
+
+    /** Dims the spot but for the orbs given; null takes the dim away. */
+    private light(focus: DragDemo['focus'] | null) {
+        const s = this.spot;
+        if (!focus || !s || focus.at.length === 0) {
+            this.focus.style.display = 'none';
+            return;
+        }
+        for (const rect of [this.focus, this.focusArea]) {
+            for (const [k, v] of Object.entries({ x: s.x, y: s.y, width: s.w, height: s.h, rx: SPOT_RADIUS })) rect.setAttribute(k, String(v));
+        }
+        const r = focus.size * FOCUS_RADIUS;
+        this.focusHoles.innerHTML = focus.at.map((p) => `<circle cx="${p.x}" cy="${p.y}" r="${r}"/>`).join('');
+        this.focus.style.display = '';
     }
 
     show(mark: CoachMark) {
@@ -72,6 +128,8 @@ export class Coach {
         this.root.classList.toggle('open', mark.spot !== null);
         const { innerWidth: w, innerHeight: h } = window;
         const s = mark.spot && padded(mark.spot);
+        this.spot = s;
+        this.held = false;
         this.shade.setAttribute('d', s ? `M0 0H${w}V${h}H0Z${roundedRect(s)}` : '');
         Object.assign(this.ring.style, s ? { display: 'block', left: `${s.x}px`, top: `${s.y}px`, width: `${s.w}px`, height: `${s.h}px` } : { display: 'none' });
 
@@ -92,6 +150,8 @@ export class Coach {
 
     hide() {
         this.mark = null;
+        this.spot = null;
+        this.light(null);
         this.stop();
         this.home();
         this.root.hidden = true;
@@ -103,6 +163,8 @@ export class Coach {
      */
     tapInside(card: HTMLElement, button: HTMLElement) {
         this.mark = null;
+        this.spot = null;
+        this.light(null);
         this.root.hidden = true;
         card.append(this.arrow);
         this.arrow.classList.add('in-card');
@@ -144,11 +206,14 @@ export class Coach {
     private play(move: ArrowMove | null) {
         this.stop();
         this.arrow.hidden = move === null;
+        // Asked once a loop: the board changes after every move.
+        const demo = move?.kind === 'drag' ? move.demo() : null;
+        this.light(demo?.focus ?? null);
         if (!move) return;
         const w = this.arrow.offsetWidth;
         const h = this.arrow.offsetHeight;
         // The arrow reaches in from the side with more room, so it is never cut off at the screen's edge.
-        const first = move.kind === 'tap' ? move.at : move.path()[0];
+        const first = move.kind === 'tap' ? move.at : demo!.path[0];
         const targetOnRight = first !== undefined && this.screenX(first.x) > window.innerWidth / 2;
         const tilt = targetOnRight ? TILT_DEG : -TILT_DEG;
         const at = (p: Point, scale = 1) => `translate(${p.x - TIP.x * w}px, ${p.y - TIP.y * h}px) rotate(${tilt}deg) scale(${scale})`;
@@ -167,8 +232,8 @@ export class Coach {
             );
             return;
         }
-        // One pass along the path, then a new path: the board changes after every move.
-        const path = move.path();
+        // One pass along the path, then a new demo.
+        const path = demo!.path;
         if (path.length < 2) {
             this.arrow.hidden = true;
             this.loop = this.arrow.animate([{ opacity: 0 }, { opacity: 0 }], { duration: DRAG_REST_MS });

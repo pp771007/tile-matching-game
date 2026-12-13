@@ -2,7 +2,7 @@
 // Each step keeps only the most promising partial paths, so the cost stays
 // fixed no matter how long the path may get.
 
-import { type Board, type Pos, COLS, ROWS, cloneBoard, resolveWithoutRefill } from './board';
+import { type Board, type Pos, COLS, ROWS, cloneBoard, findMatchGroups, resolveWithoutRefill } from './board';
 
 export interface SolverOptions {
     maxSteps: number;
@@ -44,6 +44,45 @@ export function scoreBoard(board: Board): number {
 
 function boardKey(board: Board, cursor: Pos): string {
     return `${cursor.row},${cursor.col}|${board.map((row) => row.join('')).join('/')}`;
+}
+
+/**
+ * The plainest drag there is, for a first-time player: the orb held goes into a line of its own colour and
+ * nothing else matches. The shortest such drag within maxSteps, or null. Paths are given as solve gives them.
+ */
+export function simplestMatch(board: Board, maxSteps: number): Pos[] | null {
+    let paths: Pos[][] = [];
+    for (let row = 0; row < ROWS; row++) {
+        for (let col = 0; col < COLS; col++) paths.push([{ row, col }]);
+    }
+    for (let step = 0; step < maxSteps; step++) {
+        const next: Pos[][] = [];
+        for (const path of paths) {
+            const cursor = path[path.length - 1];
+            for (const s of STEPS) {
+                const to = { row: cursor.row + s.row, col: cursor.col + s.col };
+                if (to.row < 0 || to.row >= ROWS || to.col < 0 || to.col >= COLS) continue;
+                if (path.some((p) => p.row === to.row && p.col === to.col)) continue;
+                const longer = [...path, to];
+                const groups = findMatchGroups(follow(board, longer));
+                if (groups.length === 1 && groups[0].some((p) => p.row === to.row && p.col === to.col)) return longer;
+                next.push(longer);
+            }
+        }
+        paths = next;
+    }
+    return null;
+}
+
+/** The board after dragging the first orb of the path along it. */
+export function follow(board: Board, path: Pos[]): Board {
+    const b = cloneBoard(board);
+    for (let i = 1; i < path.length; i++) {
+        const a = path[i - 1];
+        const c = path[i];
+        [b[a.row][a.col], b[c.row][c.col]] = [b[c.row][c.col], b[a.row][a.col]];
+    }
+    return b;
 }
 
 /**

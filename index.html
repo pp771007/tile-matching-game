@@ -241,7 +241,13 @@
     </dialog>
     <!-- The tutorial's coach marks (src/coach.ts). After the rail, so it dims the rail too. -->
     <div id="coach" class="play-only" hidden>
-        <svg id="coachShade" aria-hidden="true"><path id="coachShadePath" fill-rule="evenodd" /></svg>
+        <svg id="coachShade" aria-hidden="true">
+            <defs>
+                <mask id="coachFocusMask"><rect id="coachFocusArea" fill="white"/><g id="coachFocusHoles" fill="black"></g></mask>
+            </defs>
+            <path id="coachShadePath" fill-rule="evenodd" />
+            <rect id="coachFocus" mask="url(#coachFocusMask)"/>
+        </svg>
         <div id="coachRing"></div>
         <div id="coachLine" class="coach-line"></div>
         <div id="coachArrow" aria-hidden="true">

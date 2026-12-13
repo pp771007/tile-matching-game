@@ -11,7 +11,7 @@ import {
     findMatchGroups,
     refill,
 } from '../core/board';
-import { type SolverOptions, solve } from '../core/solver';
+import { type SolverOptions, follow, simplestMatch, solve } from '../core/solver';
 import { TIMING } from '../config';
 import { orbTextureKey } from './orbArt';
 import { DEEP_SEA, RIM } from './palette';
@@ -95,9 +95,25 @@ export class BoardView {
     }
 
     /** A short drag that clears something, as cell centres in scene px, for the tutorial's hand; empty while orbs move. */
-    demoPath(): { x: number; y: number }[] {
-        if (this.state !== 'idle') return [];
-        return solve(this.board, DEMO_SOLVER).map((p) => ({ x: this.layer.x + this.center(p.col), y: this.layer.y + this.center(p.row) }));
+    /**
+     * A move that makes a match, for the tutorial: the path to drag along, and the orbs it uses where they are
+     * now (the one held, and those that end up in a line of a colour), with the cell size. The orbs it only
+     * pushes aside are left out: lit in other colours, they would muddle "three of a colour". Empty while orbs
+     * are moving.
+     */
+    demo(): { path: { x: number; y: number }[]; used: { x: number; y: number }[]; cell: number } {
+        if (this.state !== 'idle') return { path: [], used: [], cell: this.cell };
+        const path = simplestMatch(this.board, DEMO_SOLVER.maxSteps) ?? solve(this.board, DEMO_SOLVER);
+        const after = follow(this.board, path);
+        // Where each orb of the board after the move is now: the same drag, on positions.
+        const from = follow(
+            this.board.map((row, r) => row.map((_, c) => r * COLS + c)),
+            path,
+        ).map((row) => row.map((i): Pos => ({ row: Math.floor(i! / COLS), col: i! % COLS })));
+        const used = new Map<string, Pos>();
+        for (const p of [...path.slice(0, 1), ...findMatchGroups(after).flat().map((q) => from[q.row][q.col])]) used.set(`${p.row},${p.col}`, p);
+        const point = (p: Pos) => ({ x: this.layer.x + this.center(p.col), y: this.layer.y + this.center(p.row) });
+        return { path: path.map(point), used: [...used.values()].map(point), cell: this.cell };
     }
 
     private center(index: number) {
