@@ -3,6 +3,7 @@ import { COIN_KEY, TIMING, UI_FONT } from '../config';
 import { ECONOMY } from '../core/economy';
 import { formatCoins } from '../core/format';
 import { FISH_GLYPH_KEY } from './hudArt';
+import { AQUA_FACE, DEEP_SEA, OUTLINE, PILL_RIM, PILL_RING, RIM, TEXT_OUTLINE } from './palette';
 
 // Sizes in CSS px.
 const EDGE = 8;
@@ -10,8 +11,6 @@ const PILL_HEIGHT = 40;
 const PILL_PADDING = 14;
 const PILL_GAP = 8;
 const PILL_MIN_WIDTH = 120;
-const PILL_RING = 3;
-const PILL_RIM = 3;
 const COIN_ICON = 30;
 const VALUE_SIZE = 24;
 const SMALL_VALUE_SIZE = 18;
@@ -29,12 +28,7 @@ const COMBO_TOP = 96;
 const SPARKS = 50;
 
 // The pills match the settings panel and the board tray: navy ring, white rim, aqua face.
-const RING_COLOR = 0x0b5f8a;
-const RIM_COLOR = 0xffffff;
-const FACE_COLOR = 0x1f9fd0;
-const TRACK_COLOR = 0x0b4f75;
 const PROGRESS_COLOR = 0x8be35f;
-const OUTLINE = '#0b4f75';
 const GOLD_FILL = ['#fff7b0', '#ffc93c', '#ff8c1a'];
 const GOLD_OUTLINE = '#7a2e00';
 const POP_OUTLINE = '#8a4b00';
@@ -75,18 +69,18 @@ export function drawPill(g: Phaser.GameObjects.Graphics, x: number, y: number, w
     const glossInset = inner + faceH * 0.4;
     return g
         .clear()
-        .fillStyle(RING_COLOR)
+        .fillStyle(DEEP_SEA)
         .fillRoundedRect(x, y, w, h, h / 2)
-        .fillStyle(RIM_COLOR)
+        .fillStyle(RIM)
         .fillRoundedRect(x + ring, y + ring, w - 2 * ring, h - 2 * ring, h / 2 - ring)
-        .fillStyle(FACE_COLOR)
+        .fillStyle(AQUA_FACE)
         .fillRoundedRect(x + inner, y + inner, w - 2 * inner, faceH, faceH / 2)
         .fillStyle(0xffffff, 0.25)
         .fillRoundedRect(x + glossInset, y + inner + faceH * 0.1, w - 2 * glossInset, faceH * 0.35, (faceH * 0.35) / 2);
 }
 
 /** The coin counter's sizes, for other screens that show the balance the same way. */
-export const COIN_PILL = { height: PILL_HEIGHT, padding: PILL_PADDING, gap: PILL_GAP, minWidth: PILL_MIN_WIDTH, icon: COIN_ICON, value: VALUE_SIZE, outline: OUTLINE };
+export const COIN_PILL = { height: PILL_HEIGHT, padding: PILL_PADDING, gap: PILL_GAP, minWidth: PILL_MIN_WIDTH, icon: COIN_ICON, value: VALUE_SIZE, outline: TEXT_OUTLINE };
 
 export function goldText(text: Phaser.GameObjects.Text, size: number, px: number) {
     text.setFontSize(size * px)
@@ -167,9 +161,9 @@ export class Hud {
         this.width = width;
         this.height = height;
         this.px = px;
-        this.coinValue.setFontSize(VALUE_SIZE * px).setStroke(OUTLINE, 5 * px);
-        this.fishValue.setFontSize(SMALL_VALUE_SIZE * px).setStroke(OUTLINE, 4 * px);
-        this.levelValue.setFontSize(SMALL_VALUE_SIZE * px).setStroke(OUTLINE, 4 * px);
+        this.coinValue.setFontSize(VALUE_SIZE * px).setStroke(TEXT_OUTLINE, 5 * px);
+        this.fishValue.setFontSize(SMALL_VALUE_SIZE * px).setStroke(TEXT_OUTLINE, 4 * px);
+        this.levelValue.setFontSize(SMALL_VALUE_SIZE * px).setStroke(TEXT_OUTLINE, 4 * px);
         this.coinIcon.setDisplaySize(COIN_ICON * px, COIN_ICON * px);
         const fishH = (FISH_ICON * px * this.fishIcon.height) / this.fishIcon.width;
         this.fishIcon.setDisplaySize(FISH_ICON * px, fishH);
@@ -316,9 +310,9 @@ export class Hud {
         const start = -Math.PI / 2;
         this.level
             .clear()
-            .fillStyle(RING_COLOR)
+            .fillStyle(DEEP_SEA)
             .fillCircle(cx, cy, r)
-            .lineStyle(track, TRACK_COLOR)
+            .lineStyle(track, OUTLINE)
             .beginPath()
             .arc(cx, cy, r - track / 2 - PILL_RING * px * 0.5, 0, Math.PI * 2)
             .strokePath();
@@ -332,9 +326,9 @@ export class Hud {
         }
         const faceR = r - track - PILL_RING * px;
         this.level
-            .fillStyle(RIM_COLOR)
+            .fillStyle(RIM)
             .fillCircle(cx, cy, faceR)
-            .fillStyle(FACE_COLOR)
+            .fillStyle(AQUA_FACE)
             .fillCircle(cx, cy, faceR - PILL_RIM * px)
             .fillStyle(0xffffff, 0.25)
             .fillEllipse(cx, cy - faceR * 0.45, faceR * 1.1, faceR * 0.5);

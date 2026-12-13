@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { UI_FONT } from '../config';
 import { readMs, reducedMotion } from '../motion';
 import { goldText } from './Hud';
+import { TEXT_OUTLINE } from './palette';
 
 // Something unlocked (docs/core-design.md「解鎖條件」): its picture pops in the middle of the tank over
 // turning rays with gold twinkles, "新朋友！" above and its name below. It is a gift, so it stays until the
@@ -31,8 +32,6 @@ const BREATHE_SCALE = 1.06;
 const BREATHE_MS = 700;
 /** Between one gift leaving and the next popping up. */
 const NEXT_GAP_MS = 200;
-
-const TEXT_OUTLINE = '#0b4f75';
 
 export interface Celebration {
     texture: string;

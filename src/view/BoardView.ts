@@ -14,6 +14,7 @@ import {
 import { type SolverOptions, solve } from '../core/solver';
 import { TIMING } from '../config';
 import { orbTextureKey } from './orbArt';
+import { DEEP_SEA, RIM } from './palette';
 import type { OrbSkin } from '../core/content';
 
 export interface BoardHooks {
@@ -41,8 +42,6 @@ const TRAY_RING = 4;
 const TRAY_RIM = 4;
 const TRAY_PADDING = 6;
 const TRAY_RADIUS = 20;
-const TRAY_RING_COLOR = 0x0b5f8a;
-const TRAY_RIM_COLOR = 0xffffff;
 const TRAY_FILL_COLOR = 0xc9f1fc;
 const CELL_LIGHT: [number, number] = [0xffffff, 0.6];
 const CELL_DARK: [number, number] = [0x8fd3ea, 0.45];
@@ -157,9 +156,9 @@ export class BoardView {
         const inner = ring + rim;
         this.tray
             .clear()
-            .fillStyle(TRAY_RING_COLOR)
+            .fillStyle(DEEP_SEA)
             .fillRoundedRect(trayX, trayY, trayW, trayH, radius)
-            .fillStyle(TRAY_RIM_COLOR)
+            .fillStyle(RIM)
             .fillRoundedRect(trayX + ring, trayY + ring, trayW - 2 * ring, trayH - 2 * ring, radius - ring)
             .fillStyle(TRAY_FILL_COLOR)
             .fillRoundedRect(trayX + inner, trayY + inner, trayW - 2 * inner, trayH - 2 * inner, radius - inner);

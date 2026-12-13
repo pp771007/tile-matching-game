@@ -1,5 +1,7 @@
 // Small pictures drawn in the canvas next to numbers, as SVG so they stay sharp (docs/visual-style.md).
 
+import { TEXT_OUTLINE } from './palette';
+
 /** Texture size in device pixels. */
 const ART_SIZE = 128;
 
@@ -14,7 +16,7 @@ const COIN_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" wi
 <ellipse cx="20" cy="18" rx="8" ry="4" transform="rotate(-35 20 18)" fill="#fff" opacity=".85"/>
 <circle cx="45" cy="46" r="2.2" fill="#fff" opacity=".8"/></svg>`;
 
-const GLYPH = 'fill="#fff" stroke="#0b4f75" stroke-width="3.5" stroke-linejoin="round" paint-order="stroke fill"';
+const GLYPH = `fill="#fff" stroke="${TEXT_OUTLINE}" stroke-width="3.5" stroke-linejoin="round" paint-order="stroke fill"`;
 const FISH_VIEW = { x: 4, y: 4, w: 60, h: 50 };
 
 /**
@@ -26,7 +28,7 @@ const FISH_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${FISH_VIEW.x
 <path ${GLYPH} d="M21 19C23 9 35 7 40 18Z"/>
 <path ${GLYPH} d="M8 33C8 22 18 15 29 15C40 15 47 23 47 33C47 43 40 51 29 51C18 51 8 44 8 33Z"/>
 <path ${GLYPH} d="M27 34C32 32 37 35 37 40C33 42 28 40 27 34Z"/>
-<circle cx="19.5" cy="28.5" r="5" fill="#0b4f75"/><circle cx="18" cy="27" r="1.9" fill="#fff"/></svg>`;
+<circle cx="19.5" cy="28.5" r="5" fill="${TEXT_OUTLINE}"/><circle cx="18" cy="27" r="1.9" fill="#fff"/></svg>`;
 
 /** Base64, the only data URL form Phaser's loader decodes. The SVGs here are plain ASCII, which btoa needs. */
 export const svgDataUrl = (svg: string) => `data:image/svg+xml;base64,${btoa(svg)}`;

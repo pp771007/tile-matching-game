@@ -10,6 +10,7 @@ import { PageDrag, type Step, stepRound } from '../core/gesture';
 import { SHARED_AXIS_MS, SHARED_AXIS_SLIDE, STANDARD_EASE, readMs, reducedMotion } from '../motion';
 import { UnlockBanner } from './UnlockBanner';
 import { uiScale } from '../screenSplit';
+import { DEEP_SEA, OUTLINE, TEXT_OUTLINE } from './palette';
 
 // The aquarium hall (docs/core-design.md「海洋館」): a seaside lot with ten plots along a boardwalk.
 // Built parts stand there with visitors strolling between them; the one being built is a ghost in a
@@ -60,9 +61,6 @@ const GHOST_LATER = 0.2;
 const OUTLINE_NEXT = 0.95;
 const OUTLINE_LATER = 0.45;
 
-const NAVY = 0x0b5f8a;
-const OUTLINE = '#0b4f75';
-const BAR_TRACK = 0x0b4f75;
 const BAR_FILL = 0x8be35f;
 const GHOST = 0xffffff;
 const SILHOUETTE = 0x12304a;
@@ -344,7 +342,7 @@ export class HallScene extends Phaser.Scene {
             .text(box.centerX, box.bottom + (LABEL_ROOM / 2 + 2) * px, part.name, { fontFamily: UI_FONT, color: '#ffffff' })
             .setOrigin(0.5)
             .setFontSize(LABEL_SIZE * px)
-            .setStroke(OUTLINE, 5 * px)
+            .setStroke(TEXT_OUTLINE, 5 * px)
             .setAlpha(built || index === this.built ? 1 : 0.75);
         this.over.add(label);
 
@@ -355,7 +353,7 @@ export class HallScene extends Phaser.Scene {
             const y = box.bottom + (LABEL_ROOM + 3) * px;
             const bar = this.add.graphics();
             bar.fillStyle(0xffffff).fillRoundedRect(x - 2 * px, y - 2 * px, w + 4 * px, (BAR_H + 4) * px, ((BAR_H + 4) / 2) * px);
-            bar.fillStyle(BAR_TRACK).fillRoundedRect(x, y, w, BAR_H * px, (BAR_H / 2) * px);
+            bar.fillStyle(OUTLINE).fillRoundedRect(x, y, w, BAR_H * px, (BAR_H / 2) * px);
             const share = paid / hallPartPrice(index);
             if (share > 0) bar.fillStyle(BAR_FILL).fillRoundedRect(x, y, Math.max(BAR_H * px, w * share), BAR_H * px, (BAR_H / 2) * px);
             this.over.add(bar);
@@ -452,7 +450,7 @@ export class HallScene extends Phaser.Scene {
             .text(plot.box.centerX, plot.box.centerY, `送你 ${plot.part.gives}`, { fontFamily: UI_FONT, color: '#ffffff', align: 'center' })
             .setOrigin(0.5)
             .setFontSize(GIFT_SIZE * px)
-            .setStroke(OUTLINE, 6 * px)
+            .setStroke(TEXT_OUTLINE, 6 * px)
             .setWordWrapWidth(Math.max(plot.box.width * 1.3, 150 * px), true);
         gift.setX(Phaser.Math.Clamp(gift.x, gift.width / 2 + EDGE * px, this.scale.width - gift.width / 2 - EDGE * px));
         gift.setScale(0.5);
@@ -496,7 +494,7 @@ export class HallScene extends Phaser.Scene {
             .text(width / 2, (TOP - 12) * px, `${have} / ${exhibit.species.length}`, { fontFamily: UI_FONT, color: '#ffffff' })
             .setOrigin(0.5, 0)
             .setFontSize(COUNT_SIZE * px)
-            .setStroke(OUTLINE, 5 * px);
+            .setStroke(TEXT_OUTLINE, 5 * px);
         box.add([title, count]);
 
         // The windows, as large as fit between the title and the floor: every number of columns is tried,
@@ -574,7 +572,7 @@ export class HallScene extends Phaser.Scene {
         box.add(water);
         const g = this.add.graphics();
         g.fillStyle(0xffffff, 0.2).fillRoundedRect(x + w * 0.08, y + h * 0.06, w * 0.5, h * 0.08, h * 0.04);
-        g.lineStyle(8 * px, NAVY).strokeRoundedRect(x - 2 * px, y - 2 * px, w + 4 * px, h + 4 * px, r);
+        g.lineStyle(8 * px, DEEP_SEA).strokeRoundedRect(x - 2 * px, y - 2 * px, w + 4 * px, h + 4 * px, r);
         g.lineStyle(3 * px, 0xffffff).strokeRoundedRect(x + 1 * px, y + 1 * px, w - 2 * px, h - 2 * px, r - 2 * px);
         box.add(g);
 
@@ -609,7 +607,7 @@ export class HallScene extends Phaser.Scene {
                 align: 'center',
             })
             .setOrigin(0.5, 0)
-            .setStroke(OUTLINE, 5 * px);
+            .setStroke(TEXT_OUTLINE, 5 * px);
         // Chinese wraps at any character, which can cut a word in two: shrink to one line first.
         const size = (have ? LABEL_SIZE : HINT_SIZE) * px;
         name.setFontSize(size);

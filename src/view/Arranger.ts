@@ -34,6 +34,7 @@ import { type PlacedDecor, decorInDrawer, inDrawer } from '../core/progress';
 import type { Aquarium, TankFish } from './Aquarium';
 import { BoardView } from './BoardView';
 import { ARRANGE_TOOLS, type ArrangeTool, arrangeToolKey } from './arrangeArt';
+import { AQUA_FACE, DEEP_SEA, DEEP_SEA_TEXT, TEXT_OUTLINE } from './palette';
 
 export interface ArrangerHooks {
     /** Something was placed, moved or put away: save, and update the fish count. */
@@ -80,13 +81,10 @@ const CARRY_ALPHA = 0.85;
 const TOAST_FADE_MS = 400;
 const POP_MS = 200;
 
-const NAVY = 0x0b5f8a;
-const OUTLINE = '#0b4f75';
 const CARD_FACE = 0xf4fcff;
 const CARD_BORDER = 0xbfe9f7;
 const CARD_LIP = 0x9fd3e6;
 const TAB_FACE = 0xffffff;
-const TAB_FACE_ON = 0x1f9fd0;
 const GREEN_FACE = 0x3cbf5a;
 const GREEN_LIP = 0x1d7a37;
 const DROP_GLOW = 0xffd166;
@@ -164,7 +162,7 @@ export class Arranger {
         this.cellClip = new Phaser.GameObjects.Rectangle(scene, 0, 0, 1, 1, 0xffffff).setOrigin(0, 0);
         this.cells.enableFilters();
         this.cells.filters!.external.addMask(this.cellClip);
-        this.hint = text('#0b5f8a');
+        this.hint = text(DEEP_SEA_TEXT);
         this.tabLabels = PAGES.map((k) => text().setText(PAGE_LABELS[k]));
         this.tabArt = PAGES.map(() => [0, 1].map(() => scene.add.image(0, 0, '__DEFAULT')));
         this.doneLabel = text().setText('完成');
@@ -340,7 +338,7 @@ export class Arranger {
         PAGES.forEach((k, i) => {
             const r = this.tabRects[i];
             const on = k === this.kind;
-            this.card(g, r, on ? TAB_FACE_ON : TAB_FACE, NAVY, NAVY, 12 * px, on);
+            this.card(g, r, on ? AQUA_FACE : TAB_FACE, DEEP_SEA, DEEP_SEA, 12 * px, on);
             const sink = on ? (LIP - 1) * px : 0;
             // A tab narrowed for a small phone shrinks what is on it alike, so the picture and word don't touch.
             const fit = r.w / (TAB_W * px);
@@ -357,8 +355,8 @@ export class Arranger {
             });
             this.tabLabels[i]
                 .setFontSize(LABEL_SIZE * px * fit)
-                .setStroke(OUTLINE, on ? 4 * px : 0)
-                .setColor(on ? '#ffffff' : '#0b5f8a')
+                .setStroke(TEXT_OUTLINE, on ? 4 * px : 0)
+                .setColor(on ? '#ffffff' : DEEP_SEA_TEXT)
                 .setOrigin(1, 0.5)
                 .setPosition(r.x + r.w - TAB_PAD * px, cy);
         });
@@ -395,7 +393,7 @@ export class Arranger {
                 this.cells.add(img);
             }
             const badge = this.scene.add
-                .text(r.x + r.w - 3 * px, r.y + 3 * px, `×${item.count}`, { fontFamily: UI_FONT, color: '#ffffff', backgroundColor: '#0b5f8a' })
+                .text(r.x + r.w - 3 * px, r.y + 3 * px, `×${item.count}`, { fontFamily: UI_FONT, color: '#ffffff', backgroundColor: DEEP_SEA_TEXT })
                 .setOrigin(1, 0)
                 .setFontSize(BADGE_SIZE * px)
                 .setPadding(5 * px, 1 * px, 5 * px, 1 * px);
@@ -414,7 +412,7 @@ export class Arranger {
         if (key) this.cells.add(this.scene.add.image(r.x + r.w / 2, r.y + 5 * px + ph / 2, key).setDisplaySize(pw, ph));
         this.cells.add(
             this.scene.add
-                .text(r.x + r.w / 2, r.y + r.h - 5 * px, name, { fontFamily: UI_FONT, color: '#0b5f8a' })
+                .text(r.x + r.w / 2, r.y + r.h - 5 * px, name, { fontFamily: UI_FONT, color: DEEP_SEA_TEXT })
                 .setOrigin(0.5, 1)
                 .setFontSize(CAPTION_SIZE * px),
         );
@@ -459,14 +457,14 @@ export class Arranger {
         const g = this.scene.add.graphics();
         this.tools.add(g);
         for (const { tool, rect } of this.toolRects) {
-            this.card(g, rect, CARD_FACE, NAVY, NAVY, 12 * px);
+            this.card(g, rect, CARD_FACE, DEEP_SEA, DEEP_SEA, 12 * px);
             const icon = this.scene.add.image(rect.x + rect.w / 2, rect.y + rect.h / 2, arrangeToolKey(tool));
             icon.setDisplaySize(chip * 0.7, chip * 0.7);
             const name = this.scene.add
                 .text(rect.x + rect.w / 2, rect.y + rect.h + 3 * px, TOOL_LABELS[tool], { fontFamily: UI_FONT, color: '#ffffff' })
                 .setOrigin(0.5, 0)
                 .setFontSize(TOOL_LABEL * px)
-                .setStroke(OUTLINE, 4 * px);
+                .setStroke(TEXT_OUTLINE, 4 * px);
             this.tools.add([icon, name]);
         }
         this.tools.setVisible(true).setScale(1);
@@ -636,7 +634,7 @@ export class Arranger {
             .text(at.x, at.y, message, { fontFamily: UI_FONT, color: '#ffffff' })
             .setOrigin(0.5)
             .setFontSize(TOAST_SIZE * px)
-            .setStroke(OUTLINE, 6 * px);
+            .setStroke(TEXT_OUTLINE, 6 * px);
         this.scene.tweens.add({ targets: text, y: at.y - 30 * px, alpha: { from: 1, to: 0 }, delay: readMs(message), duration: TOAST_FADE_MS, onComplete: () => text.destroy() });
     }
 

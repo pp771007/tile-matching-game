@@ -6,6 +6,7 @@
 import Phaser from 'phaser';
 import { UI_FONT } from '../config';
 import { MESSAGE_MIN_MS, readMs, reducedMotion } from '../motion';
+import { AQUA_FACE, DEEP_SEA, PILL_RIM, PILL_RING, RIM, TEXT_OUTLINE } from './palette';
 
 export interface TankSwitcherHooks {
     show(index: number): void;
@@ -20,8 +21,6 @@ export interface TankSwitcherHooks {
 const PILL_H = 36;
 const SLOT = 30;
 const PAD = 8;
-const RING = 3;
-const RIM = 3;
 const DOT = 5;
 const DOT_ON = 7;
 const PLUS = 10;
@@ -29,9 +28,6 @@ const CHEVRON = 6;
 /** The pill's centre, as a share of the tank height: on the frame's dark base below the sand. */
 const BASE_Y = 0.955;
 
-const RING_COLOR = 0x0b5f8a;
-const RIM_COLOR = 0xffffff;
-const FACE_COLOR = 0x1f9fd0;
 const OFF_ALPHA = 0.55;
 const PLUS_FACE = 0x3cbf5a;
 
@@ -43,7 +39,6 @@ const NAME_GAP = 6;
 const NAME_FADE_MS = 300;
 /** Typed names may hold characters the game's own font leaves out: the page's fallbacks draw those. */
 const NAME_FONT = `${UI_FONT}, 'Microsoft JhengHei', 'PingFang TC', sans-serif`;
-const NAME_OUTLINE = '#0b4f75';
 
 type Slot = { kind: 'prev' } | { kind: 'next' } | { kind: 'tank'; index: number } | { kind: 'buy' };
 
@@ -76,7 +71,7 @@ export class TankSwitcher {
         const { scene, px } = this;
         this.nameTimer?.remove();
         scene.tweens.killTweensOf([this.plate, this.name]);
-        this.name.setText(name).setFontSize(NAME_SIZE * px).setStroke(NAME_OUTLINE, 5 * px);
+        this.name.setText(name).setFontSize(NAME_SIZE * px).setStroke(TEXT_OUTLINE, 5 * px);
         this.drawPlate();
         this.plate.setAlpha(1);
         this.name.setAlpha(1);
@@ -103,10 +98,10 @@ export class TankSwitcher {
         this.name.setPosition(cx, cy);
         this.plate
             .clear()
-            .fillStyle(RING_COLOR)
+            .fillStyle(DEEP_SEA)
             .fillRoundedRect(cx - w / 2, cy - h / 2, w, h, h / 2)
-            .fillStyle(FACE_COLOR)
-            .fillRoundedRect(cx - w / 2 + RING * px, cy - h / 2 + RING * px, w - 2 * RING * px, h - 2 * RING * px, h / 2 - RING * px);
+            .fillStyle(AQUA_FACE)
+            .fillRoundedRect(cx - w / 2 + PILL_RING * px, cy - h / 2 + PILL_RING * px, w - 2 * PILL_RING * px, h - 2 * PILL_RING * px, h / 2 - PILL_RING * px);
         this.plateRect = new Phaser.Geom.Rectangle(cx - w / 2, cy - h / 2, w, h);
     }
 
@@ -122,7 +117,7 @@ export class TankSwitcher {
         Object.assign(this, { width, height, px });
         this.draw();
         if (this.name.text) {
-            this.name.setFontSize(NAME_SIZE * px).setStroke(NAME_OUTLINE, 5 * px);
+            this.name.setFontSize(NAME_SIZE * px).setStroke(TEXT_OUTLINE, 5 * px);
             this.drawPlate();
         }
     }
@@ -154,18 +149,18 @@ export class TankSwitcher {
         this.slots = slots.map((slot, i) => ({ slot, x: x0 + PAD * px + (i + 0.5) * SLOT * px }));
 
         const g = this.g.clear();
-        const ring = RING * px;
-        const inner = ring + RIM * px;
-        g.fillStyle(RING_COLOR).fillRoundedRect(x0, this.top, w, h, h / 2);
-        g.fillStyle(RIM_COLOR).fillRoundedRect(x0 + ring, this.top + ring, w - 2 * ring, h - 2 * ring, h / 2 - ring);
-        g.fillStyle(FACE_COLOR).fillRoundedRect(x0 + inner, this.top + inner, w - 2 * inner, h - 2 * inner, h / 2 - inner);
+        const ring = PILL_RING * px;
+        const inner = ring + PILL_RIM * px;
+        g.fillStyle(DEEP_SEA).fillRoundedRect(x0, this.top, w, h, h / 2);
+        g.fillStyle(RIM).fillRoundedRect(x0 + ring, this.top + ring, w - 2 * ring, h - 2 * ring, h / 2 - ring);
+        g.fillStyle(AQUA_FACE).fillRoundedRect(x0 + inner, this.top + inner, w - 2 * inner, h - 2 * inner, h / 2 - inner);
         for (const { slot, x } of this.slots) {
             if (slot.kind === 'tank') {
                 const on = slot.index === this.current;
-                if (on) g.fillStyle(RING_COLOR).fillCircle(x, cy, (DOT_ON + 1.5) * px);
+                if (on) g.fillStyle(DEEP_SEA).fillCircle(x, cy, (DOT_ON + 1.5) * px);
                 g.fillStyle(0xffffff, on ? 1 : OFF_ALPHA).fillCircle(x, cy, (on ? DOT_ON : DOT) * px);
             } else if (slot.kind === 'buy') {
-                g.fillStyle(RING_COLOR).fillCircle(x, cy, (PLUS + 2) * px);
+                g.fillStyle(DEEP_SEA).fillCircle(x, cy, (PLUS + 2) * px);
                 g.fillStyle(PLUS_FACE).fillCircle(x, cy, PLUS * px);
                 g.fillStyle(0xffffff);
                 g.fillRoundedRect(x - 6 * px, cy - 1.75 * px, 12 * px, 3.5 * px, 1.5 * px);

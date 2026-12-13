@@ -2,6 +2,7 @@
 // gold accent #ffd166 / #8a4b00, button blue, primary green). Plain ASCII, for svgDataUrl.
 
 import { svgDataUrl } from './hudArt';
+import { DEEP_SEA_TEXT } from './palette';
 
 export const LEVEL_ART_SIZE = 256;
 
@@ -45,7 +46,7 @@ export const PLATE_H = 60;
 /** The extra fish shows on a number plate like the fish count's (visual-style「數字牌」), and flies into it. */
 const PLATE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 60" width="${PLATE_W * 2}" height="${PLATE_H * 2}"><defs>
 <linearGradient id="face" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4fd0f5"/><stop offset="1" stop-color="#1684aa"/></linearGradient></defs>
-<rect x="1" y="1" width="158" height="58" rx="29" fill="#0b5f8a"/>
+<rect x="1" y="1" width="158" height="58" rx="29" fill="${DEEP_SEA_TEXT}"/>
 <rect x="5.5" y="5.5" width="149" height="49" rx="24.5" fill="#ffffff"/>
 <rect x="10" y="10" width="140" height="40" rx="20" fill="url(#face)"/>
 <rect x="28" y="13" width="104" height="12" rx="6" fill="#ffffff" opacity="0.28"/></svg>`;

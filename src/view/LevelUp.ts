@@ -3,6 +3,7 @@ import { UI_FONT } from '../config';
 import { MESSAGE_MIN_MS } from '../motion';
 import { FISH_GLYPH_KEY } from './hudArt';
 import { PLATE_H, PLATE_W } from './levelUpArt';
+import { TEXT_OUTLINE } from './palette';
 
 // The tank grew (docs/core-design.md「介面」, docs/visual-style.md「動態」): the tank lights up from the
 // surface, bubbles rush up from the sand, a medal with the new level pops in the middle over turning
@@ -38,8 +39,6 @@ const FLY_AT_MS = MESSAGE_MIN_MS;
 const FLY_MS = 300;
 /** The plate leaves a little after the medal, so the two don't fly as one lump. */
 const PLATE_LAG_MS = 90;
-
-const TEXT_OUTLINE = '#0b4f75';
 
 export interface LevelUpTargets {
     /** The level ring: centre and diameter. */

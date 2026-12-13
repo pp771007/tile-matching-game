@@ -2,12 +2,13 @@
 // (docs/visual-style.md「介面圖示」). Each is one concept and used nowhere else.
 
 import { svgDataUrl } from './hudArt';
+import { AQUA_FACE, TEXT_OUTLINE, cssColor } from './palette';
 
 /** Texture size in device pixels. */
 const ART_SIZE = 128;
 
-const GLYPH = 'fill="#1f9fd0" stroke="#0b4f75" stroke-width="3.5" stroke-linejoin="round" paint-order="stroke fill"';
-const PALE = 'fill="#ffffff" stroke="#0b4f75" stroke-width="3.5" stroke-linejoin="round" paint-order="stroke fill"';
+const GLYPH = `fill="${cssColor(AQUA_FACE)}" stroke="${TEXT_OUTLINE}" stroke-width="3.5" stroke-linejoin="round" paint-order="stroke fill"`;
+const PALE = `fill="#ffffff" stroke="${TEXT_OUTLINE}" stroke-width="3.5" stroke-linejoin="round" paint-order="stroke fill"`;
 const svg = (body: string) =>
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="${ART_SIZE}" height="${ART_SIZE}">${body}</svg>`;
 
@@ -21,7 +22,7 @@ const TOOL_SVG: Record<ArrangeTool, string> = {
     // A mirror line with a shape pointing away on either side.
     flip: svg(
         `<path ${GLYPH} d="M27 14L27 50L7 32Z"/><path ${PALE} d="M37 14L37 50L57 32Z"/>` +
-            `<rect x="29.5" y="8" width="5" height="48" rx="2.5" fill="#0b4f75"/>`,
+            `<rect x="29.5" y="8" width="5" height="48" rx="2.5" fill="${TEXT_OUTLINE}"/>`,
     ),
     // The blue card moves in front.
     forward: svg(`<path ${PALE} d="${BACK_CARD}"/><path ${GLYPH} d="${FRONT_CARD}"/>`),
