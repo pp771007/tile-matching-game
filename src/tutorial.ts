@@ -184,7 +184,11 @@ export class Tutorial {
 
     private mark(): CoachMark | null {
         const host = this.host;
-        const button = (id: string): CoachMark['hand'] => ({ kind: 'tap', at: centre(rectOf(document.getElementById(id)!)) });
+        // At the button's round icon, not its middle: the label under the icon stays readable.
+        const button = (id: string): CoachMark['hand'] => {
+            const el = document.getElementById(id)!;
+            return { kind: 'tap', at: centre(rectOf(el.querySelector('svg') ?? el)) };
+        };
         switch (this.step) {
             case 'drag':
                 return { spot: host.cells(), line: LINES.drag, hand: { kind: 'drag', path: () => host.demoPath() } };

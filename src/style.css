@@ -1293,10 +1293,9 @@ button.feed-card:active {
     transform: scaleX(-1);
 }
 
+/* Placed under the left button column by coach.ts. */
 #coachSkip {
     position: absolute;
-    top: calc(env(safe-area-inset-top) + 10px);
-    right: 10px;
     pointer-events: auto;
 }
 

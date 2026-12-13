@@ -35,6 +35,13 @@ const TAP_MS = 1100;
 const DRAG_STEP_MS = 380;
 const DRAG_HOLD_MS = 260;
 const DRAG_REST_MS = 700;
+/**
+ * A tapping hand leans in from the side, so it covers neither the button's label under the icon nor the
+ * name under a card's picture. Degrees from upright.
+ */
+const TAP_TILT_DEG = 50;
+/** 略過 sits under the column of buttons on the left, clear of the coin counter and the level ring. */
+const SKIP_GAP = 10;
 
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -44,6 +51,7 @@ export class Coach {
     private readonly ring = byId('coachRing');
     private readonly hand = byId('coachHand');
     private readonly line = byId('coachLine');
+    private readonly skip = byId('coachSkip');
     private mark: CoachMark | null = null;
     private loop: Animation | null = null;
 
@@ -64,8 +72,14 @@ export class Coach {
         this.line.textContent = mark.line;
         this.line.hidden = mark.line === '';
         this.placeLine(s);
+        this.placeSkip();
         this.home();
         this.play(mark.hand);
+    }
+
+    private placeSkip() {
+        const column = byId('hudLeft').getBoundingClientRect();
+        Object.assign(this.skip.style, { top: `${column.bottom + SKIP_GAP}px`, left: `${column.left}px` });
     }
 
     hide() {
@@ -124,10 +138,11 @@ export class Coach {
         const flip = first !== undefined && this.screenX(first.x) > window.innerWidth / 2;
         this.hand.classList.toggle('flip', flip);
         const tipX = flip ? 1 - TIP.x : TIP.x;
-        const at = (p: Point, scale = 1) => `translate(${p.x - tipX * w}px, ${p.y - TIP.y * h}px) scale(${scale})`;
+        const tilt = move.kind === 'tap' ? (flip ? TAP_TILT_DEG : -TAP_TILT_DEG) : 0;
+        const at = (p: Point, scale = 1) => `translate(${p.x - tipX * w}px, ${p.y - TIP.y * h}px) rotate(${tilt}deg) scale(${scale})`;
         this.hand.style.transformOrigin = `${tipX * 100}% ${TIP.y * 100}%`;
         if (move.kind === 'tap') {
-            const off = { x: move.at.x + (flip ? -1 : 1) * w * 0.25, y: move.at.y + h * 0.3 };
+            const off = { x: move.at.x + (flip ? -1 : 1) * w * 0.35, y: move.at.y + h * 0.15 };
             this.loop = this.hand.animate(
                 [
                     { transform: at(off), opacity: 1 },
