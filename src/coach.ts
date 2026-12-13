@@ -75,7 +75,7 @@ export class Coach {
         this.shade.setAttribute('d', s ? `M0 0H${w}V${h}H0Z${roundedRect(s)}` : '');
         Object.assign(this.ring.style, s ? { display: 'block', left: `${s.x}px`, top: `${s.y}px`, width: `${s.w}px`, height: `${s.h}px` } : { display: 'none' });
 
-        this.line.textContent = mark.line;
+        this.line.replaceChildren(...lineParts(mark.line));
         this.line.hidden = mark.line === '';
         this.placeLine(s);
         this.placeSkip();
@@ -126,9 +126,14 @@ export class Coach {
         const st = this.line.style;
         const z = shownUiScale();
         st.top = st.bottom = '';
+        const above = s !== null && s.y + s.h / 2 > window.innerHeight / 2;
         if (!s) st.top = '40%';
-        else if (s.y + s.h / 2 > window.innerHeight / 2) st.bottom = `${(window.innerHeight - s.y) / z + LINE_GAP}px`;
+        else if (above) st.bottom = `${(window.innerHeight - s.y) / z + LINE_GAP}px`;
         else st.top = `${(s.y + s.h) / z + LINE_GAP}px`;
+        // The tail points at the spot: the bubble is centred on the screen, so it goes off centre by as much.
+        this.line.classList.toggle('tail-down', s !== null && above);
+        this.line.classList.toggle('tail-up', s !== null && !above);
+        if (s) st.setProperty('--tail-dx', `${(s.x + s.w / 2 - window.innerWidth / 2) / z}px`);
     }
 
     private stop() {
@@ -183,6 +188,17 @@ export class Coach {
         this.loop = this.arrow.animate(frames, { duration: total, easing: 'linear' });
         this.loop.onfinish = () => this.play(move);
     }
+}
+
+/** A line's text, with a button's name in 「」 made a gold plate (the brackets give way to the plate). */
+function lineParts(line: string): Node[] {
+    return line.split(/「(.+?)」/).map((part, i) => {
+        if (i % 2 === 0) return document.createTextNode(part);
+        const key = document.createElement('span');
+        key.className = 'coach-key';
+        key.textContent = part;
+        return key;
+    });
 }
 
 const padded = (s: Spot): Spot => ({ x: s.x - SPOT_PAD, y: s.y - SPOT_PAD, w: s.w + 2 * SPOT_PAD, h: s.h + 2 * SPOT_PAD });

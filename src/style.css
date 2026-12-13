@@ -1275,8 +1275,12 @@ button.feed-card:active {
     }
 }
 
-/* A plate, like the undo bar: one line, never broken inside a word. */
+/*
+ * A speech bubble whose tail points at the lit spot (coach.ts sets the side and --tail-dx): a window's light
+ * face, white rim and navy ring, standing on a lip. One line, never broken inside a word.
+ */
 .coach-line {
+    --tail-dx: 0px;
     position: absolute;
     left: 50%;
     transform: translateX(-50%);
@@ -1284,18 +1288,93 @@ button.feed-card:active {
     /* Zoomed (see #hudLeft above), and zoom scales viewport units too. */
     max-width: calc(100vw / var(--ui-scale, 1) - 24px);
     width: max-content;
-    padding: 8px 18px;
+    padding: 9px 20px;
     border: 3px solid #ffffff;
-    border-radius: 18px;
-    background: linear-gradient(180deg, #1f9fd0 0%, #0b5f8a 100%);
-    box-shadow: 0 0 0 3px #0b5f8a, 0 4px 0 3px rgba(4, 30, 52, 0.4);
-    color: #ffffff;
+    border-radius: 20px;
+    background: linear-gradient(180deg, #ffffff 0%, #d6f3fc 100%);
+    box-shadow: 0 0 0 3px #0b5f8a, 0 5px 0 3px rgba(4, 30, 52, 0.45);
+    color: #0b4f75;
     font-size: 19px;
     text-align: center;
     word-break: keep-all;
-    -webkit-text-stroke: 4px #0b4f75;
-    paint-order: stroke fill;
+    -webkit-text-stroke: 0.8px #0b4f75;
     animation: coach-pop 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/*
+ * The tail, on the side facing the spot: the bubble's ring, rim and face drawn as one triangle. Its top 2 px
+ * reach into the bubble and paint over the rim and ring where the two meet, so they join without a seam.
+ */
+.coach-line::after {
+    content: '';
+    position: absolute;
+    left: clamp(24px, calc(50% + var(--tail-dx)), calc(100% - 24px));
+    width: 30px;
+    height: 22px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -2 30 22'%3E%3Cpath d='M1 3H29L15 19Z' fill='%230b5f8a' stroke='%230b5f8a' stroke-width='1.5' stroke-linejoin='round'/%3E%3Cpath d='M2.4 0H27.6L15 14.45Z' fill='%23ffffff'/%3E%3Cpath d='M4.6 -2H25.4L15 9.9Z' fill='%23d6f3fc'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+    filter: drop-shadow(0 5px 0 rgba(4, 30, 52, 0.45));
+}
+
+.coach-line.tail-down::after {
+    top: calc(100% - 2px);
+    transform: translateX(-50%);
+}
+
+/* Pointing up it meets the bubble's white top, and drops no lip of its own. */
+.coach-line.tail-up::after {
+    bottom: calc(100% - 2px);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -2 30 22'%3E%3Cpath d='M1 3H29L15 19Z' fill='%230b5f8a' stroke='%230b5f8a' stroke-width='1.5' stroke-linejoin='round'/%3E%3Cpath d='M2.4 0H27.6L15 14.45Z' fill='%23ffffff'/%3E%3Cpath d='M4.6 -2H25.4L15 9.9Z' fill='%23ffffff'/%3E%3C/svg%3E");
+    filter: none;
+    transform: translateX(-50%) scaleY(-1);
+}
+
+/* A button's name in a line is a small gold plate, so it reads as the thing to press. */
+.coach-key {
+    display: inline-block;
+    margin: 0 4px;
+    padding: 0 9px;
+    border: 2px solid #ffffff;
+    border-radius: 999px;
+    background: linear-gradient(180deg, #ffe27a 0%, #ffb020 100%);
+    box-shadow: 0 0 0 2px #8a4b00;
+    color: #ffffff;
+    -webkit-text-stroke: 3px #8a4b00;
+    paint-order: stroke fill;
+}
+
+/* Skipping is the way out, not the thing to do: a dark see-through plate that gives way to the lit spot. */
+.skip-button {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    padding: 5px 13px 5px 9px;
+    border: 2px solid rgba(255, 255, 255, 0.9);
+    border-radius: 999px;
+    background: rgba(4, 30, 52, 0.6);
+    box-shadow: 0 3px 0 rgba(4, 30, 52, 0.55);
+    color: #ffffff;
+    font: inherit;
+    font-size: 16px;
+    -webkit-text-stroke: 3px #0b4f75;
+    paint-order: stroke fill;
+    cursor: pointer;
+    white-space: nowrap;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.skip-button svg {
+    width: 20px;
+    height: 14px;
+    fill: #ffffff;
+    stroke: #0b4f75;
+    stroke-width: 2.5;
+    stroke-linejoin: round;
+    paint-order: stroke fill;
+}
+
+.skip-button:active {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 rgba(4, 30, 52, 0.55);
 }
 
 @keyframes coach-pop {
@@ -1585,6 +1664,7 @@ button.feed-card:active {
  */
 @media (hover: hover) and (pointer: fine) {
     .game-button,
+    .skip-button,
     .hud-button,
     .close-button,
     button.shop-item,
@@ -1594,6 +1674,7 @@ button.feed-card:active {
     }
 
     .game-button:not(:disabled):hover,
+    .skip-button:hover,
     .hud-button:hover,
     .close-button:hover,
     [role='tab']:not([aria-selected='true']):hover {
