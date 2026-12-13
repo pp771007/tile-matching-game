@@ -9,6 +9,7 @@ import { cue } from '../audio/Sfx';
 import { PageDrag, type Step, stepRound } from '../core/gesture';
 import { SHARED_AXIS_MS, SHARED_AXIS_SLIDE, STANDARD_EASE, readMs, reducedMotion } from '../motion';
 import { UnlockBanner } from './UnlockBanner';
+import { uiScale } from '../screenSplit';
 
 // The aquarium hall (docs/core-design.md「海洋館」): a seaside lot with ten plots along a boardwalk.
 // Built parts stand there with visitors strolling between them; the one being built is a ghost in a
@@ -117,7 +118,10 @@ interface Walker {
 
 export class HallScene extends Phaser.Scene {
     private hooks!: HallHooks;
+    /** One CSS px of the interface, which grows with the screen (screenSplit.ts uiScale). */
     private px = 1;
+    /** One CSS px of the page: for turning pointer positions into the CSS px gestures are measured in. */
+    private cssPx = 1;
     private map!: Phaser.GameObjects.Container;
     private exhibit: Phaser.GameObjects.Container | null = null;
     private plots: Plot[] = [];
@@ -169,10 +173,10 @@ export class HallScene extends Phaser.Scene {
                 this.press = null;
                 return;
             }
-            this.press = this.exhibit ? new PageDrag(p.x / this.px, p.y / this.px, p.event.timeStamp) : null;
+            this.press = this.exhibit ? new PageDrag(p.x / this.cssPx, p.y / this.cssPx, p.event.timeStamp) : null;
         });
         for (const key of ['keydown-ENTER', 'keydown-SPACE']) this.input.keyboard?.on(key, () => this.banner.release());
-        this.input.on('pointermove', (p: Phaser.Input.Pointer) => this.press?.move(p.x / this.px, p.y / this.px, p.event.timeStamp));
+        this.input.on('pointermove', (p: Phaser.Input.Pointer) => this.press?.move(p.x / this.cssPx, p.y / this.cssPx, p.event.timeStamp));
         this.input.on('pointerup', (p: Phaser.Input.Pointer) => this.release(p));
         this.input.keyboard?.on('keydown-LEFT', () => this.stepRoom(-1));
         this.input.keyboard?.on('keydown-RIGHT', () => this.stepRoom(1));
@@ -209,7 +213,8 @@ export class HallScene extends Phaser.Scene {
     }
 
     private layout() {
-        this.px = 1 / this.scale.zoom;
+        this.cssPx = 1 / this.scale.zoom;
+        this.px = uiScale(this.scale.width / this.cssPx, this.scale.height / this.cssPx) * this.cssPx;
         this.banner.layout(this.scale.width, this.scale.height, this.px);
         this.drawMap();
         if (this.exhibit) this.openExhibit(this.exhibit.getData('part') as HallPart);
@@ -361,7 +366,7 @@ export class HallScene extends Phaser.Scene {
             this.tap(p.x, p.y);
             return;
         }
-        const step = press.end(p.x / this.px, this.scale.width / this.px);
+        const step = press.end(p.x / this.cssPx, this.scale.width / this.cssPx);
         if (step !== 0) this.stepRoom(step);
     }
 

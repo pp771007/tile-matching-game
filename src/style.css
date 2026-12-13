@@ -342,6 +342,20 @@ body.title .play-only {
     stroke-width: 3.5;
 }
 
+/*
+ * The page's own controls grow with the screen as the canvas's do (screenSplit.ts uiScale): on a phone
+ * the scale is 1. Zoom scales their offsets too, so places set from script are divided by it.
+ */
+#hudLeft,
+#backButton,
+#photoButton,
+#rail,
+.panel,
+#coachSkip,
+.coach-line {
+    zoom: var(--ui-scale, 1);
+}
+
 /* Settings, and the hall under it, down the tank's left: a taller label pushes the hall down. */
 #hudLeft {
     position: absolute;
@@ -1242,7 +1256,8 @@ button.feed-card:active {
     left: 50%;
     transform: translateX(-50%);
     box-sizing: border-box;
-    max-width: calc(100vw - 24px);
+    /* Zoomed (see #hudLeft above), and zoom scales viewport units too. */
+    max-width: calc(100vw / var(--ui-scale, 1) - 24px);
     width: max-content;
     padding: 8px 18px;
     border: 3px solid #ffffff;

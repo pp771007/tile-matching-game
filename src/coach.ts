@@ -1,7 +1,9 @@
 // The tutorial's coach marks (docs/core-design.md「新手教學」): the page dims except one spot, a hand
-// shows what to do there, one line says it, and "略過" waits top right. Works like driver.js: the shade
-// is an SVG path with a hole cut out (even-odd fill), so taps on the dimmed part stop at the shade and
+// shows what to do there, one line says it, and "略過" waits under the left buttons. Works like driver.js: the
+// shade is an SVG path with a hole cut out (even-odd fill), so taps on the dimmed part stop at the shade and
 // taps in the hole reach whatever is under it, canvas or button alike. Everything here is CSS px.
+
+import { shownUiScale } from './screenSplit';
 
 export interface Point {
     x: number;
@@ -77,9 +79,11 @@ export class Coach {
         this.play(mark.hand);
     }
 
+    /** Zoomed by the interface scale, which zooms its offsets too: page px are divided by it. */
     private placeSkip() {
+        const s = shownUiScale();
         const column = byId('hudLeft').getBoundingClientRect();
-        Object.assign(this.skip.style, { top: `${column.bottom + SKIP_GAP}px`, left: `${column.left}px` });
+        Object.assign(this.skip.style, { top: `${column.bottom / s + SKIP_GAP}px`, left: `${column.left / s}px` });
     }
 
     hide() {
@@ -116,10 +120,11 @@ export class Coach {
     /** Above the spot when it is in the lower half, below it otherwise; mid screen with no spot. */
     private placeLine(s: Spot | null) {
         const st = this.line.style;
+        const z = shownUiScale();
         st.top = st.bottom = '';
         if (!s) st.top = '40%';
-        else if (s.y + s.h / 2 > window.innerHeight / 2) st.bottom = `${window.innerHeight - s.y + LINE_GAP}px`;
-        else st.top = `${s.y + s.h + LINE_GAP}px`;
+        else if (s.y + s.h / 2 > window.innerHeight / 2) st.bottom = `${(window.innerHeight - s.y) / z + LINE_GAP}px`;
+        else st.top = `${(s.y + s.h) / z + LINE_GAP}px`;
     }
 
     private stop() {

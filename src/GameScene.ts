@@ -12,7 +12,7 @@ import {
     feedTextureKey,
     fishTextureKey,
 } from './config';
-import { COLOR_COUNT, COLS, ROWS } from './core/board';
+import { COLOR_COUNT } from './core/board';
 import {
     DECORATIONS,
     DEFAULT_SKIN,
@@ -39,6 +39,7 @@ import { type Progress, VOLUME_MAX, parseProgress, serializeProgress } from './c
 import { Music } from './audio/Music';
 import { registerServiceWorker } from './pwa';
 import type { SaveStore } from './saveStore';
+import { applyUiScale, splitScreen, uiScale } from './screenSplit';
 import { Ui, byId, hideLoading, placeRail, showGameControls, showLoadingProgress } from './ui';
 import { Aquarium, type BesideTank } from './view/Aquarium';
 import { Arranger } from './view/Arranger';
@@ -58,11 +59,7 @@ import { tankPreviewTexture, tankPreviewUrl } from './view/tankPreview';
 import { TitleScreen } from './view/TitleScreen';
 import { fullScreen, keepScreenOn, sharePhoto } from './viewing';
 
-/** Landscape: the tank is at least this share of the screen height wide. */
-const TANK_MIN_WIDTH_SHARE = 0.75;
-/** Portrait: the board takes at most this share of the screen height. */
-const BOARD_MAX_HEIGHT_SHARE = 0.5;
-/** CSS px: the right-hand buttons' gap below the level ring and fish count, and from the tank's edges. */
+/** CSS px at phone size: the right-hand buttons' gap below the level ring and fish count, and from the tank's edges. */
 const RAIL_GAP = 12;
 const RAIL_EDGE = 8;
 /** Feed the tutorial puts in the tank when the first fish would find none (after a reload mid-step). */
@@ -123,6 +120,8 @@ export class GameScene extends Phaser.Scene {
     private tutorial!: Tutorial;
     /** Where the tank is drawn (canvas px): top left beside the board in play, centred on the screen when watching. */
     private tankRect = { x: 0, y: 0, w: 1, h: 1 };
+    /** screenSplit.ts uiScale: how many times its phone size the interface is drawn. */
+    private uiScale = 1;
     /** Watching the tank (觀賞): the board and the HUD put away, the tank as big as the screen allows. */
     private viewing = false;
     private viewClosed: (() => void) | null = null;
@@ -923,27 +922,18 @@ export class GameScene extends Phaser.Scene {
     // ---- layout and frames ---------------------------------------------
 
     /**
-     * Landscape: tank left, board right. Portrait: tank on top, board below.
-     * The board's region is sized from its own 6:5 shape and the tank takes the rest,
-     * so the board fills its side instead of leaving a gap; the limits keep the
-     * square tank picture from being squeezed too thin.
+     * The tank and board share the screen (screenSplit.ts). `px` is one CSS px, for the tank and the board;
+     * `ui` is one CSS px of the interface drawn over them, which grows with the screen (uiScale).
      */
     private layout() {
         const { width, height } = this.scale;
         const px = 1 / this.scale.zoom;
-        const tray = 2 * BoardView.TRAY_INSET * px;
-        let tank: { w: number; h: number };
-        let boardX = 0;
-        let boardY = 0;
-        if (width > height) {
-            const boardW = Math.min(((height - tray) * COLS) / ROWS + tray, width - height * TANK_MIN_WIDTH_SHARE);
-            tank = { w: width - boardW, h: height };
-            boardX = tank.w;
-        } else {
-            const boardH = Math.min(((width - tray) * ROWS) / COLS + tray, height * BOARD_MAX_HEIGHT_SHARE);
-            tank = { w: width, h: height - boardH };
-            boardY = tank.h;
-        }
+        this.uiScale = uiScale(width / px, height / px);
+        applyUiScale(this.uiScale);
+        const ui = this.uiScale * px;
+        const { tank, board } = splitScreen(width, height, 2 * BoardView.TRAY_INSET * px);
+        const boardX = board.x;
+        const boardY = board.y;
 
         this.tankRect = this.viewing ? viewRect(width, height) : { x: 0, y: 0, ...tank };
         const shown = this.tankRect;
@@ -951,13 +941,13 @@ export class GameScene extends Phaser.Scene {
         this.viewBackdrop.setSize(width, height);
         this.viewFlash.setPosition(shown.x, shown.y).setSize(shown.w, shown.h);
         this.board.layout(boardX, boardY, width - boardX, height - boardY, px);
-        this.arranger.layout({ x: 0, y: 0, w: tank.w, h: tank.h }, { x: boardX, y: boardY, w: width - boardX, h: height - boardY }, px);
-        this.hud.layout(tank.w, tank.h, px);
-        this.levelUp.layout(tank.w, tank.h, px);
-        this.unlockBanner.layout(tank.w, tank.h, px);
+        this.arranger.layout({ x: 0, y: 0, w: tank.w, h: tank.h }, { x: boardX, y: boardY, w: width - boardX, h: height - boardY }, ui);
+        this.hud.layout(tank.w, tank.h, ui);
+        this.levelUp.layout(tank.w, tank.h, ui);
+        this.unlockBanner.layout(tank.w, tank.h, ui);
         this.tutorial?.relayout();
-        this.switcher.layout(tank.w, tank.h, px);
-        this.title?.layout(width, height, tank.w, tank.h, px);
+        this.switcher.layout(tank.w, tank.h, ui);
+        this.title?.layout(width, height, tank.w, tank.h, ui);
         this.placeHudSides();
     }
 
@@ -969,7 +959,8 @@ export class GameScene extends Phaser.Scene {
         if (left.width > 0) this.hud.setLeftInset(left.right * px);
         const { width, height } = this.scale;
         const tank = this.tankRect;
-        placeRail(this.hud.rightColumnBottom() / px + RAIL_GAP, (width - tank.w) / px + RAIL_EDGE, (height - tank.h) / px + RAIL_EDGE);
+        const s = this.uiScale;
+        placeRail(this.hud.rightColumnBottom() / px + RAIL_GAP * s, (width - tank.w) / px + RAIL_EDGE * s, (height - tank.h) / px + RAIL_EDGE * s, s);
     }
 
     // ---- watching the tank (觀賞) ------------------------------------------

@@ -147,11 +147,12 @@ export function showGameControls() {
 
 /** Keeps the button column on the tank's right edge, ending where the tank does (CSS px). */
 /** `top`: below the level ring and the fish count, which move on narrow screens. */
-export function placeRail(top: number, right: number, bottom: number) {
+/** In CSS px of the page; the rail is zoomed by `scale` (screenSplit.ts), which zooms its offsets too. */
+export function placeRail(top: number, right: number, bottom: number, scale: number) {
     const rail = byId('rail');
-    rail.style.setProperty('--rail-top', `${top}px`);
-    rail.style.setProperty('--rail-right', `${right}px`);
-    rail.style.setProperty('--rail-bottom', `${bottom}px`);
+    rail.style.setProperty('--rail-top', `${top / scale}px`);
+    rail.style.setProperty('--rail-right', `${right / scale}px`);
+    rail.style.setProperty('--rail-bottom', `${bottom / scale}px`);
 }
 
 const coinIcon = () => Object.assign(document.createElement('img'), { src: COIN_ART, alt: '', className: 'coin-icon' });
