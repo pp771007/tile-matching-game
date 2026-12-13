@@ -130,6 +130,25 @@ const startPlaying = async (page) => {
 };
 
 /**
+ * A fish's name tag (nameTag.ts): the fish swim, so taps go across the tank's open water, row by row, until
+ * one hits a fish, a few times over as they move. The water between the button columns, under the coin plate,
+ * on a phone held upright.
+ */
+async function tapAFish(page, viewport) {
+    const STEP = 0.04;
+    const ROUNDS = 3;
+    for (let round = 0; round < ROUNDS; round++) {
+        for (let y = 0.14; y < 0.46; y += STEP) {
+            for (let x = 0.34; x < 0.68; x += STEP) {
+                await page.mouse.click(viewport.width * x, viewport.height * y);
+                if (await page.locator('#nameTag').isVisible()) return true;
+            }
+        }
+    }
+    return false;
+}
+
+/**
  * The drawer's 改裝 tab, drawn in the canvas (view/Arranger.ts): the third of three tabs that share the
  * width 完成 leaves, along the top of the board's tray.
  */
@@ -198,6 +217,8 @@ for (const [suffix, viewport, zoom] of [['', PHONE, false], ['-zoom', SMALL_PHON
     page = await open(viewport, { progress: midGame(), zoom });
     await startPlaying(page);
     await shot(page, `04-main-mid-game${suffix}`);
+    if (await tapAFish(page, viewport)) await shot(page, `04b-name-tag${suffix}`);
+    else console.log(`04b-name-tag${suffix}: no fish was hit, no shot`);
     await page.locator('#settingsButton').click();
     await shot(page, `05-settings${suffix}`);
     // Every optional row at once, as a phone browser that can't install by itself shows them.
