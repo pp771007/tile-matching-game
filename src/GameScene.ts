@@ -863,11 +863,13 @@ export class GameScene extends Phaser.Scene {
         const t = this.tankRect;
         const corner = this.toPage(t.x, t.y);
         const far = this.toPage(t.x + t.w, t.y + t.h);
+        // The water under the coin plate and the level ring: a tag there would cover them. Watching hides them.
+        const top = this.viewing ? corner.y : this.toPage(0, this.hud.rightColumnBottom()).y;
         return {
             x: this.toPage(at.x, 0).x,
             top: this.toPage(0, at.y - at.r).y,
             bottom: this.toPage(0, at.y + at.r).y,
-            tank: { left: corner.x, top: corner.y, right: far.x, bottom: far.y },
+            tank: { left: corner.x, top, right: far.x, bottom: far.y },
         };
     }
 

@@ -107,8 +107,9 @@ export class NameTag {
         st.left = `${centre / z}px`;
         st.setProperty('--tail-dx', `${(at.x - centre) / z}px`);
         if (this.below) {
+            // A fish up among the coin plate and the level ring: the tag stays under them, the tail reaching up.
             st.bottom = '';
-            st.top = `${at.bottom / z + TAIL + GAP}px`;
+            st.top = `${Math.max(at.bottom / z + GAP, at.tank.top / z + EDGE) + TAIL}px`;
         } else {
             st.top = '';
             st.bottom = `${(window.innerHeight - at.top) / z + TAIL + GAP}px`;
