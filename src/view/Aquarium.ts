@@ -775,6 +775,13 @@ export class Aquarium {
         return null;
     }
 
+    /** Where a creature is on the scene, and how big; null once it has left this tank. */
+    whereIs(fish: TankFish): { x: number; y: number; r: number } | null {
+        const c = fish as Creature;
+        if (!this.creatures.includes(c)) return null;
+        return { x: this.layer.x + c.x, y: this.layer.y + c.y, r: this.radius(c) };
+    }
+
     /** Lifts a creature out of the water (it is being carried). */
     takeFish(fish: TankFish) {
         const c = fish as Creature;

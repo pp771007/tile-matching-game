@@ -133,6 +133,8 @@ export type HallPartId = (typeof HALL_PART_IDS)[number];
 export interface Species {
     id: string;
     name: string;
+    /** One line about it, on the name tag a tap on it shows (docs/core-design.md「看魚」): short enough to read in the tag's time. */
+    about: string;
     /** Not in the shop until this happens; then the first one is a gift. */
     unlock?: Unlock;
     /** public/images/水族/<file>: the whole creature, as the shop shows it. */
@@ -153,50 +155,50 @@ export interface Species {
 }
 
 export const SPECIES: readonly Species[] = [
-    { id: 'clownfish', name: '小丑魚', file: '小丑魚.webp', band: 'middle', motion: 'swim', speed: 1.5, size: 0.9, priceSlot: 0 },
-    { id: 'hermit_crab', name: '寄居蟹', file: '寄居蟹.webp', rig: HERMIT_CRAB_RIG, band: 'floor', motion: 'walk', speed: 0.5, size: 0.8, priceSlot: 1 },
-    { id: 'starfish', name: '海星', file: '海星.webp', band: 'floor', motion: 'crawl', speed: 0.3, size: 0.9, priceSlot: 2 },
-    { id: 'neon_tetra', name: '霓虹燈魚', file: '霓虹燈魚.webp', band: 'anywhere', motion: 'swim', speed: 2.1, size: 0.7, priceSlot: 3 },
-    { id: 'sardine', name: '沙丁魚', file: '沙丁魚.webp', band: 'anywhere', motion: 'swim', speed: 2, size: 0.85, priceSlot: 4 },
-    { id: 'shrimp', name: '小蝦', file: '小蝦.webp', band: 'floor', motion: 'walk', speed: 0.6, size: 0.7, priceSlot: 5 },
-    { id: 'butterflyfish', name: '蝴蝶魚', file: '蝴蝶魚.webp', band: 'top', motion: 'swim', speed: 1.4, size: 1, priceSlot: 6 },
-    { id: 'goldfish', name: '金魚', file: '金魚.webp', band: 'middle', motion: 'swim', speed: 1.2, size: 0.9, priceSlot: 7 },
-    { id: 'angelfish', name: '神仙魚', file: '神仙魚.webp', band: 'middle', motion: 'swim', speed: 1.8, size: 0.95, priceSlot: 8 },
-    { id: 'sea_slug', name: '海蛞蝓', file: '海蛞蝓.webp', band: 'floor', motion: 'crawl', speed: 0.25, size: 0.85, priceSlot: 9 },
-    { id: 'crab', name: '螃蟹', file: '螃蟹.webp', rig: CRAB_RIG, band: 'floor', motion: 'walk', speed: 0.6, size: 0.9, priceSlot: 10 },
-    { id: 'betta', unlock: { kind: 'sameColor', orbs: 10, hint: '一次消掉 10 顆同色珠' }, name: '鬥魚', file: '神仙魚2.webp', band: 'middle', motion: 'swim', speed: 1.6, size: 0.95, priceSlot: 11 },
-    { id: 'seahorse', name: '海馬', file: '海馬.webp', band: 'middle', motion: 'seahorse', speed: 0.7, size: 0.85, priceSlot: 12 },
-    { id: 'axolotl', name: '六角恐龍', file: '六角恐龍.webp', band: 'floor', motion: 'walk', speed: 0.5, size: 0.95, priceSlot: 13 },
-    { id: 'pufferfish', name: '河豚', file: '河豚.webp', band: 'middle', motion: 'hover', speed: 1, size: 1, priceSlot: 14 },
-    { id: 'boxfish', name: '箱河豚', file: '箱河豚.webp', band: 'middle', motion: 'hover', speed: 0.9, size: 0.9, priceSlot: 15 },
-    { id: 'sea_urchin', name: '海膽', file: '海膽.webp', band: 'floor', motion: 'crawl', speed: 0.15, size: 0.8, priceSlot: 16 },
-    { id: 'pufferfish_gold', unlock: { kind: 'colorTotal', color: ORB.yellow, orbs: 1000, hint: '消掉 1000 顆黃珠' }, name: '金紋河豚', file: '河豚2.webp', band: 'middle', motion: 'hover', speed: 1.2, size: 1.05, priceSlot: 17 },
-    { id: 'flounder', name: '比目魚', file: '比目魚.webp', band: 'floor', motion: 'crawl', speed: 0.35, size: 1, priceSlot: 18 },
-    { id: 'parrotfish', name: '鸚哥魚', file: '鸚哥魚.webp', band: 'middle', motion: 'swim', speed: 1.4, size: 1.05, priceSlot: 19 },
-    { id: 'koi', name: '錦鯉', file: '錦鯉.webp', band: 'middle', motion: 'swim', speed: 1.2, size: 1.05, priceSlot: 20 },
-    { id: 'lanternfish', unlock: { kind: 'night', hint: '晚上才會出現' }, name: '燈籠魚', file: '燈籠魚.webp', band: 'lower', motion: 'swim', speed: 1, size: 1, priceSlot: 21 },
-    { id: 'lionfish', unlock: { kind: 'combo', combo: 8, hint: '轉出 8 COMBO' }, name: '獅子魚', file: '獅子魚.webp', band: 'middle', motion: 'swim', speed: 1.3, size: 1, priceSlot: 22 },
-    { id: 'jellyfish', unlock: { kind: 'colorTotal', color: ORB.blue, orbs: 1000, hint: '消掉 1000 顆藍珠' }, name: '水母', file: '水母.webp', band: 'top', motion: 'jelly', speed: 0.8, size: 1.1, priceSlot: 23 },
-    { id: 'octopus', name: '章魚', file: '章魚.webp', band: 'lower', motion: 'jelly', speed: 0.7, size: 1.05, priceSlot: 24 },
-    { id: 'nautilus', name: '鸚鵡螺', file: '鸚鵡螺.webp', band: 'middle', motion: 'hover', speed: 0.8, size: 0.95, priceSlot: 25 },
+    { id: 'clownfish', name: '小丑魚', about: '住在海葵裡，被刺也不怕', file: '小丑魚.webp', band: 'middle', motion: 'swim', speed: 1.5, size: 0.9, priceSlot: 0 },
+    { id: 'hermit_crab', name: '寄居蟹', about: '長大了就搬進更大的殼', file: '寄居蟹.webp', rig: HERMIT_CRAB_RIG, band: 'floor', motion: 'walk', speed: 0.5, size: 0.8, priceSlot: 1 },
+    { id: 'starfish', name: '海星', about: '斷了一隻手還會再長回來', file: '海星.webp', band: 'floor', motion: 'crawl', speed: 0.3, size: 0.9, priceSlot: 2 },
+    { id: 'neon_tetra', name: '霓虹燈魚', about: '身上那條藍線會閃閃發光', file: '霓虹燈魚.webp', band: 'anywhere', motion: 'swim', speed: 2.1, size: 0.7, priceSlot: 3 },
+    { id: 'sardine', name: '沙丁魚', about: '成千上萬一起游，像一團銀雲', file: '沙丁魚.webp', band: 'anywhere', motion: 'swim', speed: 2, size: 0.85, priceSlot: 4 },
+    { id: 'shrimp', name: '小蝦', about: '整天用小腳撿東西吃', file: '小蝦.webp', band: 'floor', motion: 'walk', speed: 0.6, size: 0.7, priceSlot: 5 },
+    { id: 'butterflyfish', name: '蝴蝶魚', about: '尾巴的黑點是假眼睛，騙敵人用', file: '蝴蝶魚.webp', band: 'top', motion: 'swim', speed: 1.4, size: 1, priceSlot: 6 },
+    { id: 'goldfish', name: '金魚', about: '記性其實很好，記得住好幾個月', file: '金魚.webp', band: 'middle', motion: 'swim', speed: 1.2, size: 0.9, priceSlot: 7 },
+    { id: 'angelfish', name: '神仙魚', about: '身體扁扁的，最會躲在水草間', file: '神仙魚.webp', band: 'middle', motion: 'swim', speed: 1.8, size: 0.95, priceSlot: 8 },
+    { id: 'sea_slug', name: '海蛞蝓', about: '沒有殼的海螺，顏色超鮮豔', file: '海蛞蝓.webp', band: 'floor', motion: 'crawl', speed: 0.25, size: 0.85, priceSlot: 9 },
+    { id: 'crab', name: '螃蟹', about: '習慣橫著走，鉗子是牠的筷子', file: '螃蟹.webp', rig: CRAB_RIG, band: 'floor', motion: 'walk', speed: 0.6, size: 0.9, priceSlot: 10 },
+    { id: 'betta', unlock: { kind: 'sameColor', orbs: 10, hint: '一次消掉 10 顆同色珠' }, name: '鬥魚', about: '會在水面吐泡泡築巢', file: '神仙魚2.webp', band: 'middle', motion: 'swim', speed: 1.6, size: 0.95, priceSlot: 11 },
+    { id: 'seahorse', name: '海馬', about: '是海馬爸爸懷寶寶', file: '海馬.webp', band: 'middle', motion: 'seahorse', speed: 0.7, size: 0.85, priceSlot: 12 },
+    { id: 'axolotl', name: '六角恐龍', about: '一輩子都保持寶寶的模樣', file: '六角恐龍.webp', band: 'floor', motion: 'walk', speed: 0.5, size: 0.95, priceSlot: 13 },
+    { id: 'pufferfish', name: '河豚', about: '嚇到就吸水脹成一顆球', file: '河豚.webp', band: 'middle', motion: 'hover', speed: 1, size: 1, priceSlot: 14 },
+    { id: 'boxfish', name: '箱河豚', about: '身體像一個硬硬的小盒子', file: '箱河豚.webp', band: 'middle', motion: 'hover', speed: 0.9, size: 0.9, priceSlot: 15 },
+    { id: 'sea_urchin', name: '海膽', about: '用刺下面的小管腳慢慢走', file: '海膽.webp', band: 'floor', motion: 'crawl', speed: 0.15, size: 0.8, priceSlot: 16 },
+    { id: 'pufferfish_gold', unlock: { kind: 'colorTotal', color: ORB.yellow, orbs: 1000, hint: '消掉 1000 顆黃珠' }, name: '金紋河豚', about: '身上的金紋每一隻都不一樣', file: '河豚2.webp', band: 'middle', motion: 'hover', speed: 1.2, size: 1.05, priceSlot: 17 },
+    { id: 'flounder', name: '比目魚', about: '兩隻眼睛都長在同一邊', file: '比目魚.webp', band: 'floor', motion: 'crawl', speed: 0.35, size: 1, priceSlot: 18 },
+    { id: 'parrotfish', name: '鸚哥魚', about: '會啃珊瑚，拉出來的是白沙', file: '鸚哥魚.webp', band: 'middle', motion: 'swim', speed: 1.4, size: 1.05, priceSlot: 19 },
+    { id: 'koi', name: '錦鯉', about: '可以活好幾十年', file: '錦鯉.webp', band: 'middle', motion: 'swim', speed: 1.2, size: 1.05, priceSlot: 20 },
+    { id: 'lanternfish', unlock: { kind: 'night', hint: '晚上才會出現' }, name: '燈籠魚', about: '身上有一排會發光的小點', file: '燈籠魚.webp', band: 'lower', motion: 'swim', speed: 1, size: 1, priceSlot: 21 },
+    { id: 'lionfish', unlock: { kind: 'combo', combo: 8, hint: '轉出 8 COMBO' }, name: '獅子魚', about: '背上的長刺有毒，別碰', file: '獅子魚.webp', band: 'middle', motion: 'swim', speed: 1.3, size: 1, priceSlot: 22 },
+    { id: 'jellyfish', unlock: { kind: 'colorTotal', color: ORB.blue, orbs: 1000, hint: '消掉 1000 顆藍珠' }, name: '水母', about: '沒有腦，也沒有心臟', file: '水母.webp', band: 'top', motion: 'jelly', speed: 0.8, size: 1.1, priceSlot: 23 },
+    { id: 'octopus', name: '章魚', about: '有三顆心臟，血是藍色的', file: '章魚.webp', band: 'lower', motion: 'jelly', speed: 0.7, size: 1.05, priceSlot: 24 },
+    { id: 'nautilus', name: '鸚鵡螺', about: '比恐龍還早就住在海裡', file: '鸚鵡螺.webp', band: 'middle', motion: 'hover', speed: 0.8, size: 0.95, priceSlot: 25 },
     // Drawn upright like the seahorse, so it sways the same way.
-    { id: 'moray_eel', unlock: { kind: 'decorInTank', decor: 'shipwreck', hint: '好像喜歡沉船' }, name: '海鰻', file: '海鰻.webp', band: 'lower', motion: 'seahorse', speed: 0.6, size: 1, priceSlot: 26 },
-    { id: 'anglerfish', unlock: { kind: 'feed', feed: 'moon', hint: '撒了月光飼料牠才會來' }, name: '鮟鱇魚', file: '鮟鱇魚.webp', band: 'lower', motion: 'swim', speed: 0.9, size: 1.05, priceSlot: 27 },
-    { id: 'sea_turtle', name: '海龜', file: '海龜.webp', band: 'middle', motion: 'big', speed: 1, size: 1.15, priceSlot: 28 },
-    { id: 'dolphin', unlock: { kind: 'tankLevel', level: 6, hint: '缸到 Lv6 才住得下' }, name: '海豚', file: '海豚.webp', band: 'top', motion: 'big', speed: 1.9, size: 1.2, priceSlot: 29 },
-    { id: 'swordfish', name: '劍旗魚', file: '劍旗魚.webp', band: 'middle', motion: 'big', speed: 2, size: 1.5, priceSlot: 30 },
-    { id: 'sunfish', name: '翻車魚', file: '翻車魚.webp', band: 'middle', motion: 'big', speed: 0.8, size: 1.2, priceSlot: 31 },
-    { id: 'manta_ray', name: '鬼蝠魟', file: '鬼蝠魟.webp', band: 'top', motion: 'big', speed: 1.1, size: 1.2, priceSlot: 32 },
-    { id: 'shark', name: '鯊魚', file: '鯊魚.webp', band: 'middle', motion: 'big', speed: 1.9, size: 1.1, priceSlot: 33 },
-    { id: 'narwhal', name: '獨角鯨', file: '獨角鯨.webp', band: 'top', motion: 'big', speed: 1.6, size: 1.2, priceSlot: 34 },
-    { id: 'whale', unlock: { kind: 'tankLevel', level: 10, hint: '缸到 Lv10 才住得下' }, name: '鯨魚', file: '鯨魚.webp', band: 'middle', motion: 'big', speed: 1.7, size: 1.2, priceSlot: 35 },
+    { id: 'moray_eel', unlock: { kind: 'decorInTank', decor: 'shipwreck', hint: '好像喜歡沉船' }, name: '海鰻', about: '喜歡躲在洞裡，只露出頭', file: '海鰻.webp', band: 'lower', motion: 'seahorse', speed: 0.6, size: 1, priceSlot: 26 },
+    { id: 'anglerfish', unlock: { kind: 'feed', feed: 'moon', hint: '撒了月光飼料牠才會來' }, name: '鮟鱇魚', about: '頭上的小燈是釣魚用的', file: '鮟鱇魚.webp', band: 'lower', motion: 'swim', speed: 0.9, size: 1.05, priceSlot: 27 },
+    { id: 'sea_turtle', name: '海龜', about: '會游回出生的海灘生寶寶', file: '海龜.webp', band: 'middle', motion: 'big', speed: 1, size: 1.15, priceSlot: 28 },
+    { id: 'dolphin', unlock: { kind: 'tankLevel', level: 6, hint: '缸到 Lv6 才住得下' }, name: '海豚', about: '睡覺時只睡半邊腦', file: '海豚.webp', band: 'top', motion: 'big', speed: 1.9, size: 1.2, priceSlot: 29 },
+    { id: 'swordfish', name: '劍旗魚', about: '海裡游得最快的魚之一', file: '劍旗魚.webp', band: 'middle', motion: 'big', speed: 2, size: 1.5, priceSlot: 30 },
+    { id: 'sunfish', name: '翻車魚', about: '最重的硬骨魚，愛曬太陽', file: '翻車魚.webp', band: 'middle', motion: 'big', speed: 0.8, size: 1.2, priceSlot: 31 },
+    { id: 'manta_ray', name: '鬼蝠魟', about: '張開像翅膀，在水裡滑翔', file: '鬼蝠魟.webp', band: 'top', motion: 'big', speed: 1.1, size: 1.2, priceSlot: 32 },
+    { id: 'shark', name: '鯊魚', about: '牙齒掉了會一直長新的', file: '鯊魚.webp', band: 'middle', motion: 'big', speed: 1.9, size: 1.1, priceSlot: 33 },
+    { id: 'narwhal', name: '獨角鯨', about: '那根角其實是一顆長牙', file: '獨角鯨.webp', band: 'top', motion: 'big', speed: 1.6, size: 1.2, priceSlot: 34 },
+    { id: 'whale', unlock: { kind: 'tankLevel', level: 10, hint: '缸到 Lv10 才住得下' }, name: '鯨魚', about: '用歌聲跟遠方的同伴說話', file: '鯨魚.webp', band: 'middle', motion: 'big', speed: 1.7, size: 1.2, priceSlot: 35 },
     // The rare guest only the finished hall brings (docs/core-design.md「海洋館」).
-    { id: 'winged_whale', unlock: { kind: 'hall', part: 'tower', hint: '海洋館蓋好那天會飛來' }, name: '飛鯨', file: '飛鯨.webp', band: 'top', motion: 'big', speed: 1.4, size: 1.2, priceSlot: 36 },
+    { id: 'winged_whale', unlock: { kind: 'hall', part: 'tower', hint: '海洋館蓋好那天會飛來' }, name: '飛鯨', about: '傳說牠會游到天上去', file: '飛鯨.webp', band: 'top', motion: 'big', speed: 1.4, size: 1.2, priceSlot: 36 },
     // Creatures of legend, the late collection: each comes from a long task, shown with the winged whale.
-    { id: 'sea_dragon', unlock: { kind: 'colorTotal', color: ORB.green, orbs: 1000, hint: '消掉 1000 顆綠珠' }, name: '小海龍', file: '小海龍.webp', band: 'middle', motion: 'swim', speed: 1.3, size: 1.05, priceSlot: 37 },
-    { id: 'star_jelly', unlock: { kind: 'colorTotal', color: ORB.purple, orbs: 1000, hint: '消掉 1000 顆紫珠' }, name: '星空水母', file: '星空水母.webp', band: 'top', motion: 'jelly', speed: 0.8, size: 1.1, priceSlot: 38 },
+    { id: 'sea_dragon', unlock: { kind: 'colorTotal', color: ORB.green, orbs: 1000, hint: '消掉 1000 顆綠珠' }, name: '小海龍', about: '傳說中守護珊瑚礁的小龍', file: '小海龍.webp', band: 'middle', motion: 'swim', speed: 1.3, size: 1.05, priceSlot: 37 },
+    { id: 'star_jelly', unlock: { kind: 'colorTotal', color: ORB.purple, orbs: 1000, hint: '消掉 1000 顆紫珠' }, name: '星空水母', about: '身體裡裝著一片夜空', file: '星空水母.webp', band: 'top', motion: 'jelly', speed: 0.8, size: 1.1, priceSlot: 38 },
     // Follows the anglerfish, which itself only comes for the moon feed.
-    { id: 'cat_angler', unlock: { kind: 'tapFish', species: 'anglerfish', taps: 50, hint: '鮟鱇魚好像有個朋友' }, name: '喵鮟鱇', file: '喵鮟鱇.webp', band: 'lower', motion: 'hover', speed: 0.9, size: 1, priceSlot: 39 },
+    { id: 'cat_angler', unlock: { kind: 'tapFish', species: 'anglerfish', taps: 50, hint: '鮟鱇魚好像有個朋友' }, name: '喵鮟鱇', about: '鮟鱇魚的好朋友，會喵喵叫', file: '喵鮟鱇.webp', band: 'lower', motion: 'hover', speed: 0.9, size: 1, priceSlot: 39 },
 ];
 
 const SPECIES_BY_ID = new Map(SPECIES.map((s) => [s.id, s]));

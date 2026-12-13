@@ -42,14 +42,15 @@ import { registerServiceWorker } from './pwa';
 import type { SaveStore } from './saveStore';
 import { applyUiScale, splitScreen, uiScale } from './screenSplit';
 import { SOUND_CONTROLS, Ui, byId, hideLoading, placeRail, showGameControls, showLoadingProgress } from './ui';
-import { Aquarium, type BesideTank } from './view/Aquarium';
+import { Aquarium, type BesideTank, type TankFish } from './view/Aquarium';
+import { NameTag, type TagAnchor } from './nameTag';
 import { Arranger } from './view/Arranger';
 import { ARRANGE_TOOLS, arrangeToolArt, arrangeToolKey } from './view/arrangeArt';
 import { BoardView } from './view/BoardView';
 import { Hud } from './view/Hud';
 import { LevelUp } from './view/LevelUp';
 import { TankSwitcher } from './view/TankSwitcher';
-import { UnlockBanner } from './view/UnlockBanner';
+import { type Celebration, UnlockBanner } from './view/UnlockBanner';
 import { Tutorial } from './tutorial';
 import { HALL_SCENE, type HallHooks, type HallScene } from './view/HallScene';
 import { LEVEL_ART, type LevelArtKey, levelArtUrl } from './view/levelUpArt';
@@ -137,6 +138,7 @@ export class GameScene extends Phaser.Scene {
     private levelUp!: LevelUp;
     private switcher!: TankSwitcher;
     private ui!: Ui;
+    private readonly nameTag = new NameTag();
     private title: TitleScreen | null = null;
     /** Null when the browser has no Web Audio and Phaser fell back to <audio>. */
     private music: Music | null = null;
@@ -543,6 +545,7 @@ export class GameScene extends Phaser.Scene {
     private showTank(index: number, step: Step = index > this.progress.currentTank ? 1 : -1) {
         const from = this.progress.currentTank;
         if (index === from) return;
+        this.nameTag.hide();
         cue('swish');
         this.aquarium.slideTo(step, from, () => this.switchTo(index));
     }
@@ -572,6 +575,7 @@ export class GameScene extends Phaser.Scene {
         const zoom = this.scale.zoom;
         const offset = this.tankPress!.drag.move(p.x * zoom, p.y * zoom, p.event.timeStamp);
         if (offset === null || this.progress.tanks.length < 2) return;
+        this.nameTag.hide();
         this.aquarium.drag(offset / zoom, (step) => this.besideTank(step));
     }
 
@@ -616,6 +620,7 @@ export class GameScene extends Phaser.Scene {
             this.arrangeClosed = null;
         }
         this.ui.setArranging(on);
+        this.nameTag.hide();
         this.board.setCellsVisible(!on);
         this.arranger.setActive(on);
         this.tutorial.arrangingChanged();
@@ -681,7 +686,7 @@ export class GameScene extends Phaser.Scene {
             return;
         }
         const decoration = decorationById(id)!;
-        this.unlockBanner.play({
+        this.announce({
             texture: decorTextureKey(id),
             title: '新裝飾！',
             name: decoration.name,
@@ -784,7 +789,7 @@ export class GameScene extends Phaser.Scene {
         if (gift.kind === 'fish') {
             const species = speciesById(gift.id)!;
             const tank = gift.placedIn;
-            this.unlockBanner.play({
+            this.announce({
                 texture: fishTextureKey(species.file),
                 title: '新朋友！',
                 name: species.name,
@@ -804,7 +809,7 @@ export class GameScene extends Phaser.Scene {
         }
         const decoration = decorationById(gift.id)!;
         const key = decorTextureKey(gift.id);
-        this.unlockBanner.play({
+        this.announce({
             texture: key,
             title: '新裝飾！',
             name: decoration.name,
@@ -827,6 +832,7 @@ export class GameScene extends Phaser.Scene {
         const fish = this.aquarium.fishAt(x, y);
         if (fish) {
             this.aquarium.poke(fish, x);
+            this.nameTag.show(fish.species, () => this.fishAnchor(fish));
             cue('bloop');
             this.keeper.recordTap('fish', fish.species.id);
         } else {
@@ -839,6 +845,27 @@ export class GameScene extends Phaser.Scene {
         this.checkUnlocks();
         this.saveSoon();
         return true;
+    }
+
+    /** A gift takes the middle of the tank: a name tag there would sit on top of it. */
+    private announce(c: Celebration) {
+        this.nameTag.hide();
+        this.unlockBanner.play(c);
+    }
+
+    /** A fish and the tank it swims in, on the page: where its name tag goes. */
+    private fishAnchor(fish: TankFish): TagAnchor | null {
+        const at = this.aquarium.whereIs(fish);
+        if (!at) return null;
+        const t = this.tankRect;
+        const corner = this.toPage(t.x, t.y);
+        const far = this.toPage(t.x + t.w, t.y + t.h);
+        return {
+            x: this.toPage(at.x, 0).x,
+            top: this.toPage(0, at.y - at.r).y,
+            bottom: this.toPage(0, at.y + at.r).y,
+            tank: { left: corner.x, top: corner.y, right: far.x, bottom: far.y },
+        };
     }
 
     /** Pays the time since the game last ran, then shows the report until the player collects. */
@@ -881,6 +908,7 @@ export class GameScene extends Phaser.Scene {
     private openHall() {
         if (this.inHall) return;
         this.input.enabled = false;
+        this.nameTag.hide();
         this.ui.setInHall(true);
         const hooks: HallHooks = { keeper: this.keeper, invest: (part) => this.ui.showHallSheet(part) };
         this.scene.launch(HALL_SCENE, hooks);

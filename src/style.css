@@ -1339,6 +1339,31 @@ button.feed-card:active {
     left: 50%;
 }
 
+/* A fish's name tag (nameTag.ts): the name, and a smaller line about it under. Taps go through to the tank. */
+.name-tag {
+    padding: 7px 18px;
+    pointer-events: none;
+    transition: opacity 0.15s;
+}
+
+.name-tag.leaving {
+    opacity: 0;
+}
+
+.name-tag b,
+.name-tag span {
+    display: block;
+}
+
+.name-tag b {
+    font-weight: normal;
+}
+
+.name-tag span {
+    font-size: 15px;
+    -webkit-text-stroke: 0.5px #0b4f75;
+}
+
 /*
  * The tail, on the side facing the spot: the bubble's ring, rim and face drawn as one triangle. Its top 2 px
  * reach into the bubble and paint over the rim and ring where the two meet, so they join without a seam.
