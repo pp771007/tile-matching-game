@@ -42,6 +42,8 @@ function expectInside(inner: { x: number; y: number; width: number; height: numb
 }
 
 const SCREEN = { x: 0, y: 0, width: 360, height: 620 };
+/** Where the tank ends and the board begins: the board takes (360 − 40) × 5/6 + 40 px of the height. */
+const TANK_BOTTOM = SCREEN.height - Math.min(((SCREEN.width - 40) * 5) / 6 + 40, SCREEN.height / 2);
 /** A day-time start for the page's clock (core/unlocks.ts: night brings a fish of its own). */
 const NOON = new Date(2026, 0, 1, 12);
 
@@ -105,6 +107,10 @@ test('settings stay reachable with enlarged system text', async ({ page }, testI
     await expect(page.locator('#coach')).toBeHidden();
     await expect(page.locator('#settingsButton')).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath('main.png') });
+    // The right-hand buttons stay in the tank: what does not fit goes to a second column, not onto the board.
+    for (const button of await page.locator('#rail > :visible').all()) {
+        expect((await button.boundingBox())!.y + (await button.boundingBox())!.height).toBeLessThanOrEqual(TANK_BOTTOM);
+    }
 
     await page.locator('#settingsButton').click();
     // Show every optional row so the dialog is as tall as it ever gets.
@@ -113,6 +119,10 @@ test('settings stay reachable with enlarged system text', async ({ page }, testI
     });
     await page.screenshot({ path: testInfo.outputPath('settings.png') });
     await expectReachable(page, '#settingsPage', '#settingsPage h2', '#versionLabel');
+    // A row's name is one word: it is not broken over two lines (自動轉 / 珠速度).
+    expect(
+        await page.locator('label[for="autoPlaySpeed"]').evaluate((el) => el.getBoundingClientRect().height < 2 * parseFloat(getComputedStyle(el).fontSize)),
+    ).toBe(true);
     await page.locator('#settingsPage [data-close]').click();
 
     // The shop, with a purchase made so the undo bar is showing too.
@@ -140,8 +150,10 @@ test('settings stay reachable with enlarged system text', async ({ page }, testI
  * the second of two 30 px slots centred on the screen.
  */
 const NEW_TANK_PLUS = { x: 195, y: 299 };
+/** The dot of the tank on screen, one slot left of the "+": it opens 我的魚缸. */
+const TANK_DOT = { x: 165, y: 299 };
 
-test('the new-tank window fits with enlarged system text', async ({ page }, testInfo) => {
+test('the new-tank window and 我的魚缸 fit with enlarged system text', async ({ page }, testInfo) => {
     await page.goto('./');
     await expect(page.locator('#loading')).toHaveCount(0);
     await zoomText(page);
@@ -153,6 +165,11 @@ test('the new-tank window fits with enlarged system text', async ({ page }, test
     await expect(page.locator('#tankPage')).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath('new-tank.png') });
     await expectReachable(page, '#tankPage', '#tankPage h2', '#buyTankButton');
+    await page.locator('#tankPage [data-close]').click();
+    await page.mouse.click(TANK_DOT.x, TANK_DOT.y);
+    await expect(page.locator('#tanksPage')).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath('my-tanks.png') });
+    await expectReachable(page, '#tanksPage', '#tanksPage h2', '#tankList .move-button.down');
 });
 
 test('the feed and look pages and their windows fit with enlarged system text', async ({ page }, testInfo) => {
@@ -216,26 +233,6 @@ test('watching the tank keeps its back and photo buttons on screen with enlarged
     expectInside(back, SCREEN);
     expectInside(photo, SCREEN);
     expect(back.x + back.width).toBeLessThan(photo.x);
-});
-
-test('the new-tank window and 我的魚缸 fit with enlarged system text', async ({ page }, testInfo) => {
-    await seedSave(page, 0, { coins: 30000, tutorial: 'done' });
-    await page.goto('./');
-    await expect(page.locator('#loading')).toHaveCount(0);
-    await zoomText(page);
-    await page.locator('#game canvas').click();
-    // One tank: its dot, then the "+", under the tank (as tools/screens.mjs newTankPlus works it out).
-    const tankH = SCREEN.height - Math.min(((SCREEN.width - 40) * 5) / 6 + 40, SCREEN.height / 2);
-    const row = { x: SCREEN.width / 2, y: tankH * 0.955 };
-    await page.mouse.click(row.x + 15, row.y);
-    await expect(page.locator('#tankPage')).toBeVisible();
-    await page.screenshot({ path: testInfo.outputPath('new-tank.png') });
-    await expectReachable(page, '#tankPage', '#tankPage h2', '#buyTankButton');
-    await page.locator('#tankPage [data-close]').click();
-    await page.mouse.click(row.x - 15, row.y);
-    await expect(page.locator('#tanksPage')).toBeVisible();
-    await page.screenshot({ path: testInfo.outputPath('my-tanks.png') });
-    await expectReachable(page, '#tanksPage', '#tanksPage h2', '#tankList .move-button.down');
 });
 
 test('the welcome-back window fits with enlarged system text', async ({ page }, testInfo) => {

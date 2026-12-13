@@ -470,6 +470,19 @@ body.viewing:not(.view-controls) .view-only {
     pointer-events: auto;
 }
 
+/*
+ * On a short tank (a small phone, enlarged text) the buttons that do not fit go to a second column on
+ * their left instead of running onto the board; 自動 keeps to the bottom of whichever column it is in.
+ */
+#rail {
+    flex-wrap: wrap-reverse;
+    column-gap: 6px;
+}
+
+#autoPlayButton {
+    margin-top: auto;
+}
+
 /* Arranging takes the whole tank: the drawer's 完成 brings these back. */
 body.arranging #rail {
     visibility: hidden;
@@ -686,13 +699,19 @@ body.arranging #rail {
     paint-order: stroke fill;
 }
 
+/* A row's name stays one word: with enlarged text what follows it drops to the next line instead. */
 .panel-row {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
     min-height: 40px;
     font-size: 18px;
+}
+
+.panel-row > label {
+    white-space: nowrap;
 }
 
 /* The window covers the coin counter, so the balance comes along. Enlarged text wraps it under the tabs. */
