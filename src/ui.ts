@@ -68,6 +68,8 @@ const HALL_SLIDER_STEPS = 50;
 export interface UiHandlers {
     onAutoPlaySpeed(speed: number): void;
     onAutoPlay(on: boolean): void;
+    /** The setting 日夜變化. */
+    onDayNight(on: boolean): void;
     /** `settled`: the switch was flipped or the slider let go (save it); otherwise the slider is being dragged. */
     onSound(channel: SoundChannel, on: boolean, volume: number, settled: boolean): void;
     onBuy(page: WarePage, id: string): Purchase | null;
@@ -413,6 +415,10 @@ export class Ui {
         showSpeed();
         speed.addEventListener('input', showSpeed);
         speed.addEventListener('change', () => this.handlers.onAutoPlaySpeed(parseInt(speed.value, 10)));
+
+        const dayNight = byId<HTMLInputElement>('dayNight');
+        dayNight.checked = settings.dayNight;
+        dayNight.addEventListener('change', () => this.handlers.onDayNight(dayNight.checked));
 
         for (const channel of ['music', 'sfx'] as const) {
             const ids = SOUND_CONTROLS[channel];

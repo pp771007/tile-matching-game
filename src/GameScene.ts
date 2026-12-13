@@ -265,6 +265,7 @@ export class GameScene extends Phaser.Scene {
         });
         this.aquarium.setFish(this.keeper.tank.fish);
         this.aquarium.setDecor(this.keeper.tank.decor);
+        this.aquarium.setDayNight(this.progress.settings.dayNight);
         this.board = new BoardView(this, {
             onGroupCleared: (combo, orbs, color, auto) => {
                 this.hud.show(combo);
@@ -391,6 +392,11 @@ export class GameScene extends Phaser.Scene {
                 this.saveSoon();
             },
             onAutoPlay: (on) => this.board.setAutoPlay(on),
+            onDayNight: (on) => {
+                this.progress.settings.dayNight = on;
+                this.aquarium.setDayNight(on);
+                this.saveSoon();
+            },
             onSound: (channel, on, volume, settled) => {
                 const s = this.progress.settings;
                 if (channel === 'music') {

@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import { FOOD_KEY, decorTextureKey, feedTextureKey, fishTextureKey, tankLayerKey } from '../config';
 import type { FeedId, Light } from '../core/content';
-import { GLOW_TEXTURE_SIZE, LIGHT_LOOKS, lightTextureKey, paintGlows } from './lightArt';
+import { type Sky, skyAt } from '../core/daylight';
+import { GLOW_TEXTURE_SIZE, LIGHT_LOOKS, type LightLook, SKY_LOOKS, lightTextureKey, paintGlows, skyTextureKey } from './lightArt';
 import {
     type Band,
     type Decoration,
@@ -244,6 +245,10 @@ export class Aquarium {
     private readonly lightGlow: Phaser.GameObjects.Image;
     private light: Light | null = null;
     private lightTime = 0;
+    /** The hour's light (core/daylight.ts), on a tank without a light mod: a colour and the two looks it is between. */
+    private readonly skyTint: Phaser.GameObjects.Rectangle;
+    private readonly skyGlows: [Phaser.GameObjects.Image, Phaser.GameObjects.Image];
+    private dayNight = true;
     private readonly moonMotes: Phaser.GameObjects.Particles.ParticleEmitter;
     private readonly sparkles: Phaser.GameObjects.Particles.ParticleEmitter;
     private readonly splash: Phaser.GameObjects.Particles.ParticleEmitter;
@@ -299,8 +304,11 @@ export class Aquarium {
         this.moonShade = scene.add.rectangle(0, 0, 1, 1, MOON_COLOR, 0).setOrigin(0, 0).setBlendMode(Phaser.BlendModes.MULTIPLY);
         this.lightTint = scene.add.rectangle(0, 0, 1, 1, 0xffffff, 0).setOrigin(0, 0).setBlendMode(Phaser.BlendModes.MULTIPLY);
         this.lightGlow = scene.add.image(0, 0, '__DEFAULT').setOrigin(0, 0).setBlendMode(Phaser.BlendModes.ADD).setVisible(false);
+        this.skyTint = scene.add.rectangle(0, 0, 1, 1, 0xffffff, 0).setOrigin(0, 0).setBlendMode(Phaser.BlendModes.MULTIPLY);
+        const skyGlow = () => scene.add.image(0, 0, '__DEFAULT').setOrigin(0, 0).setBlendMode(Phaser.BlendModes.ADD).setVisible(false);
+        this.skyGlows = [skyGlow(), skyGlow()];
         // The moon's specks are light themselves: over its shade, not dimmed by it.
-        this.layer.add([this.moonShade, this.moonMotes, this.lightTint, this.lightGlow]);
+        this.layer.add([this.moonShade, this.skyTint, ...this.skyGlows, this.moonMotes, this.lightTint, this.lightGlow]);
         this.setLight(light);
     }
 
@@ -468,10 +476,46 @@ export class Aquarium {
             return;
         }
         const look = LIGHT_LOOKS[light];
-        const key = lightTextureKey(light);
-        if (!this.scene.textures.exists(key)) this.scene.textures.addCanvas(key, paintGlows(light, GLOW_TEXTURE_SIZE, GLOW_TEXTURE_SIZE));
         this.lightTint.setFillStyle(look.tint, look.tintAlpha);
-        this.lightGlow.setTexture(key).setDisplaySize(this.width, this.height).setAlpha(look.glowAlpha).setVisible(true);
+        this.lightGlow.setTexture(this.glowTexture(lightTextureKey(light), look)).setDisplaySize(this.width, this.height).setAlpha(look.glowAlpha).setVisible(true);
+    }
+
+    private glowTexture(key: string, look: LightLook) {
+        if (!this.scene.textures.exists(key)) this.scene.textures.addCanvas(key, paintGlows(look, GLOW_TEXTURE_SIZE, GLOW_TEXTURE_SIZE));
+        return key;
+    }
+
+    /** The setting 日夜變化: off, the tank stays in the plain day. */
+    setDayNight(on: boolean) {
+        this.dayNight = on;
+    }
+
+    /** The hour's light, blended: the colours multiplied in mix as the light does, and each look's glows fade. */
+    private updateSky() {
+        const shown = this.dayNight && !this.light;
+        const blend = skyAt(new Date());
+        const weights: [Sky, number][] = shown
+            ? [
+                  [blend.from, 1 - blend.t],
+                  [blend.to, blend.t],
+              ]
+            : [['day', 1]];
+        const multiplier = [0, 0, 0];
+        weights.forEach(([sky, weight], i) => {
+            const glow = this.skyGlows[i];
+            if (sky === 'day') {
+                for (let c = 0; c < 3; c++) multiplier[c] += weight;
+                glow?.setVisible(false);
+                return;
+            }
+            const look = SKY_LOOKS[sky];
+            const rgb = [(look.tint >> 16) & 0xff, (look.tint >> 8) & 0xff, look.tint & 0xff];
+            for (let c = 0; c < 3; c++) multiplier[c] += weight * (1 - look.tintAlpha + (look.tintAlpha * rgb[c]) / 0xff);
+            glow.setTexture(this.glowTexture(skyTextureKey(sky), look)).setDisplaySize(this.width, this.height).setAlpha(look.glowAlpha * weight).setVisible(weight > 0);
+        });
+        if (!shown) this.skyGlows[1].setVisible(false);
+        const [r, g, b] = multiplier.map((m) => Math.round(m * 0xff));
+        this.skyTint.setFillStyle((r << 16) | (g << 8) | b, 1);
     }
 
     private updateLight(dt: number) {
@@ -544,6 +588,7 @@ export class Aquarium {
         for (const picture of [this.back, this.sand, this.frame]) picture.setDisplaySize(width, height);
         this.moonShade.setSize(width, height);
         this.lightTint.setSize(width, height);
+        this.skyTint.setSize(width, height);
         if (this.light) this.lightGlow.setDisplaySize(width, height);
 
         for (const c of this.creatures) {
@@ -1221,5 +1266,6 @@ export class Aquarium {
         this.updateBubbles(deltaMs);
         this.updateMoon(dt);
         this.updateLight(dt);
+        this.updateSky();
     }
 }

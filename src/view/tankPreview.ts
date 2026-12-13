@@ -42,7 +42,7 @@ export function tankPreview(textures: Phaser.Textures.TextureManager, look: Tank
         ctx.fillRect(0, 0, PREVIEW_W, PREVIEW_H);
         ctx.globalCompositeOperation = 'lighter';
         ctx.globalAlpha = l.glowAlpha;
-        ctx.drawImage(paintGlows(light, GLOW_TEXTURE_SIZE, GLOW_TEXTURE_SIZE), 0, 0, PREVIEW_W, PREVIEW_H);
+        ctx.drawImage(paintGlows(l, GLOW_TEXTURE_SIZE, GLOW_TEXTURE_SIZE), 0, 0, PREVIEW_W, PREVIEW_H);
         ctx.globalCompositeOperation = 'source-over';
         ctx.globalAlpha = 1;
     }

@@ -3,6 +3,7 @@
 // multiplied by, and glows added on top.
 
 import type { Light } from '../core/content';
+import type { Sky } from '../core/daylight';
 
 interface Glow {
     /** Centre, as shares of the tank's width and height. */
@@ -87,14 +88,48 @@ export const LIGHT_LOOKS: Record<Light, LightLook> = {
     },
 };
 
-/** The light's glows on a transparent canvas `w` × `h`, for adding over the tank. */
-export function paintGlows(light: Light, w: number, h: number): HTMLCanvasElement {
+/**
+ * The light of the hour, on a tank without a light mod (core/daylight.ts); the plain day has none. Softer than
+ * the lights sold in the shop: the time of day colours the water, a lamp is the player's own choice of look.
+ */
+export const SKY_LOOKS: Record<Exclude<Sky, 'day'>, LightLook> = {
+    // The sun just up behind the top left: peach water, a pink-gold wash from that corner.
+    dawn: {
+        tint: 0xffd6c8,
+        tintAlpha: 0.45,
+        glows: [{ x: 0.05, y: -0.05, r: 0.9, rgb: '255,196,170', a: 0.45 }],
+        glowAlpha: 0.6,
+        pulse: 0,
+    },
+    // The sun low on the right: orange water, the last of it slanting in from that side.
+    dusk: {
+        tint: 0xffb07a,
+        tintAlpha: 0.5,
+        glows: [
+            { x: 1.05, y: 0.1, r: 0.85, rgb: '255,150,80', a: 0.5 },
+            { x: 0.4, y: 0.0, r: 0.5, rgb: '255,120,140', a: 0.2 },
+        ],
+        glowAlpha: 0.65,
+        pulse: 0,
+    },
+    // Dark blue water and a faint moon straight above: darker and plainer than the 月光 lamp.
+    night: {
+        tint: 0x34468c,
+        tintAlpha: 0.62,
+        glows: [{ x: 0.5, y: -0.2, r: 0.85, rgb: '190,210,255', a: 0.42 }],
+        glowAlpha: 0.7,
+        pulse: 0,
+    },
+};
+
+/** A look's glows on a transparent canvas `w` × `h`, for adding over the tank. */
+export function paintGlows(look: LightLook, w: number, h: number): HTMLCanvasElement {
     const canvas = document.createElement('canvas');
     canvas.width = w;
     canvas.height = h;
     const ctx = canvas.getContext('2d')!;
     ctx.globalCompositeOperation = 'lighter';
-    for (const g of LIGHT_LOOKS[light].glows) {
+    for (const g of look.glows) {
         const grad = ctx.createRadialGradient(g.x * w, g.y * h, 0, g.x * w, g.y * h, g.r * w);
         grad.addColorStop(0, `rgba(${g.rgb},${g.a})`);
         grad.addColorStop(0.55, `rgba(${g.rgb},${g.a * 0.35})`);
@@ -106,6 +141,7 @@ export function paintGlows(light: Light, w: number, h: number): HTMLCanvasElemen
 }
 
 export const lightTextureKey = (light: Light) => `light-${light}`;
+export const skyTextureKey = (sky: Exclude<Sky, 'day'>) => `sky-${sky}`;
 
 /** The size the glow texture is drawn at; it is soft, so it scales up without showing. */
 export const GLOW_TEXTURE_SIZE = 256;

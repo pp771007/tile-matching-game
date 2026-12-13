@@ -58,6 +58,8 @@ export interface Settings {
     orbSkin: OrbSkin;
     /** The background music; always one the player has. */
     song: Song;
+    /** The tank's light follows the phone's clock (docs/core-design.md「缸」); off, it is always day. */
+    dayNight: boolean;
 }
 
 export interface Progress {
@@ -129,6 +131,7 @@ export const DEFAULT_SETTINGS: Settings = {
     sfxVolume: 80,
     orbSkin: DEFAULT_SKIN,
     song: DEFAULT_SONG,
+    dayNight: true,
 };
 
 /** The gift decorations, spread over the sand. */
@@ -271,6 +274,7 @@ function sanitizeSettings(raw: unknown): Settings {
         sfxVolume: int(s.sfxVolume, 0, VOLUME_MAX, d.sfxVolume),
         orbSkin: ORB_SKINS.find((k) => k === s.orbSkin) ?? d.orbSkin,
         song: SONGS.find((k) => k === s.song) ?? d.song,
+        dayNight: bool(s.dayNight, d.dayNight),
     };
 }
 
