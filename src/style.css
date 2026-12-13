@@ -1123,9 +1123,22 @@ button.tank-thumb.theme-preview {
     }
 }
 
+/*
+ * Quiet text: notes, the version. 4.5 : 1 against the window's darkest blue (#b8ecfb), the contrast WCAG
+ * asks of small text (AA); red is the same for a note that warns.
+ */
+.panel-note,
+#installNote,
+#versionLabel {
+    color: #3f6b80;
+}
+
+#installNote.warn {
+    color: #b83729;
+}
+
 .panel-note {
     font-size: 14px;
-    color: #4a7d96;
 }
 
 .coin-icon {
@@ -1646,16 +1659,7 @@ button.feed-card:active {
     font-size: 15px;
 }
 
-#installNote {
-    color: #4a6b7d;
-}
-
-#installNote.warn {
-    color: #c0392b;
-}
-
 #versionLabel {
     font-size: 13px;
-    color: #4a7d96;
     text-align: center;
 }
