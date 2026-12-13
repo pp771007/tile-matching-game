@@ -32,7 +32,10 @@ const SPOT_RADIUS = 18;
 const LINE_GAP = 14;
 /** Where the fingertip is in the hand picture, as shares of its width and height. */
 const TIP = { x: 0.152, y: 0.048 };
-/** Hand timeline, ms. */
+/**
+ * Hand timeline, ms. Each move sits in Material 3's motion durations for its size: a step of one cell and
+ * the press are short moves (medium 250–400 ms), slow enough for a first-time player to follow.
+ */
 const TAP_MS = 1100;
 const DRAG_STEP_MS = 380;
 const DRAG_HOLD_MS = 260;
