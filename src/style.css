@@ -371,7 +371,7 @@ body.title .play-only {
 #rail,
 .panel,
 #coachSkip,
-.coach-line {
+.speech {
     zoom: var(--ui-scale, 1);
 }
 
@@ -1309,13 +1309,13 @@ button.feed-card:active {
 }
 
 /*
- * A speech bubble whose tail points at the lit spot (coach.ts sets the side and --tail-dx): a window's light
- * face, white rim and navy ring, standing on a lip. One line, never broken inside a word.
+ * A speech bubble (the tutorial's line, a fish's name tag): a window's light face, white rim and navy ring,
+ * standing on a lip. Its owner sets `left` (the bubble is centred on it) and top or bottom; `tail-down` or
+ * `tail-up` and --tail-dx point the tail at what it is about. Never broken inside a word.
  */
-.coach-line {
+.speech {
     --tail-dx: 0px;
     position: absolute;
-    left: 50%;
     transform: translateX(-50%);
     box-sizing: border-box;
     /* Zoomed (see #hudLeft above), and zoom scales viewport units too. */
@@ -1331,14 +1331,19 @@ button.feed-card:active {
     text-align: center;
     word-break: keep-all;
     -webkit-text-stroke: 0.8px #0b4f75;
-    animation: coach-pop 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    animation: speech-pop 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* The tutorial's line, mid screen; coach.ts sets how high and where the tail points. */
+.coach-line {
+    left: 50%;
 }
 
 /*
  * The tail, on the side facing the spot: the bubble's ring, rim and face drawn as one triangle. Its top 2 px
  * reach into the bubble and paint over the rim and ring where the two meet, so they join without a seam.
  */
-.coach-line::after {
+.speech::after {
     content: '';
     position: absolute;
     left: clamp(24px, calc(50% + var(--tail-dx)), calc(100% - 24px));
@@ -1348,13 +1353,13 @@ button.feed-card:active {
     filter: drop-shadow(0 5px 0 rgba(4, 30, 52, 0.45));
 }
 
-.coach-line.tail-down::after {
+.speech.tail-down::after {
     top: calc(100% - 2px);
     transform: translateX(-50%);
 }
 
 /* Pointing up it meets the bubble's white top, and drops no lip of its own. */
-.coach-line.tail-up::after {
+.speech.tail-up::after {
     bottom: calc(100% - 2px);
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -2 30 22'%3E%3Cpath d='M1 3H29L15 19Z' fill='%230b5f8a' stroke='%230b5f8a' stroke-width='1.5' stroke-linejoin='round'/%3E%3Cpath d='M2.4 0H27.6L15 14.45Z' fill='%23ffffff'/%3E%3Cpath d='M4.6 -2H25.4L15 9.9Z' fill='%23ffffff'/%3E%3C/svg%3E");
     filter: none;
@@ -1410,7 +1415,7 @@ button.feed-card:active {
     box-shadow: 0 1px 0 rgba(4, 30, 52, 0.55);
 }
 
-@keyframes coach-pop {
+@keyframes speech-pop {
     from {
         transform: translateX(-50%) scale(0.8);
     }
