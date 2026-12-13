@@ -30,24 +30,40 @@ document.addEventListener('visibilitychange', () => {
     if (wantAwake && document.visibilityState === 'visible') void requestWakeLock();
 });
 
+/** Listening for the player leaving full screen by the browser's own way; null when not in full screen. */
+let leftByBrowser: (() => void) | null = null;
+
 /**
  * Takes the page to full screen, or back. `left` is called when the player leaves full screen by the
- * browser's own way (Esc on a computer, the back gesture on a phone), which the page is not told of otherwise.
+ * browser's own way (Esc on a computer, the back gesture on a phone), which the page is not told of otherwise;
+ * not when the page itself goes back (fullScreen(false)).
  */
-export function fullScreen(on: boolean, left: () => void) {
+export function fullScreen(on: boolean, left: () => void = () => {}) {
     const page = document.documentElement;
     if (on) {
         if (!page.requestFullscreen || document.fullscreenElement) return;
         page.requestFullscreen({ navigationUI: 'hide' }).then(
-            () => document.addEventListener('fullscreenchange', function gone() {
-                if (document.fullscreenElement) return;
-                document.removeEventListener('fullscreenchange', gone);
-                left();
-            }),
+            () => {
+                const gone = () => {
+                    if (document.fullscreenElement) return;
+                    stopListening();
+                    left();
+                };
+                leftByBrowser = gone;
+                document.addEventListener('fullscreenchange', gone);
+            },
             // Refused (iPhone has no element full screen): watch in the page as it is.
             () => {},
         );
-    } else if (document.fullscreenElement) void document.exitFullscreen();
+    } else {
+        stopListening();
+        if (document.fullscreenElement) void document.exitFullscreen();
+    }
+}
+
+function stopListening() {
+    if (leftByBrowser) document.removeEventListener('fullscreenchange', leftByBrowser);
+    leftByBrowser = null;
 }
 
 /** Hands a photo of the tank to the phone's share sheet, or saves it where there is none. */

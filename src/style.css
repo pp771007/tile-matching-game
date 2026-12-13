@@ -367,7 +367,7 @@ body.title .play-only {
  */
 #hudLeft,
 #backButton,
-#photoButton,
+#viewTools,
 #rail,
 .panel,
 #coachSkip,
@@ -393,10 +393,15 @@ body.title .play-only {
     left: var(--ui-edge);
 }
 
-#photoButton {
+/* Watching the tank: the photo button, and under it the small window where the browser has one. */
+#viewTools {
     position: absolute;
     top: var(--ui-edge);
     right: var(--ui-edge);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
 }
 
 body:not(.in-hall):not(.viewing) .back-only,

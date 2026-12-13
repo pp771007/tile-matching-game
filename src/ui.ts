@@ -40,6 +40,7 @@ import { type HallPart, hallPartPrice, openSongs, openThemes } from './core/hall
 import type { AwayReport, ModPurchase, Purchase, ShopKind } from './core/keeper';
 import { type Progress, type Settings, TANK_NAME_MAX, decorInDrawer, defaultTankName, fishOwned, inDrawer, itemKey } from './core/progress';
 import { inShop } from './core/unlocks';
+import { TankWindow } from './tankWindow';
 import { COIN_ART, FISH_GLYPH_ART } from './view/hudArt';
 import { skinPreviewUrl, skinRowUrl } from './view/orbArt';
 
@@ -86,6 +87,8 @@ export interface UiHandlers {
     onBack(): void;
     onView(): void;
     onPhoto(): void;
+    /** Puts the tank in a small window over the other windows (小窗). */
+    onTankWindow(): void;
     /** Coins put into the part being built. */
     onInvest(coins: number): void;
     /** Buys a tank mod and puts it on the tank on screen. */
@@ -342,6 +345,9 @@ export class Ui {
         byId('backButton').addEventListener('click', () => this.handlers.onBack());
         byId('viewButton').addEventListener('click', () => this.handlers.onView());
         byId('photoButton').addEventListener('click', () => this.handlers.onPhoto());
+        const pip = byId('pipButton');
+        pip.hidden = !TankWindow.supported;
+        pip.addEventListener('click', () => this.handlers.onTankWindow());
         byId('shopButton').addEventListener('click', () => {
             // What unlocked since the last visit keeps its mark for this whole visit.
             this.freshInShop = new Set(this.progress().unseen);

@@ -304,7 +304,8 @@
         </svg>
         <span>返回</span>
     </button>
-    <button id="photoButton" class="hud-button view-only" aria-label="拍照">
+    <div id="viewTools" class="view-only">
+    <button id="photoButton" class="hud-button" aria-label="拍照">
         <svg viewBox="0 0 64 64" aria-hidden="true">
             <circle cx="32" cy="32" r="30" class="hud-ring" />
             <circle cx="32" cy="32" r="27" class="hud-rim" />
@@ -316,6 +317,20 @@
         </svg>
         <span>拍照</span>
     </button>
+    <button id="pipButton" class="hud-button" aria-label="小窗" hidden>
+        <svg viewBox="0 0 64 64" aria-hidden="true">
+            <circle cx="32" cy="32" r="30" class="hud-ring" />
+            <circle cx="32" cy="32" r="27" class="hud-rim" />
+            <circle cx="32" cy="32" r="23.5" class="hud-face" />
+            <ellipse cx="32" cy="19" rx="14" ry="6.5" class="hud-gloss" />
+            <!-- A screen, and a small window on top of it in its corner. -->
+            <rect class="hud-glyph" x="13" y="18" width="36" height="27" rx="4" />
+            <rect class="hud-hole" x="18" y="23" width="26" height="17" rx="1.5" />
+            <rect class="hud-glyph" x="31" y="32" width="20" height="15" rx="3" />
+        </svg>
+        <span>小窗</span>
+    </button>
+    </div>
     <dialog id="hallPage" class="panel" aria-labelledby="hallTitle" tabindex="-1">
         <header class="panel-head">
             <h2 id="hallTitle">海洋館</h2>

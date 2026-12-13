@@ -44,6 +44,7 @@ import { applyUiScale, splitScreen, uiScale } from './screenSplit';
 import { SOUND_CONTROLS, Ui, byId, hideLoading, placeRail, showGameControls, showLoadingProgress } from './ui';
 import { Aquarium, type BesideTank, type TankFish } from './view/Aquarium';
 import { NameTag, type TagAnchor } from './nameTag';
+import { TankWindow } from './tankWindow';
 import { Arranger } from './view/Arranger';
 import { ARRANGE_TOOLS, arrangeToolArt, arrangeToolKey } from './view/arrangeArt';
 import { BoardView } from './view/BoardView';
@@ -139,6 +140,7 @@ export class GameScene extends Phaser.Scene {
     private switcher!: TankSwitcher;
     private ui!: Ui;
     private readonly nameTag = new NameTag();
+    private readonly tankWindow = new TankWindow();
     private title: TitleScreen | null = null;
     /** Null when the browser has no Web Audio and Phaser fell back to <audio>. */
     private music: Music | null = null;
@@ -454,6 +456,7 @@ export class GameScene extends Phaser.Scene {
             },
             onView: () => this.setViewing(true),
             onPhoto: () => this.takePhoto(),
+            onTankWindow: () => this.openTankWindow(),
             onInvest: (coins) => {
                 const finished = this.keeper.investInHall(coins);
                 this.saveSoon();
@@ -1058,6 +1061,7 @@ export class GameScene extends Phaser.Scene {
         this.viewBackdrop.setVisible(on);
         keepScreenOn(on);
         fullScreen(on, () => this.setViewing(false));
+        if (!on) this.tankWindow.close();
         this.layout();
         if (on) this.showViewControls(true);
         else {
@@ -1077,6 +1081,20 @@ export class GameScene extends Phaser.Scene {
         this.showViewControls(!this.viewControlsTimer);
     }
 
+    /**
+     * The tank in a small window over the other windows, for doing something else with the fish in a corner.
+     * The page leaves full screen so the other windows can be reached, and stays on the tank until the
+     * small window closes or the player goes back.
+     */
+    private openTankWindow() {
+        cue('open');
+        fullScreen(false);
+        this.showViewControls(false);
+        void this.tankWindow.show(this.game, () => this.tankRect, () => {
+            if (this.viewing) this.showViewControls(true);
+        });
+    }
+
     /** A photo of the tank as it is now (the canvas only, so no buttons): a flash, a click, then the share sheet. */
     private takePhoto() {
         const r = this.tankRect;
@@ -1093,6 +1111,10 @@ export class GameScene extends Phaser.Scene {
     update(time: number, delta: number) {
         this.aquarium.update(delta);
         this.title?.update(time);
+        if (this.playing) {
+            // Time the game runs is not time away: the small window keeps it running with the page hidden.
+            this.keeper.markSeen(Date.now());
+        }
         if (this.playing && delta < MAX_FRAME_MS) {
             this.keeper.playFor(delta);
             this.keeper.accrueIdle(delta);
