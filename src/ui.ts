@@ -38,7 +38,7 @@ import { canAfford, fishCapacity } from './core/economy';
 import { formatCoins, formatDuration } from './core/format';
 import { type HallPart, hallPartPrice, openSongs, openThemes } from './core/hall';
 import type { AwayReport, ModPurchase, Purchase, ShopKind } from './core/keeper';
-import { type Progress, type Settings, TANK_NAME_MAX, decorInDrawer, defaultTankName, inDrawer, itemKey } from './core/progress';
+import { type Progress, type Settings, TANK_NAME_MAX, decorInDrawer, defaultTankName, fishOwned, inDrawer, itemKey } from './core/progress';
 import { inShop } from './core/unlocks';
 import { COIN_ART, FISH_GLYPH_ART } from './view/hudArt';
 import { skinPreviewUrl, skinRowUrl } from './view/orbArt';
@@ -397,10 +397,23 @@ export class Ui {
         document.body.classList.toggle('view-controls', on);
     }
 
+    /** The 統計 page, as of opening settings: numbers only, nothing to change. */
+    private renderStats() {
+        const p = this.progress();
+        const f = p.feats;
+        byId('statEarned').replaceChildren(coinIcon(), ` ${formatCoins(f.earned)}`);
+        byId('statCleared').textContent = `${f.cleared.reduce((a, b) => a + b, 0).toLocaleString('en-US')} 顆`;
+        byId('statCombo').textContent = String(f.bestCombo);
+        byId('statGroup').textContent = `${f.bestGroup} 顆`;
+        byId('statFish').textContent = `${fishOwned(p)} 隻`;
+        byId('statPlayed').textContent = formatDuration(f.playMs);
+    }
+
     private bindSettings() {
         const settings = this.progress().settings;
         const page = byId<HTMLDialogElement>('settingsPage');
         byId('settingsButton').addEventListener('click', () => {
+            this.renderStats();
             this.renderSkinSettings();
             this.renderSongSettings();
             openPanel(page);

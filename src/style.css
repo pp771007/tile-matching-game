@@ -722,7 +722,8 @@ body.arranging #rail {
     font-size: 18px;
 }
 
-.panel-row > label {
+.panel-row > label,
+.panel-row > span {
     white-space: nowrap;
 }
 
@@ -1590,7 +1591,8 @@ button.feed-card:active {
 }
 
 /* Number and unit stay on one line; enlarged text wraps the label beside it instead. */
-#autoPlaySpeedValue {
+/* A number to read in a settings row (the auto-play speed, the 統計 page): a gold plate with outlined white text. */
+.number-plate {
     flex: none;
     white-space: nowrap;
     min-width: 40px;

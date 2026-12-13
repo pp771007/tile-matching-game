@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ORB } from './board';
-import { DEFAULT_SKIN, FEED_PACK, STARTING_DECOR, SOLD_MODS, modPrice, STARTING_FISH, decorationById, decorationPrice, feedById, skinPrice, speciesById, speciesPrice } from './content';
+import { DEFAULT_SKIN, FEED_PACK, SPECIAL_FEEDS, STARTING_DECOR, SOLD_MODS, modPrice, STARTING_FISH, decorationById, decorationPrice, feedById, skinPrice, speciesById, speciesPrice } from './content';
 import { ECONOMY, fishCapacity, xpToNextLevel } from './economy';
 import { HALL_PARTS, hallPartPrice, partIndex } from './hall';
 import { AWAY_REPORT_MIN_MS, Keeper, SAND_LEFT, SAND_RIGHT, freeSandSpot } from './keeper';
@@ -433,5 +433,16 @@ describe('freeSandSpot', () => {
     it('spreads decorations out instead of piling them up', () => {
         expect(freeSandSpot([])).toBeCloseTo((SAND_LEFT + SAND_RIGHT) / 2);
         expect(freeSandSpot([0.12, 0.3, 0.7])).toBeCloseTo(0.5);
+    });
+});
+
+describe('the 統計 page', () => {
+    it('counts every coin fish earned, here and while away, and keeps it when coins are spent', () => {
+        const k = keeper();
+        const here = k.eat(5).coins;
+        const away = k.settleAway(NOW + HOUR)!.coins;
+        k.progress.coins = SPECIAL_FEEDS[0].price;
+        expect(k.buyFeed(SPECIAL_FEEDS[0].id)).not.toBeNull();
+        expect(k.progress.feats.earned).toBeCloseTo(here + away);
     });
 });

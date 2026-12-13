@@ -127,7 +127,7 @@
             <section class="panel-section">
                 <div class="panel-row">
                     <label for="autoPlaySpeed">自動轉珠速度</label>
-                    <output id="autoPlaySpeedValue" for="autoPlaySpeed"></output>
+                    <output id="autoPlaySpeedValue" class="number-plate" for="autoPlaySpeed"></output>
                 </div>
                 <input type="range" id="autoPlaySpeed" class="game-slider" min="1" max="30" value="3">
             </section>
@@ -136,6 +136,15 @@
                     <label for="dayNight">日夜變化</label>
                     <input type="checkbox" id="dayNight" class="switch" role="switch">
                 </div>
+            </section>
+            <section class="panel-section">
+                <h3>統計</h3>
+                <div class="panel-row"><span>賺到的金幣</span><output id="statEarned" class="number-plate"></output></div>
+                <div class="panel-row"><span>消掉的珠子</span><output id="statCleared" class="number-plate"></output></div>
+                <div class="panel-row"><span>最高 COMBO</span><output id="statCombo" class="number-plate"></output></div>
+                <div class="panel-row"><span>一次消最多</span><output id="statGroup" class="number-plate"></output></div>
+                <div class="panel-row"><span>養的魚</span><output id="statFish" class="number-plate"></output></div>
+                <div class="panel-row"><span>玩了多久</span><output id="statPlayed" class="number-plate"></output></div>
             </section>
             <section id="skinSection" class="panel-section" hidden>
                 <h3>珠子造型</h3>

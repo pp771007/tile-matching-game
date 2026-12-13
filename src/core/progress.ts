@@ -119,12 +119,27 @@ export interface Feats {
     taps: Record<string, number>;
     /** Special feed pellets scattered, per kind. */
     fed: Partial<Record<FeedId, number>>;
+    /** Coins fish have earned, here and while away; what was spent is not taken off (the 統計 page). */
+    earned: number;
+    /** How long the game has been played, the title screen not counted (the 統計 page). */
+    playMs: number;
 }
+
+/** Every fish the player has: in the tanks and in the drawer. */
+export const fishOwned = (p: Progress) => p.tanks.reduce((n, t) => n + t.fish.length, 0) + p.waiting.length;
 
 /** One key for a species or a decoration, for lists that hold both. */
 export const itemKey = (kind: ShopKind, id: string) => `${kind}:${id}`;
 
-const newFeats = (): Feats => ({ bestCombo: 0, bestGroup: 0, cleared: Array.from({ length: COLOR_COUNT }, () => 0), taps: {}, fed: {} });
+const newFeats = (): Feats => ({
+    bestCombo: 0,
+    bestGroup: 0,
+    cleared: Array.from({ length: COLOR_COUNT }, () => 0),
+    taps: {},
+    fed: {},
+    earned: 0,
+    playMs: 0,
+});
 
 export const DEFAULT_SETTINGS: Settings = {
     autoPlaySpeed: 3,
@@ -247,6 +262,8 @@ function sanitizeFeats(raw: unknown): Feats {
         cleared: Array.from({ length: COLOR_COUNT }, (_, i) => count(cleared[i])),
         taps,
         fed: sanitizeFeedCounts(f.fed),
+        earned: num(f.earned, 0, Number.MAX_SAFE_INTEGER, 0),
+        playMs: num(f.playMs, 0, Number.MAX_SAFE_INTEGER, 0),
     };
 }
 

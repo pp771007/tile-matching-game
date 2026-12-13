@@ -1094,6 +1094,7 @@ export class GameScene extends Phaser.Scene {
         this.aquarium.update(delta);
         this.title?.update(time);
         if (this.playing && delta < MAX_FRAME_MS) {
+            this.keeper.playFor(delta);
             this.keeper.accrueIdle(delta);
             if (this.keeper.idleWaiting >= IDLE_PELLET_PORTIONS && this.aquarium.dropFeed(this.keeper.idleWaiting)) {
                 this.keeper.takeIdle();

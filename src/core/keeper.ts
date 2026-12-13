@@ -114,7 +114,7 @@ export class Keeper {
     /** A fish in the tank on screen ate a pellet: the coins and experience are earned now. */
     eat(portions: number): EatResult {
         const coins = portions * coinsPerPortion(this.progress.tanks);
-        this.progress.coins += coins;
+        this.earn(coins);
         const levelsGained = addXp(this.tank, portions, this.highestLevel());
         const joined = levelsGained > 0 ? this.fillFromDrawer(this.tank) : [];
         return { coins, levelsGained, joined };
@@ -194,8 +194,18 @@ export class Keeper {
             portions += eaten;
         });
         const coins = portions * rate;
-        this.progress.coins += coins;
+        this.earn(coins);
         return { awayMs, portions, coins };
+    }
+
+    private earn(coins: number) {
+        this.progress.coins += coins;
+        this.progress.feats.earned += coins;
+    }
+
+    /** Time the game was played, frame by frame. */
+    playFor(ms: number) {
+        this.progress.feats.playMs += ms;
     }
 
     markSeen(now: number) {
