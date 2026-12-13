@@ -1,9 +1,9 @@
 // The small sounds of the interface: a button, a tab, a window opening and closing, a switch, a tank
-// sliding over, a purchase, a press on something that can't be pressed now, a poke at a fish. Made on the
+// sliding over, a purchase, a press on something that can't be pressed now, a poke at a fish, a photo. Made on the
 // spot with Web Audio, no files to load: soft water sounds that sit under the game's own (combos, swaps).
 // They go through the effects volume, so the settings' 音效 switch and slider cover them too.
 
-export type Cue = 'tap' | 'tab' | 'open' | 'close' | 'on' | 'off' | 'swish' | 'buy' | 'denied' | 'bloop';
+export type Cue = 'tap' | 'tab' | 'open' | 'close' | 'on' | 'off' | 'swish' | 'buy' | 'denied' | 'bloop' | 'shutter';
 
 /** One gliding note: from one pitch to another over `ms`, starting `delay` ms in. */
 interface Note {
@@ -15,7 +15,7 @@ interface Note {
     delay?: number;
 }
 
-const NOTES: Record<Exclude<Cue, 'swish'>, Note[]> = {
+const NOTES: Record<Exclude<Cue, 'swish' | 'shutter'>, Note[]> = {
     // A drop of water: down a little.
     tap: [{ from: 900, to: 520, ms: 70, type: 'sine', gain: 1 }],
     // Lighter than a button: tabs are browsed through.
@@ -49,6 +49,11 @@ const NOTES: Record<Exclude<Cue, 'swish'>, Note[]> = {
 /** The tank sliding over: a breath of water, noise swept up through a band. */
 const SWISH = { ms: 240, fromHz: 400, toHz: 1800, q: 1.2, gain: 3.5 };
 /**
+ * A camera's shutter: two short clicks of high noise, the blades opening and closing. Its gain is set by the
+ * peak (measured, about -7 dB like a tap): a click this short would clip long before it sounded as loud as one.
+ */
+const SHUTTER = { clickMs: 20, gapMs: 75, hz: 2500, gain: 1.1 };
+/**
  * All interface sounds together, as a gain. Set by measuring (ffmpeg astats, loudest 50 ms): a tap is about
  * 8 dB under the swap sound (public/sounds/change.mp3), heard but under the game.
  */
@@ -63,6 +68,10 @@ export function renderCue(ctx: BaseAudioContext, out: AudioNode, cue: Cue, at: n
     level.connect(out);
     if (cue === 'swish') {
         swish(ctx, level, at);
+        return;
+    }
+    if (cue === 'shutter') {
+        shutter(ctx, level, at);
         return;
     }
     for (const n of NOTES[cue]) {
@@ -100,6 +109,25 @@ function swish(ctx: BaseAudioContext, out: AudioNode, at: number) {
     env.gain.exponentialRampToValueAtTime(SILENT, at + seconds);
     src.connect(band).connect(env).connect(out);
     src.start(at);
+}
+
+function shutter(ctx: BaseAudioContext, out: AudioNode, at: number) {
+    const seconds = SHUTTER.clickMs / 1000;
+    const noise = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * seconds), ctx.sampleRate);
+    const data = noise.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    for (const start of [at, at + SHUTTER.gapMs / 1000]) {
+        const src = ctx.createBufferSource();
+        src.buffer = noise;
+        const high = ctx.createBiquadFilter();
+        high.type = 'highpass';
+        high.frequency.value = SHUTTER.hz;
+        const env = ctx.createGain();
+        env.gain.setValueAtTime(SHUTTER.gain, start);
+        env.gain.exponentialRampToValueAtTime(SILENT, start + seconds);
+        src.connect(high).connect(env).connect(out);
+        src.start(start);
+    }
 }
 
 let sink: { ctx: BaseAudioContext; out: AudioNode } | null = null;

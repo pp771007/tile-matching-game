@@ -56,6 +56,7 @@ import { ORB_TEXTURE_SIZE, orbArt, orbTextureKey } from './view/orbArt';
 import { lookArtUrls } from './view/lookArt';
 import { tankPreviewTexture, tankPreviewUrl } from './view/tankPreview';
 import { TitleScreen } from './view/TitleScreen';
+import { fullScreen, keepScreenOn, sharePhoto } from './viewing';
 
 /** Landscape: the tank is at least this share of the screen height wide. */
 const TANK_MIN_WIDTH_SHARE = 0.75;
@@ -78,11 +79,32 @@ const HUD_ART_SIZE = 128;
 /** Purchases enter the tank one after another, this far apart, once the shop is closed. */
 const ARRIVE_GAP_MS = 350;
 
+/** Watching the tank: its back and photo buttons fade after this long untouched (Android MediaController's default, 3 s). */
+const VIEW_CONTROLS_MS = 3000;
+/**
+ * Watching the tank: it grows to the screen within the shapes it already takes in play (tallest about 3:4, a
+ * computer's play layout), so its art is never stretched further than play already does; the rest is dark water.
+ */
+const VIEW_ASPECT_MIN = 0.75;
+const VIEW_ASPECT_MAX = 1 / VIEW_ASPECT_MIN;
+const VIEW_BACKDROP = 0x041e34;
+/** A photo's flash fading: Material 3's medium1 duration (250 ms), for something leaving the screen. */
+const FLASH_MS = 250;
+const FLASH_ALPHA = 0.85;
+
 /** Combo sounds climb 1→8, then walk back down 7→2, and repeat. */
 function comboSound(combo: number) {
     const cycle = 2 * COMBO_SOUND_COUNT;
     const t = (combo - 1) % cycle;
     return comboSoundKey(t < COMBO_SOUND_COUNT ? t + 1 : cycle - t);
+}
+
+/** Watching: the biggest tank the screen holds, its shape kept within VIEW_ASPECT_MIN..MAX, centred. */
+function viewRect(width: number, height: number) {
+    const aspect = Phaser.Math.Clamp(width / height, VIEW_ASPECT_MIN, VIEW_ASPECT_MAX);
+    const w = Math.min(width, height * aspect);
+    const h = w / aspect;
+    return { x: (width - w) / 2, y: (height - h) / 2, w, h };
 }
 
 export class GameScene extends Phaser.Scene {
@@ -96,7 +118,14 @@ export class GameScene extends Phaser.Scene {
     private gifts: Gift[] = [];
     private unlockBanner!: UnlockBanner;
     private tutorial!: Tutorial;
-    private tankSize = { w: 1, h: 1 };
+    /** Where the tank is drawn (canvas px): top left beside the board in play, centred on the screen when watching. */
+    private tankRect = { x: 0, y: 0, w: 1, h: 1 };
+    /** Watching the tank (觀賞): the board and the HUD put away, the tank as big as the screen allows. */
+    private viewing = false;
+    private viewClosed: (() => void) | null = null;
+    private viewBackdrop!: Phaser.GameObjects.Rectangle;
+    private viewFlash!: Phaser.GameObjects.Rectangle;
+    private viewControlsTimer: Phaser.Time.TimerEvent | null = null;
     /** The level and fish capacity before level-ups that happened behind a panel; one show covers them all. */
     private unseenLevelUp: { level: number; capacity: number } | null = null;
     private board!: BoardView;
@@ -227,6 +256,8 @@ export class GameScene extends Phaser.Scene {
 
     create() {
         hideLoading();
+        // Made before the tank so it is drawn under it.
+        this.viewBackdrop = this.add.rectangle(0, 0, 1, 1, VIEW_BACKDROP).setOrigin(0, 0).setVisible(false);
         this.aquarium = new Aquarium(this, this.tankLook, tankLight(this.keeper.tank.mods), {
             onEat: (portions, x, y) => this.fishAte(portions, x, y),
         });
@@ -268,6 +299,7 @@ export class GameScene extends Phaser.Scene {
         this.switcher.setVisible(false);
         this.levelUp = new LevelUp(this);
         this.unlockBanner = new UnlockBanner(this);
+        this.viewFlash = this.add.rectangle(0, 0, 1, 1, 0xffffff).setOrigin(0, 0).setAlpha(0);
         this.time.addEvent({ delay: UNLOCK_CHECK_MS, loop: true, callback: () => this.checkUnlocks() });
         this.title = new TitleScreen(this, this.progress.settings.orbSkin);
 
@@ -296,12 +328,14 @@ export class GameScene extends Phaser.Scene {
             }
             if (this.switcher.pointerDown(p.x, p.y)) return;
             if (this.arranger.pointerDown(p.x, p.y)) return;
-            if (p.x <= this.tankSize.w && p.y <= this.tankSize.h) {
+            if (this.inTank(p.x, p.y)) {
                 const zoom = this.scale.zoom;
                 this.tankPress = { drag: new PageDrag(p.x * zoom, p.y * zoom, p.event.timeStamp), x: p.x, y: p.y };
                 return;
             }
-            this.board.pointerDown(p.x, p.y);
+            // Watching: the dark water around the tank brings the buttons back, as a tap on the tank does.
+            if (this.viewing) this.toggleViewControls();
+            else this.board.pointerDown(p.x, p.y);
         });
         this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
             if (this.tankPress) this.dragTank(p);
@@ -317,6 +351,13 @@ export class GameScene extends Phaser.Scene {
         this.input.on('pointerupoutside', up);
         this.input.keyboard?.on('keydown-LEFT', () => this.arrowKey(-1));
         this.input.keyboard?.on('keydown-RIGHT', () => this.arrowKey(1));
+        this.input.keyboard?.on('keydown-V', () => {
+            if (this.viewing) this.setViewing(false);
+            else if (this.canView) this.setViewing(true);
+        });
+        this.input.keyboard?.on('keydown-ESC', () => {
+            if (this.viewing) this.setViewing(false);
+        });
 
         // Leaving: write down when, so the time away can be paid. Coming back: pay it.
         document.addEventListener('visibilitychange', () => {
@@ -385,7 +426,12 @@ export class GameScene extends Phaser.Scene {
                 this.saveSoon();
             },
             onOpenHall: () => this.openHall(),
-            onHallBack: () => this.hallBack(),
+            onBack: () => {
+                if (this.viewing) this.setViewing(false);
+                else this.hallBack();
+            },
+            onView: () => this.setViewing(true),
+            onPhoto: () => this.takePhoto(),
             onInvest: (coins) => {
                 const finished = this.keeper.investInHall(coins);
                 this.saveSoon();
@@ -503,9 +549,10 @@ export class GameScene extends Phaser.Scene {
         const { drag, x, y } = this.tankPress!;
         this.tankPress = null;
         const zoom = this.scale.zoom;
-        const step = drag.end(p.x * zoom, this.tankSize.w * zoom);
+        const step = drag.end(p.x * zoom, this.tankRect.w * zoom);
         if (drag.isTap) {
-            this.tapTank(x, y);
+            this.tapTank(x - this.tankRect.x, y - this.tankRect.y);
+            if (this.viewing) this.toggleViewControls();
             return;
         }
         if (!drag.dragging || this.progress.tanks.length < 2) return;
@@ -552,7 +599,7 @@ export class GameScene extends Phaser.Scene {
         return new Tutorial({
             keeper: this.keeper,
             cells: () => css(this.board.cellsRect),
-            tank: () => css({ x: 0, y: 0, ...this.tankSize }),
+            tank: () => css(this.tankRect),
             demoPath: () => this.board.demoPath().map((p) => ({ x: p.x * this.scale.zoom, y: p.y * this.scale.zoom })),
             arranging: () => this.arranger.active,
             decorDrawerCell: () => {
@@ -576,7 +623,7 @@ export class GameScene extends Phaser.Scene {
             affordable: () => this.ui.firstAffordable(),
             finished: () => {
                 this.checkUnlocks();
-                this.ui.showHallButton(true);
+                this.ui.showAfterTutorial(true);
             },
             save: () => this.saveSoon(),
         });
@@ -686,9 +733,13 @@ export class GameScene extends Phaser.Scene {
         this.unlockBanner.play(key, '新裝飾！', decoration.name, at, width, () => this.aquarium.setDecor(this.keeper.tank.decor));
     }
 
-    /** A tap on a creature or decoration in the tank: it reacts, and the tap counts toward unlocks. */
+    private inTank(x: number, y: number) {
+        const r = this.tankRect;
+        return x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
+    }
+
+    /** A tap on a creature or decoration in the tank (`x`, `y` from the tank's top left): it reacts, and the tap counts toward unlocks. */
     private tapTank(x: number, y: number): boolean {
-        if (x > this.tankSize.w || y > this.tankSize.h) return false;
         const fish = this.aquarium.fishAt(x, y);
         if (fish) {
             this.aquarium.poke(fish, x);
@@ -776,7 +827,7 @@ export class GameScene extends Phaser.Scene {
         this.switcher.set(this.progress.tanks.length, this.progress.currentTank, this.keeper.nextTankPrice !== null);
         this.ui.setShopNew(this.progress.unseen.length > 0);
         this.ui.showFeeds();
-        this.ui.showHallButton(this.progress.tutorial === 'done');
+        this.ui.showAfterTutorial(this.progress.tutorial === 'done');
         this.ui.refreshShop();
     }
 
@@ -834,13 +885,16 @@ export class GameScene extends Phaser.Scene {
             boardY = tank.h;
         }
 
-        this.aquarium.layout(0, 0, tank.w, tank.h, px);
+        this.tankRect = this.viewing ? viewRect(width, height) : { x: 0, y: 0, ...tank };
+        const shown = this.tankRect;
+        this.aquarium.layout(shown.x, shown.y, shown.w, shown.h, px);
+        this.viewBackdrop.setSize(width, height);
+        this.viewFlash.setPosition(shown.x, shown.y).setSize(shown.w, shown.h);
         this.board.layout(boardX, boardY, width - boardX, height - boardY, px);
         this.arranger.layout({ x: 0, y: 0, w: tank.w, h: tank.h }, { x: boardX, y: boardY, w: width - boardX, h: height - boardY }, px);
         this.hud.layout(tank.w, tank.h, px);
         this.levelUp.layout(tank.w, tank.h, px);
         this.unlockBanner.layout(tank.w, tank.h, px);
-        this.tankSize = tank;
         this.tutorial?.relayout();
         this.switcher.layout(tank.w, tank.h, px);
         this.title?.layout(width, height, tank.w, tank.h, px);
@@ -854,8 +908,69 @@ export class GameScene extends Phaser.Scene {
         // In the hall the left buttons are hidden: keep the room they took.
         if (left.width > 0) this.hud.setLeftInset(left.right * px);
         const { width, height } = this.scale;
-        const tank = this.tankSize;
+        const tank = this.tankRect;
         placeRail(this.hud.rightColumnBottom() / px + RAIL_GAP, (width - tank.w) / px + RAIL_EDGE, (height - tank.h) / px + RAIL_EDGE);
+    }
+
+    // ---- watching the tank (觀賞) ------------------------------------------
+
+    /** Not over the arranging drawer, the hall or a window, and not before the tutorial lets the button out. */
+    private get canView() {
+        return (
+            this.playing &&
+            !this.arranger.active &&
+            !this.inHall &&
+            this.progress.tutorial === 'done' &&
+            !document.querySelector('dialog[open]')
+        );
+    }
+
+    private setViewing(on: boolean) {
+        if (on === this.viewing) return;
+        this.viewing = on;
+        if (on) this.viewClosed = openLayer(() => this.setViewing(false));
+        else {
+            this.viewClosed?.();
+            this.viewClosed = null;
+        }
+        cue(on ? 'open' : 'close');
+        this.ui.setViewing(on);
+        this.hud.setVisible(!on);
+        this.switcher.setVisible(!on);
+        this.board.setVisible(!on);
+        this.viewBackdrop.setVisible(on);
+        keepScreenOn(on);
+        fullScreen(on, () => this.setViewing(false));
+        this.layout();
+        if (on) this.showViewControls(true);
+        else {
+            this.showViewControls(false);
+            this.showWhatWasCovered();
+        }
+    }
+
+    /** The back and photo buttons: up for a while after a tap, as a video player's controls are. */
+    private showViewControls(on: boolean) {
+        this.viewControlsTimer?.remove();
+        this.viewControlsTimer = on ? this.time.delayedCall(VIEW_CONTROLS_MS, () => this.showViewControls(false)) : null;
+        this.ui.showViewControls(on);
+    }
+
+    private toggleViewControls() {
+        this.showViewControls(!this.viewControlsTimer);
+    }
+
+    /** A photo of the tank as it is now (the canvas only, so no buttons): a flash, a click, then the share sheet. */
+    private takePhoto() {
+        const r = this.tankRect;
+        this.game.renderer.snapshotArea(r.x, r.y, r.w, r.h, (image) => {
+            this.showViewControls(true);
+            cue('shutter');
+            this.tweens.killTweensOf(this.viewFlash);
+            this.viewFlash.setAlpha(FLASH_ALPHA);
+            this.tweens.add({ targets: this.viewFlash, alpha: 0, duration: FLASH_MS });
+            void sharePhoto(image as HTMLImageElement, `水族箱-${new Date().toISOString().slice(0, 10)}`);
+        });
     }
 
     update(time: number, delta: number) {

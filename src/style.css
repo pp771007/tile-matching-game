@@ -353,17 +353,47 @@ body.title .play-only {
     gap: 6px;
 }
 
-/* In the hall only its back button stays; the tank's buttons wait underneath. */
-#hallBack {
+/* In the hall only the back button stays; the tank's buttons wait underneath. Watching the tank uses it too. */
+#backButton {
     position: absolute;
     top: 8px;
     left: 8px;
 }
 
-body:not(.in-hall) .hall-only,
+#photoButton {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+}
+
+body:not(.in-hall):not(.viewing) .back-only,
+body:not(.viewing) .view-only,
 body.in-hall .play-only,
 body.in-hall #settingsButton {
     display: none !important;
+}
+
+/*
+ * Watching the tank (觀賞): only the tank is left. Its two buttons come up on a tap and fade away again,
+ * as a video player's controls do.
+ */
+body.viewing #hudLeft,
+body.viewing #rail,
+body.viewing #coach {
+    display: none !important;
+}
+
+body.viewing .back-only,
+body.viewing .view-only {
+    transition:
+        opacity 0.25s,
+        visibility 0.25s;
+}
+
+body.viewing:not(.view-controls) .back-only,
+body.viewing:not(.view-controls) .view-only {
+    opacity: 0;
+    visibility: hidden;
 }
 
 /* The hall's sheet: the building, its progress as a sunk track with a green fill, and what it gives. */

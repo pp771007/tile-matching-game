@@ -71,7 +71,10 @@ export interface UiHandlers {
     onSong(song: Song): void;
     onOpenHall(): void;
     /** The back button in the hall. */
-    onHallBack(): void;
+    /** The back button: out of the hall's room, the hall, or watching the tank. */
+    onBack(): void;
+    onView(): void;
+    onPhoto(): void;
     /** Coins put into the part being built. */
     onInvest(coins: number): void;
     /** Buys a tank mod and puts it on the tank on screen. */
@@ -310,7 +313,9 @@ export class Ui {
         this.bindSave();
         byId('feedButton').addEventListener('click', () => this.openFeeds());
         byId('hallButton').addEventListener('click', () => this.handlers.onOpenHall());
-        byId('hallBack').addEventListener('click', () => this.handlers.onHallBack());
+        byId('backButton').addEventListener('click', () => this.handlers.onBack());
+        byId('viewButton').addEventListener('click', () => this.handlers.onView());
+        byId('photoButton').addEventListener('click', () => this.handlers.onPhoto());
         byId('shopButton').addEventListener('click', () => {
             // What unlocked since the last visit keeps its mark for this whole visit.
             this.freshInShop = new Set(this.progress().unseen);
@@ -353,6 +358,17 @@ export class Ui {
     setArranging(on: boolean) {
         document.body.classList.toggle('arranging', on);
         if (on && byId('autoPlayButton').classList.contains('on')) this.setAutoPlay(false);
+    }
+
+    /** Watching the tank: the board is put away, so auto-play stops as it does for arranging. */
+    setViewing(on: boolean) {
+        document.body.classList.toggle('viewing', on);
+        if (on && byId('autoPlayButton').classList.contains('on')) this.setAutoPlay(false);
+    }
+
+    /** While watching: the back and photo buttons shown or faded away. */
+    showViewControls(on: boolean) {
+        document.body.classList.toggle('view-controls', on);
     }
 
     private bindSettings() {
@@ -673,16 +689,21 @@ export class Ui {
         byId('undoBar').hidden = true;
     }
 
-    /** A panel or the hall covers the tank, so what happens in it would go unseen. */
+    /**
+     * A panel or the hall covers the tank, so what happens in it would go unseen. Watching counts too: the
+     * HUD a level-up or a new decoration flies to is put away, so they wait until play is back.
+     */
     get tankCovered() {
-        return document.body.classList.contains('in-hall') || panels().some((d) => d.open);
+        const body = document.body.classList;
+        return body.contains('in-hall') || body.contains('viewing') || panels().some((d) => d.open);
     }
 
     // ---- the aquarium hall (docs/core-design.md「海洋館」) -------------------
 
-    /** The hall opens once the tutorial is over: it is a long-term goal, not a first step. */
-    showHallButton(on: boolean) {
+    /** The hall and watching the tank open once the tutorial is over: neither is a first step. */
+    showAfterTutorial(on: boolean) {
         byId('hallButton').hidden = !on;
+        byId('viewButton').hidden = !on;
     }
 
     /** In the hall the tank's buttons give way to the back button. */

@@ -317,7 +317,11 @@ for (const [suffix, viewport, zoom] of [['', PHONE, false], ['-zoom', SMALL_PHON
     await startPlaying(page);
     await page.locator('#hallButton').click();
     await shot(page, `33-hall-finished${suffix}`);
-    await page.locator('#hallBack').click();
+    await page.locator('#backButton').click();
+    // Watching the tank, its buttons up.
+    await page.locator('#viewButton').click();
+    await shot(page, `33b-viewing${suffix}`);
+    await page.locator('#backButton').click();
     await page.locator('#settingsButton').click();
     await shot(page, `34-settings-songs${suffix}`);
     await page.locator('#settingsPage [data-close]').click();

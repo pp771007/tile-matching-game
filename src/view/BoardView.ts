@@ -123,6 +123,12 @@ export class BoardView {
         this.layer.setVisible(on);
     }
 
+    /** Watching the tank puts the whole board away, tray and all. */
+    setVisible(on: boolean) {
+        this.tray.setVisible(on);
+        this.layer.setVisible(on);
+    }
+
     /** Room the tray takes around the cells, in CSS px: gap to the region edge, then the rim. */
     static readonly TRAY_INSET = TRAY_MARGIN + TRAY_RING + TRAY_RIM + TRAY_PADDING;
 

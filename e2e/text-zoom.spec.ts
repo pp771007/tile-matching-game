@@ -190,8 +190,8 @@ test('the aquarium hall and its sheet fit with enlarged system text', async ({ p
     await zoomText(page);
     await page.locator('#game canvas').click();
     await page.locator('#hallButton').click();
-    await expect(page.locator('#hallBack')).toBeVisible();
-    expectInside(await box(page, '#hallBack'), SCREEN);
+    await expect(page.locator('#backButton')).toBeVisible();
+    expectInside(await box(page, '#backButton'), SCREEN);
     // The first plot, bottom left of the lot (view/HallScene.ts): the canvas sits 5 px in, 8 px kept at the edge.
     const plotW = (SCREEN.width - 10 - 16) / 2;
     const plotH = (SCREEN.height - 10 - 80) / 5;
@@ -199,6 +199,23 @@ test('the aquarium hall and its sheet fit with enlarged system text', async ({ p
     await expect(page.locator('#hallPage')).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath('hall-sheet.png') });
     await expectReachable(page, '#hallPage', '#hallPage h2', '#investButton');
+});
+
+test('watching the tank keeps its back and photo buttons on screen with enlarged system text', async ({ page }, testInfo) => {
+    await seedSave(page, 0, { tutorial: 'done' });
+    await page.goto('./');
+    await expect(page.locator('#loading')).toHaveCount(0);
+    await zoomText(page);
+    await page.locator('#game canvas').click();
+    await page.locator('#viewButton').click();
+    await expect(page.locator('#backButton')).toBeVisible();
+    await expect(page.locator('#photoButton')).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath('viewing.png') });
+    const back = await box(page, '#backButton');
+    const photo = await box(page, '#photoButton');
+    expectInside(back, SCREEN);
+    expectInside(photo, SCREEN);
+    expect(back.x + back.width).toBeLessThan(photo.x);
 });
 
 test('the welcome-back window fits with enlarged system text', async ({ page }, testInfo) => {

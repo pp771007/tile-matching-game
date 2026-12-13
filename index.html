@@ -85,6 +85,19 @@
         </svg>
         <span>海洋館</span>
     </button>
+    <button id="viewButton" class="hud-button play-only" aria-label="觀賞">
+        <svg viewBox="0 0 64 64" aria-hidden="true">
+            <circle cx="32" cy="32" r="30" class="hud-ring" />
+            <circle cx="32" cy="32" r="27" class="hud-rim" />
+            <circle cx="32" cy="32" r="23.5" class="hud-face" />
+            <ellipse cx="32" cy="19" rx="14" ry="6.5" class="hud-gloss" />
+            <!-- An eye: the tank is there to be looked at. -->
+            <path class="hud-glyph" d="M13 32Q22 19.5 32 19.5Q42 19.5 51 32Q42 44.5 32 44.5Q22 44.5 13 32Z" />
+            <circle class="hud-hole" cx="32" cy="32" r="8" />
+            <circle class="hud-glyph" cx="35" cy="29" r="2.4" />
+        </svg>
+        <span>觀賞</span>
+    </button>
     </div>
     <dialog id="settingsPage" class="panel" aria-labelledby="settingsTitle" tabindex="-1">
             <header class="panel-head">
@@ -244,7 +257,7 @@
         </div>
         <button id="coachSkip" class="game-button small-button">略過</button>
     </div>
-    <button id="hallBack" class="hud-button hall-only" aria-label="返回">
+    <button id="backButton" class="hud-button back-only" aria-label="返回">
         <svg viewBox="0 0 64 64" aria-hidden="true">
             <circle cx="32" cy="32" r="30" class="hud-ring" />
             <circle cx="32" cy="32" r="27" class="hud-rim" />
@@ -254,6 +267,18 @@
             <path class="hud-glyph" d="M34 16.5L18.5 32L34 47.5V39H46V25H34Z" />
         </svg>
         <span>返回</span>
+    </button>
+    <button id="photoButton" class="hud-button view-only" aria-label="拍照">
+        <svg viewBox="0 0 64 64" aria-hidden="true">
+            <circle cx="32" cy="32" r="30" class="hud-ring" />
+            <circle cx="32" cy="32" r="27" class="hud-rim" />
+            <circle cx="32" cy="32" r="23.5" class="hud-face" />
+            <ellipse cx="32" cy="19" rx="14" ry="6.5" class="hud-gloss" />
+            <!-- A camera: a body with a bump on top for the shutter, and its lens. -->
+            <path class="hud-glyph" d="M16 25Q16 22 19 22H25L28 17.5H36L39 22H45Q48 22 48 25V42Q48 45 45 45H19Q16 45 16 42Z" />
+            <circle class="hud-hole" cx="32" cy="33.5" r="7.5" />
+        </svg>
+        <span>拍照</span>
     </button>
     <dialog id="hallPage" class="panel" aria-labelledby="hallTitle" tabindex="-1">
         <header class="panel-head">
