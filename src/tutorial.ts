@@ -191,23 +191,23 @@ export class Tutorial {
         };
         switch (this.step) {
             case 'drag':
-                return { spot: host.cells(), line: LINES.drag, arrow:{ kind: 'drag', path: () => host.demoPath() } };
+                return { spot: host.cells(), line: LINES.drag, arrow: { kind: 'drag', path: () => host.demoPath() } };
             case 'feed':
-                return { spot: host.tank(), line: this.moment === 'coins' ? LINES.coins : LINES.feed, arrow:null };
+                return { spot: host.tank(), line: this.moment === 'coins' ? LINES.coins : LINES.feed, arrow: null };
             case 'arrange': {
                 // The gifts arrive in the tank; nothing else to press meanwhile.
-                if (this.moment === 'gifting') return { spot: host.tank(), line: '', arrow:null };
-                if (!host.arranging()) return { spot: rectOf(document.getElementById('arrangeButton')!), line: LINES.openArrange, arrow:button('arrangeButton') };
+                if (this.moment === 'gifting') return { spot: host.tank(), line: '', arrow: null };
+                if (!host.arranging()) return { spot: rectOf(document.getElementById('arrangeButton')!), line: LINES.openArrange, arrow: button('arrangeButton') };
                 if (host.keeper.tank.decor.length > 0) {
                     const done = host.arrangeDone();
-                    return { spot: done, line: LINES.finishArrange, arrow:{ kind: 'tap', at: centre(done) } };
+                    return { spot: done, line: LINES.finishArrange, arrow: { kind: 'tap', at: centre(done) } };
                 }
                 const cell = host.decorDrawerCell();
                 const to = centre(host.tank());
-                return { spot: null, line: LINES.place, arrow:cell ? { kind: 'drag', path: () => [centre(cell), to] } : null };
+                return { spot: null, line: LINES.place, arrow: cell ? { kind: 'drag', path: () => [centre(cell), to] } : null };
             }
             case 'shop':
-                return { spot: rectOf(document.getElementById('shopButton')!), line: LINES.shop, arrow:button('shopButton') };
+                return { spot: rectOf(document.getElementById('shopButton')!), line: LINES.shop, arrow: button('shopButton') };
             default:
                 return null;
         }
