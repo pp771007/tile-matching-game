@@ -736,7 +736,6 @@ body.arranging #rail {
 .panel-row > label:has(+ .game-slider) {
     min-width: 3em;
 }
-
 /* The window covers the coin counter, so the balance comes along. Enlarged text wraps it under the tabs. */
 .shop-bar {
     flex: none;
@@ -1634,6 +1633,23 @@ button.feed-card:active {
 .panel-row .game-slider {
     flex: 1;
     margin: 0 4px;
+}
+
+/*
+ * Enlarged text leaves a slider between its name and its switch too short to set: the slider then takes a
+ * line of its own under them, as the auto-play speed's does. Measured in the row's em, so it follows the
+ * text size, not the screen.
+ */
+.panel-row:has(> .game-slider) {
+    container-type: inline-size;
+}
+
+@container (max-width: 13em) {
+    .panel-row .game-slider {
+        order: 1;
+        flex-basis: 100%;
+        margin: 4px 0 8px;
+    }
 }
 
 .game-slider::-webkit-slider-thumb {

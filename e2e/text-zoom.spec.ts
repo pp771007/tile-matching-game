@@ -123,6 +123,9 @@ test('settings stay reachable with enlarged system text', async ({ page }, testI
     expect(
         await page.locator('label[for="autoPlaySpeed"]').evaluate((el) => el.getBoundingClientRect().height < 2 * parseFloat(getComputedStyle(el).fontSize)),
     ).toBe(true);
+    // A volume slider squeezed between its name and its switch drops under them, as long as the speed's.
+    const speedWidth = (await box(page, '#autoPlaySpeed')).width;
+    for (const id of ['#musicVolume', '#sfxVolume', '#ambientVolume']) expect((await box(page, id)).width).toBeCloseTo(speedWidth, 0);
     await page.locator('#settingsPage [data-close]').click();
 
     // The shop, with a purchase made so the undo bar is showing too.
