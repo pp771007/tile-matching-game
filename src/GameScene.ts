@@ -32,12 +32,13 @@ import {
 } from './core/content';
 import { feedFromClear, fishCapacity, xpToNextLevel } from './core/economy';
 import { type AwayReport, type Gift, Keeper, type TankPurchase } from './core/keeper';
+import { PageDrag, type Step, stepRound } from './core/gesture';
 import { type Progress, VOLUME_MAX, parseProgress, serializeProgress } from './core/progress';
 import { Music } from './audio/Music';
 import { registerServiceWorker } from './pwa';
 import type { SaveStore } from './saveStore';
 import { Ui, byId, hideLoading, placeRail, showGameControls, showLoadingProgress } from './ui';
-import { Aquarium } from './view/Aquarium';
+import { Aquarium, type BesideTank } from './view/Aquarium';
 import { Arranger } from './view/Arranger';
 import { ARRANGE_TOOLS, arrangeToolArt, arrangeToolKey } from './view/arrangeArt';
 import { BoardView } from './view/BoardView';
@@ -51,7 +52,7 @@ import { LEVEL_ART, type LevelArtKey, levelArtUrl } from './view/levelUpArt';
 import { COIN_ART, FISH_GLYPH_ART, FISH_GLYPH_KEY } from './view/hudArt';
 import { ORB_TEXTURE_SIZE, orbArt, orbTextureKey } from './view/orbArt';
 import { lookArtUrls } from './view/lookArt';
-import { tankPreviewUrl } from './view/tankPreview';
+import { tankPreviewTexture, tankPreviewUrl } from './view/tankPreview';
 import { TitleScreen } from './view/TitleScreen';
 
 /** Landscape: the tank is at least this share of the screen height wide. */
@@ -108,6 +109,8 @@ export class GameScene extends Phaser.Scene {
     private saveTimer: Phaser.Time.TimerEvent | null = null;
     /** Until the feed picture arrives, the pellets in the save can't be shown, so they stay as saved. */
     private pelletsShown = false;
+    /** A press on the tank: a tap on a fish or decoration, or a drag to the tank beside (canvas x, y where it began). */
+    private tankPress: { drag: PageDrag; x: number; y: number } | null = null;
     /** Coins from time away, held back until the player presses 收下. */
     private awayCoins = 0;
     /**
@@ -251,6 +254,7 @@ export class GameScene extends Phaser.Scene {
         this.hud.setVisible(false);
         this.switcher = new TankSwitcher(this, {
             show: (index) => this.showTank(index),
+            step: (dir) => this.stepTank(dir),
             buy: () => {
                 const price = this.keeper.nextTankPrice;
                 if (price !== null) this.ui.showTankShop(price);
@@ -286,19 +290,27 @@ export class GameScene extends Phaser.Scene {
             }
             if (this.switcher.pointerDown(p.x, p.y)) return;
             if (this.arranger.pointerDown(p.x, p.y)) return;
-            if (this.tapTank(p.x, p.y)) return;
+            if (p.x <= this.tankSize.w && p.y <= this.tankSize.h) {
+                const zoom = this.scale.zoom;
+                this.tankPress = { drag: new PageDrag(p.x * zoom, p.y * zoom, p.event.timeStamp), x: p.x, y: p.y };
+                return;
+            }
             this.board.pointerDown(p.x, p.y);
         });
         this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
-            if (this.arranger.active) this.arranger.pointerMove(p.x, p.y);
+            if (this.tankPress) this.dragTank(p);
+            else if (this.arranger.active) this.arranger.pointerMove(p.x, p.y);
             else this.board.pointerMove(p.x, p.y);
         });
         const up = (p: Phaser.Input.Pointer) => {
-            if (this.arranger.active) this.arranger.pointerUp(p.x, p.y);
+            if (this.tankPress) this.releaseTank(p);
+            else if (this.arranger.active) this.arranger.pointerUp(p.x, p.y);
             else this.board.pointerUp();
         };
         this.input.on('pointerup', up);
         this.input.on('pointerupoutside', up);
+        this.input.keyboard?.on('keydown-LEFT', () => this.arrowKey(-1));
+        this.input.keyboard?.on('keydown-RIGHT', () => this.arrowKey(1));
 
         // Leaving: write down when, so the time away can be paid. Coming back: pay it.
         document.addEventListener('visibilitychange', () => {
@@ -440,9 +452,61 @@ export class GameScene extends Phaser.Scene {
         return this.pelletsShown ? this.aquarium.pelletPortions() : [...this.keeper.tank.pellets];
     }
 
-    private showTank(index: number) {
+    /** Puts tank `index` on screen in place of the current one (the picture moves on its own). */
+    private switchTo(index: number) {
         this.keeper.switchTank(index, this.feedOnScreen());
         this.enterTank();
+    }
+
+    /** `step`: which way the tanks move; by default, toward the higher number. */
+    private showTank(index: number, step: Step = index > this.progress.currentTank ? 1 : -1) {
+        const from = this.progress.currentTank;
+        if (index === from) return;
+        this.aquarium.slideTo(step, from, () => this.switchTo(index));
+    }
+
+    /** One tank over: an arrow key or the switcher's arrows. The tanks go round: past the last is the first. */
+    private stepTank(step: Step) {
+        const count = this.progress.tanks.length;
+        if (count < 2) return;
+        this.showTank(stepRound(this.progress.currentTank, step, count), step);
+    }
+
+    /** The arrow keys on a computer: only on the tank screen itself, not over a window or while arranging. */
+    private arrowKey(step: Step) {
+        if (!this.playing || this.arranger.active || document.querySelector('dialog[open]')) return;
+        this.stepTank(step);
+    }
+
+    /** The tank beside the one on screen, `step` over, for the aquarium to show while the finger drags. */
+    private besideTank(step: Step): BesideTank {
+        const id = stepRound(this.progress.currentTank, step, this.progress.tanks.length);
+        const t = this.progress.tanks[id];
+        return { id, look: tankPreviewTexture(this.textures, dressedLook(t.theme, t.mods), tankLight(t.mods)) };
+    }
+
+    /** The tank follows a finger dragging it sideways, once the press has become a drag (core/gesture.ts). */
+    private dragTank(p: Phaser.Input.Pointer) {
+        const zoom = this.scale.zoom;
+        const offset = this.tankPress!.drag.move(p.x * zoom, p.y * zoom, p.event.timeStamp);
+        if (offset === null || this.progress.tanks.length < 2) return;
+        this.aquarium.drag(offset / zoom, (step) => this.besideTank(step));
+    }
+
+    /** The finger let go of the tank: a tap pokes what it was on; a drag turns to the tank beside or springs back. */
+    private releaseTank(p: Phaser.Input.Pointer) {
+        const { drag, x, y } = this.tankPress!;
+        this.tankPress = null;
+        const zoom = this.scale.zoom;
+        const step = drag.end(p.x * zoom, this.tankSize.w * zoom);
+        if (drag.isTap) {
+            this.tapTank(x, y);
+            return;
+        }
+        if (!drag.dragging || this.progress.tanks.length < 2) return;
+        const from = this.progress.currentTank;
+        const to = step === 0 ? from : stepRound(from, step, this.progress.tanks.length);
+        this.aquarium.release(step, drag.velocity, from, () => this.switchTo(to));
     }
 
     /** Puts the keeper's current tank on screen: its theme, fish, decorations and the feed left in it. */

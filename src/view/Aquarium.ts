@@ -15,7 +15,14 @@ import {
     speciesById,
 } from '../core/content';
 import type { ShopKind } from '../core/keeper';
+import { SETTLE_EASE, type Step, settleMs } from '../core/gesture';
 import type { PlacedDecor } from '../core/progress';
+
+/** A tank beside this one, for while the finger drags: `id` names it, `look` is its plain picture (a texture key), if ready. */
+export interface BesideTank {
+    id: number;
+    look: string | null;
+}
 
 // How the tank looks and moves (docs/core-design.md「魚的動作」). Purely visual: it reports which
 // pellet got eaten and the scene turns that into coins.
@@ -242,6 +249,19 @@ export class Aquarium {
     private readonly splash: Phaser.GameObjects.Particles.ParticleEmitter;
     /** Seconds of moonlight left. */
     private moonLeft = 0;
+    /** The tank's place on screen (layout), which a slide moves away from and back to. */
+    private layerX = 0;
+    /** Each tank's picture as it was last left, by tank: what shows beside this one while the finger drags. */
+    private readonly shots = new Map<number, Phaser.GameObjects.RenderTexture>();
+    /** The tank being pushed off, while it settles. */
+    private leavingShot: Phaser.GameObjects.RenderTexture | null = null;
+    /** The tank beside, while the finger drags: a kept picture, or a plain look centred on its place. */
+    private beside: Phaser.GameObjects.RenderTexture | Phaser.GameObjects.Image | null = null;
+    private besideId: number | null = null;
+    private besideCentered = false;
+    /** Keeps the moving pictures inside the tank's rectangle. */
+    private clip: Phaser.GameObjects.Rectangle | null = null;
+    private slideTween: Phaser.Tweens.Tween | null = null;
     private width = 1;
     private height = 1;
     /** Device pixels per CSS pixel. */
@@ -282,6 +302,160 @@ export class Aquarium {
         // The moon's specks are light themselves: over its shade, not dimmed by it.
         this.layer.add([this.moonShade, this.moonMotes, this.lightTint, this.lightGlow]);
         this.setLight(light);
+    }
+
+    /**
+     * The tank follows a finger dragging it sideways by `offset`, and the tank beside it on that side
+     * comes in after it: `besideOf(1)` is the next one (it comes from the right), `besideOf(-1)` the one before.
+     */
+    drag(offset: number, besideOf: (step: Step) => BesideTank) {
+        if (this.slideTween) this.endSlide();
+        this.clipToTank();
+        const step: Step = offset < 0 ? 1 : -1;
+        const want = besideOf(step);
+        if (this.besideId !== want.id) this.showBeside(want);
+        this.layer.x = this.layerX + offset;
+        if (this.beside) this.beside.x = this.layer.x + step * this.width + (this.besideCentered ? this.width / 2 : 0);
+    }
+
+    /**
+     * The finger let go: `step` 0 springs the tank back; otherwise `swap` puts the tank beside in and
+     * both settle where the drag left them, at the speed the finger let go (`velocity`, CSS px per ms).
+     * `leaving` names the tank going off, whose picture is kept to show beside it next time.
+     */
+    release(step: Step | 0, velocity: number, leaving: number, swap: () => void) {
+        const offset = this.layer.x - this.layerX;
+        const speed = velocity * this.px;
+        if (step === 0) {
+            this.settle(-offset, speed, [this.layer, ...(this.beside ? [this.beside] : [])]);
+            return;
+        }
+        const from = this.layer.x + step * this.width;
+        this.hideBeside();
+        this.turn(from, speed, leaving, swap);
+    }
+
+    /**
+     * Changes tank without a finger (the switcher, an arrow key): `swap` puts the new tank in, which comes
+     * in from the side of `step` while the one `leaving` is pushed off the other.
+     */
+    slideTo(step: Step, leaving: number, swap: () => void) {
+        this.endSlide();
+        this.clipToTank();
+        this.turn(this.layerX + step * this.width, 0, leaving, swap);
+    }
+
+    /** The tank `leaving` is pictured where it stands, the new one swapped in at `from`, and both settle. */
+    private turn(from: number, speed: number, leaving: number, swap: () => void) {
+        const old = this.shoot(leaving);
+        old.setPosition(this.layer.x, this.layer.y).setVisible(true);
+        this.scene.children.moveAbove(old, this.layer);
+        this.mask(old);
+        this.leavingShot = old;
+        swap();
+        this.layer.x = from;
+        this.settle(this.layerX - from, speed, [this.layer, old]);
+    }
+
+    /** Moves `targets` by `distance` to rest, the way a page settles (core/gesture.ts settleMs), then tidies up. */
+    private settle(distance: number, speed: number, targets: Phaser.GameObjects.Components.Transform[]) {
+        const starts = targets.map((t) => t.x);
+        this.slideTween = this.scene.tweens.addCounter({
+            from: 0,
+            to: 1,
+            duration: settleMs(distance, this.width, speed),
+            ease: SETTLE_EASE,
+            onUpdate: (tween) => {
+                const t = tween.getValue() ?? 0;
+                targets.forEach((target, i) => (target.x = starts[i] + distance * t));
+            },
+            onComplete: () => this.endSlide(),
+        });
+    }
+
+    /** The tank's picture as it stands, at rest, kept as the picture of tank `id` for showing beside it. */
+    private shoot(id: number): Phaser.GameObjects.RenderTexture {
+        let shot = this.shots.get(id);
+        if (!shot) {
+            shot = this.scene.add.renderTexture(0, 0, this.width, this.height).setOrigin(0, 0).setVisible(false);
+            this.shots.set(id, shot);
+        }
+        shot.clear();
+        // The tank's clip is placed on screen, not in the picture: drawn without it.
+        const clipped = this.layer.renderFilters;
+        this.layer.renderFilters = false;
+        shot.draw(this.layer, -this.layer.x, -this.layer.y).render();
+        this.layer.renderFilters = clipped;
+        return shot;
+    }
+
+    /** The tank beside, as its kept picture, or else its plain look; nothing if neither is ready. */
+    private showBeside(want: BesideTank) {
+        this.hideBeside();
+        this.besideId = want.id;
+        const shot = this.shots.get(want.id);
+        if (shot) this.beside = shot.setVisible(true);
+        else if (want.look) {
+            // Its look is a small picture of another shape: cover the tank with it, cut to the tank's edges.
+            const image = this.scene.add.image(0, 0, want.look);
+            const scale = Math.max(this.width / image.width, this.height / image.height);
+            const w = this.width / scale;
+            const h = this.height / scale;
+            image.setCrop((image.width - w) / 2, (image.height - h) / 2, w, h).setScale(scale);
+            image.setOrigin(0.5, 0.5);
+            this.beside = image;
+            this.besideCentered = true;
+        }
+        if (!this.beside) return;
+        this.beside.y = this.layer.y + (this.besideCentered ? this.height / 2 : 0);
+        this.scene.children.moveAbove(this.beside, this.layer);
+        this.mask(this.beside);
+    }
+
+    private hideBeside() {
+        if (this.beside) {
+            this.beside.filters!.external.clear();
+            if (this.besideCentered) this.beside.destroy();
+            else this.beside.setVisible(false);
+        }
+        this.beside = null;
+        this.besideId = null;
+        this.besideCentered = false;
+    }
+
+    /** Keeps the tank and whatever slides beside it inside the tank's rectangle: in landscape the board sits right next to it. */
+    private clipToTank() {
+        if (this.clip) return;
+        this.clip = new Phaser.GameObjects.Rectangle(this.scene, this.layerX, this.layer.y, this.width, this.height, 0xffffff).setOrigin(0, 0);
+        this.mask(this.layer);
+    }
+
+    private mask(target: Phaser.GameObjects.Container | Phaser.GameObjects.RenderTexture | Phaser.GameObjects.Image) {
+        target.enableFilters();
+        target.filters!.external.addMask(this.clip!);
+    }
+
+    /** Puts everything at rest: a settle still running ends where it was going. */
+    private endSlide() {
+        this.slideTween?.stop();
+        this.slideTween = null;
+        this.hideBeside();
+        if (this.leavingShot) {
+            this.leavingShot.filters!.external.clear();
+            this.leavingShot.setVisible(false);
+            this.leavingShot = null;
+        }
+        if (this.clip) {
+            this.layer.filters!.external.clear();
+            this.clip.destroy();
+            this.clip = null;
+        }
+        this.layer.x = this.layerX;
+    }
+
+    /** A drag let go of while something else took the screen (a window opened): back to rest at once. */
+    cancelDrag() {
+        this.endSlide();
     }
 
     /** Puts a light mod on the tank, or none. */
@@ -360,7 +534,13 @@ export class Aquarium {
     layout(x: number, y: number, width: number, height: number, px: number) {
         const oldWidth = this.width;
         const oldHeight = this.height;
+        this.endSlide();
+        if (width !== oldWidth || height !== oldHeight) {
+            for (const shot of this.shots.values()) shot.destroy();
+            this.shots.clear();
+        }
         this.layer.setPosition(x, y);
+        this.layerX = x;
         this.width = width;
         this.height = height;
         this.px = px;

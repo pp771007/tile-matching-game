@@ -5,6 +5,8 @@ import Phaser from 'phaser';
 
 export interface TankSwitcherHooks {
     show(index: number): void;
+    /** One tank over; the tanks go round. */
+    step(dir: 1 | -1): void;
     buy(): void;
 }
 
@@ -95,9 +97,8 @@ export class TankSwitcher {
                 g.fillRoundedRect(x - 1.75 * px, cy - 6 * px, 3.5 * px, 12 * px, 1.5 * px);
             } else {
                 const dir = slot.kind === 'prev' ? -1 : 1;
-                const can = slot.kind === 'prev' ? this.current > 0 : this.current < this.count - 1;
                 const c = CHEVRON * px;
-                g.lineStyle(4 * px, 0xffffff, can ? 1 : OFF_ALPHA * 0.6);
+                g.lineStyle(4 * px, 0xffffff);
                 g.beginPath();
                 g.moveTo(x - (dir * c) / 2, cy - c);
                 g.lineTo(x + (dir * c) / 2, cy);
@@ -116,10 +117,7 @@ export class TankSwitcher {
         if (slot.kind === 'buy') this.hooks.buy();
         else if (slot.kind === 'tank') {
             if (slot.index !== this.current) this.hooks.show(slot.index);
-        } else {
-            const to = this.current + (slot.kind === 'prev' ? -1 : 1);
-            if (to >= 0 && to < this.count) this.hooks.show(to);
-        }
+        } else this.hooks.step(slot.kind === 'prev' ? -1 : 1);
         return true;
     }
 }
