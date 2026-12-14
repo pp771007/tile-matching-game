@@ -31,6 +31,11 @@ const HOUR_MS = 3_600_000;
 const NOON = new Date(2026, 5, 1, 12).getTime();
 /** Lv.1 needs 200 portions (docs/core-design.md); this tank is a few bites short and has feed waiting. */
 const NEAR_LEVEL_UP = { level: 1, xp: 196, pellets: [6, 6] };
+/** The feed lies on the sand wherever it fell, so a fish reaches it after anything from 2 to 6 s; ample room. */
+const LEVEL_UP_WAIT_MS = 20_000;
+const POLL_MS = 250;
+const LEVEL_UP_SHOTS = 8;
+const LEVEL_UP_SHOT_GAP_MS = 400;
 
 // Empties the folder rather than removing it: a shell sitting in it would make removal fail.
 mkdirSync(OUT, { recursive: true });
@@ -65,6 +70,29 @@ async function seed(page, progress) {
         });
         db.close();
     }, JSON.stringify(progress));
+}
+
+/** Waits until the game has saved the first tank at `level`. */
+async function waitForSavedLevel(page, level) {
+    const deadline = Date.now() + LEVEL_UP_WAIT_MS;
+    for (;;) {
+        const saved = await page.evaluate(async () => {
+            const db = await new Promise((resolve, reject) => {
+                const r = indexedDB.open('tile-matching-aquarium', 1);
+                r.onsuccess = () => resolve(r.result);
+                r.onerror = () => reject(r.error);
+            });
+            const text = await new Promise((resolve) => {
+                const get = db.transaction('save').objectStore('save').get('progress');
+                get.onsuccess = () => resolve(get.result);
+            });
+            db.close();
+            return JSON.parse(text).tanks[0].level;
+        });
+        if (saved >= level) return;
+        if (Date.now() > deadline) throw new Error(`no level ${level} after ${LEVEL_UP_WAIT_MS} ms (saved: ${saved})`);
+        await page.waitForTimeout(POLL_MS);
+    }
 }
 
 /** Same trick as the text-zoom test: every px font size and the root size grow, boxes don't. */
@@ -358,10 +386,15 @@ for (const [suffix, viewport, zoom] of [['', PHONE, false], ['-zoom', SMALL_PHON
     await shot(page, `35-drawer-themes${suffix}`);
     await page.close();
 
+    // When a fish reaches the feed is up to where it swims, so the level is gained while watching the tank:
+    // the celebration waits until play is back (ui.tankCovered), and leaving with Esc starts it on cue.
     page = await open(viewport, { progress: midGame({ tank: NEAR_LEVEL_UP }), zoom });
     await startPlaying(page);
-    for (let i = 0; i < 8; i++) {
-        await page.waitForTimeout(500);
+    await page.locator('#viewButton').click();
+    await waitForSavedLevel(page, NEAR_LEVEL_UP.level + 1);
+    await page.keyboard.press('Escape');
+    for (let i = 0; i < LEVEL_UP_SHOTS; i++) {
+        await page.waitForTimeout(LEVEL_UP_SHOT_GAP_MS);
         await page.screenshot({ path: `${OUT}12-level-up${suffix}-${i}.png` });
     }
     await page.close();
