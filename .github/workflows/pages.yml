@@ -29,7 +29,8 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm test
-      - run: npx playwright install --with-deps chromium
+      # The tests run headless, which uses only the headless shell; the full Chromium would go unused.
+      - run: npx playwright install --with-deps --only-shell chromium
       - run: npm run test:e2e
       # What a failed test saw: its screenshots and error context, to read without running it again.
       - uses: actions/upload-artifact@v7
