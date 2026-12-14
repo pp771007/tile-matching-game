@@ -915,7 +915,11 @@ export class GameScene extends Phaser.Scene {
         this.input.enabled = false;
         this.nameTag.hide();
         this.ui.setInHall(true);
-        const hooks: HallHooks = { keeper: this.keeper, invest: (part) => this.ui.showHallSheet(part) };
+        const hooks: HallHooks = {
+            keeper: this.keeper,
+            invest: (part) => this.ui.showHallSheet(part),
+            shown: () => this.ui.setHallShown(),
+        };
         this.scene.launch(HALL_SCENE, hooks);
         this.hallClosed = openLayer(() => this.hallBack());
         this.applySound();

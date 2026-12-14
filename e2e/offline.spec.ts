@@ -1,4 +1,4 @@
-import { type Response, expect, test } from '@playwright/test';
+import { type Response, expect, test } from './fixtures';
 
 /** One of the files fetched in the background after the first screen (GameScene.loadRest). */
 const BACKGROUND_FILE = 'sounds/combo8.mp3';

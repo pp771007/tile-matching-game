@@ -66,6 +66,8 @@ const UNDO_MS = 5000;
 const EXPORT_FILE = 'aquarium-save.json';
 /** The hall's amount slider moves in about this many steps from nothing to everything. */
 const HALL_SLIDER_STEPS = 50;
+/** On the body once the hall takes taps (e2e/text-zoom.spec.ts waits for it). */
+const HALL_SHOWN_CLASS = 'hall-shown';
 
 export interface UiHandlers {
     onAutoPlaySpeed(speed: number): void;
@@ -762,6 +764,15 @@ export class Ui {
     /** In the hall the tank's buttons give way to the back button. */
     setInHall(on: boolean) {
         document.body.classList.toggle('in-hall', on);
+        if (!on) document.body.classList.remove(HALL_SHOWN_CLASS);
+    }
+
+    /**
+     * The hall's pictures have arrived and it takes taps; until then (the first visit downloads them) the page
+     * shows the back button over the tank. Marked on the page so the browser tests know when to tap a plot.
+     */
+    setHallShown() {
+        document.body.classList.add(HALL_SHOWN_CLASS);
     }
 
     /** The sheet for the part being built: how far it is, what it gives, and a slider for how much to put in. */

@@ -1,4 +1,4 @@
-import { type Page, expect, test } from '@playwright/test';
+import { type Page, expect, test } from './fixtures';
 
 // The harshest phone we design for: 360 CSS px wide is the narrow end of phones,
 // 620 tall is one with the browser's page zoom at 150%. Passing here passes on
@@ -44,15 +44,6 @@ function expectInside(inner: { x: number; y: number; width: number; height: numb
 const SCREEN = { x: 0, y: 0, width: 360, height: 620 };
 /** Where the tank ends and the board begins: the board takes (360 − 40) × 5/6 + 40 px of the height. */
 const TANK_BOTTOM = SCREEN.height - Math.min(((SCREEN.width - 40) * 5) / 6 + 40, SCREEN.height / 2);
-/** A day-time start for the page's clock (core/unlocks.ts: night brings a fish of its own). */
-const NOON = new Date(2026, 0, 1, 12);
-
-// Every page starts at noon and its clock runs on from there. At night the night-only fish arrives
-// mid-test and its window covers the buttons; the CI machines keep UTC, so their night falls in the
-// middle of a Taiwan day.
-test.beforeEach(async ({ page }) => {
-    await page.clock.install({ time: NOON });
-});
 
 /** The window fits the screen, never scrolls sideways, and its first and last rows can be reached. */
 async function expectReachable(page: Page, dialog: string, first: string, last: string) {
@@ -212,6 +203,8 @@ test('the aquarium hall and its sheet fit with enlarged system text', async ({ p
     await page.locator('#hallButton').click();
     await expect(page.locator('#backButton')).toBeVisible();
     expectInside(await box(page, '#backButton'), SCREEN);
+    // The back button comes up at once; the plots take taps once the hall's pictures have arrived (ui.setHallShown).
+    await expect(page.locator('body.hall-shown')).toHaveCount(1);
     // The first plot, bottom left of the lot (view/HallScene.ts): the canvas sits 5 px in, 8 px kept at the edge.
     const plotW = (SCREEN.width - 10 - 16) / 2;
     const plotH = (SCREEN.height - 10 - 80) / 5;

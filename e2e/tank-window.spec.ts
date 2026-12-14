@@ -1,9 +1,9 @@
-import { expect, test } from '@playwright/test';
+import { type Page, expect, test } from './fixtures';
 
 test.use({ viewport: { width: 1280, height: 720 } });
 
 /** The small window's picture, as a PNG data URL; null while it is closed. */
-const tankWindowPicture = (page: import('@playwright/test').Page) =>
+const tankWindowPicture = (page: Page) =>
     page.evaluate(() => {
         const win = (window as unknown as { documentPictureInPicture: { window: Window | null } }).documentPictureInPicture.window;
         return win?.document.querySelector('canvas')?.toDataURL() ?? null;

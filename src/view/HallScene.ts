@@ -21,6 +21,8 @@ export interface HallHooks {
     keeper: Keeper;
     /** The part being built was tapped: the sheet to put coins in. */
     invest(part: HallPart): void;
+    /** The hall's pictures have arrived and it is on screen, taking taps. */
+    shown(): void;
 }
 
 export const HALL_SCENE = 'hall';
@@ -184,6 +186,7 @@ export class HallScene extends Phaser.Scene {
         this.scale.on(Phaser.Scale.Events.RESIZE, this.layout, this);
         this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off(Phaser.Scale.Events.RESIZE, this.layout, this));
         this.layout();
+        this.hooks.shown();
     }
 
     update() {
