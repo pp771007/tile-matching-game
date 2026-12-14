@@ -68,6 +68,8 @@ const EXPORT_FILE = 'aquarium-save.json';
 const HALL_SLIDER_STEPS = 50;
 /** On the body once the hall takes taps (e2e/text-zoom.spec.ts waits for it). */
 const HALL_SHOWN_CLASS = 'hall-shown';
+/** On the body once every file has arrived (e2e/offline.spec.ts waits for it). */
+const ALL_LOADED_CLASS = 'all-loaded';
 
 export interface UiHandlers {
     onAutoPlaySpeed(speed: number): void;
@@ -146,6 +148,14 @@ export function showLoadingProgress(fraction: number) {
 
 export function hideLoading() {
     byId('loading').remove();
+}
+
+/**
+ * The files fetched after the first screen have all arrived. Nothing on screen says so, so it is marked on the
+ * page: the browser tests can't tell "done" from "the game is busy before asking for more" by watching the network.
+ */
+export function markAllLoaded() {
+    document.body.classList.add(ALL_LOADED_CLASS);
 }
 
 /** The title screen is gone: bring out the controls that only make sense in play. */

@@ -41,7 +41,7 @@ import { Music } from './audio/Music';
 import { registerServiceWorker } from './pwa';
 import type { SaveStore } from './saveStore';
 import { applyUiScale, splitScreen, uiScale } from './screenSplit';
-import { SOUND_CONTROLS, Ui, byId, hideLoading, placeRail, showGameControls, showLoadingProgress } from './ui';
+import { SOUND_CONTROLS, Ui, byId, hideLoading, markAllLoaded, placeRail, showGameControls, showLoadingProgress } from './ui';
 import { Aquarium, type BesideTank, type TankFish } from './view/Aquarium';
 import { NameTag, type TagAnchor } from './nameTag';
 import { TankWindow } from './tankWindow';
@@ -221,7 +221,10 @@ export class GameScene extends Phaser.Scene {
         for (const f of SPECIAL_FEEDS) this.load.image(feedTextureKey(f.id), feedImageUrl(f.file));
         this.load.audio(SWAP_SOUND_KEY, 'sounds/change.mp3');
         for (let i = 1; i <= COMBO_SOUND_COUNT; i++) this.load.audio(comboSoundKey(i), `sounds/combo${i}.mp3`);
-        this.load.once(Phaser.Loader.Events.COMPLETE, registerServiceWorker);
+        this.load.once(Phaser.Loader.Events.COMPLETE, () => {
+            markAllLoaded();
+            registerServiceWorker();
+        });
         this.load.start();
     }
 

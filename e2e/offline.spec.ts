@@ -17,11 +17,9 @@ test('after one visit the game opens offline, art and sounds included', async ({
     page.on('response', (r) => responses.push(r));
     await page.reload();
 
-    await expect(page.locator('#loading')).toHaveCount(0);
-    // The question is "did anything fail once every download is over", and the background batch has no end
-    // the page can see; offline, every file comes from the service worker's cache, so the quiet is the end.
-    // eslint-disable-next-line playwright/no-networkidle
-    await page.waitForLoadState('networkidle');
+    // The question is "did anything fail once every download is over". The network going quiet doesn't say
+    // that: on a slow machine the game is still building the first screen before it asks for the rest.
+    await expect(page.locator('body.all-loaded')).toHaveCount(1);
     expect(failed).toEqual([]);
     expect(responses.find((r) => r.url().endsWith(BACKGROUND_FILE))?.fromServiceWorker()).toBe(true);
 });
