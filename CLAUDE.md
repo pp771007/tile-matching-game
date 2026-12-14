@@ -6,7 +6,7 @@
 
 ## 測試交給 CI
 
-單元測試（`npm test`）和瀏覽器測試（`npm run test:e2e`）在推上 `main` 後由 GitHub Actions 跑，過了才發布；本機改完不跑。本機只跑型別檢查（`npx tsc --noEmit`）和看畫面用的 `node tools/screens.mjs`。
+寫法檢查（`npm run lint`）、單元測試（`npm test`）和瀏覽器測試（`npm run test:e2e`）在推上 `main` 後由 GitHub Actions 跑，過了才發布；本機改完不跑。重試才過的瀏覽器測試也算失敗。本機只跑型別檢查（`npx tsc --noEmit`）和看畫面用的 `node tools/screens.mjs`。
 
 - 為什麼：使用者定的。本機每次都跑一輪，花的時間比它抓到的問題多。
 - CI 紅了：`gh run view <id> --log-failed` 看哪一條；畫面類的失敗下載 `test-results`（`gh run download <id> -n test-results`），看那條測試失敗當下的截圖再判斷是程式錯還是測試自己的問題。

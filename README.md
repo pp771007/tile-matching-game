@@ -154,6 +154,7 @@ npm install
 npm run dev      # 開發伺服器，存檔自動重新整理
 npm test         # 盤面規則、自動轉珠、存檔的單元測試
 npm run test:e2e # 瀏覽器測試（第一次先跑 npx playwright install chromium）
+npm run lint     # 寫法檢查（ESLint）
 npm run build    # 產出 dist/
 ```
 

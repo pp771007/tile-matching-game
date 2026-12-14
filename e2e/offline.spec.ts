@@ -18,6 +18,9 @@ test('after one visit the game opens offline, art and sounds included', async ({
     await page.reload();
 
     await expect(page.locator('#loading')).toHaveCount(0);
+    // The question is "did anything fail once every download is over", and the background batch has no end
+    // the page can see; offline, every file comes from the service worker's cache, so the quiet is the end.
+    // eslint-disable-next-line playwright/no-networkidle
     await page.waitForLoadState('networkidle');
     expect(failed).toEqual([]);
     expect(responses.find((r) => r.url().endsWith(BACKGROUND_FILE))?.fromServiceWorker()).toBe(true);
